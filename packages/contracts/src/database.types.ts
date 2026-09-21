@@ -438,6 +438,141 @@ export type Database = {
         };
         Relationships: [];
       };
+      qr_display_devices: {
+        Row: {
+          created_at: string;
+          credential_hash: string;
+          entry_point_id: string;
+          id: string;
+          last_seen_at: string | null;
+          name: string;
+          organization_id: string;
+          revoked_at: string | null;
+          revoked_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          credential_hash: string;
+          entry_point_id: string;
+          id?: string;
+          last_seen_at?: string | null;
+          name: string;
+          organization_id: string;
+          revoked_at?: string | null;
+          revoked_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          credential_hash?: string;
+          entry_point_id?: string;
+          id?: string;
+          last_seen_at?: string | null;
+          name?: string;
+          organization_id?: string;
+          revoked_at?: string | null;
+          revoked_by?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "qr_display_devices_entry_tenant_fkey";
+            columns: ["entry_point_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "qr_entry_points";
+            referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
+      qr_entry_points: {
+        Row: {
+          branch_id: string;
+          created_at: string;
+          created_by: string;
+          deactivated_at: string | null;
+          id: string;
+          is_active: boolean;
+          name: string;
+          organization_id: string;
+          security_version: number;
+          updated_at: string;
+        };
+        Insert: {
+          branch_id: string;
+          created_at?: string;
+          created_by: string;
+          deactivated_at?: string | null;
+          id?: string;
+          is_active?: boolean;
+          name: string;
+          organization_id: string;
+          security_version?: number;
+          updated_at?: string;
+        };
+        Update: {
+          branch_id?: string;
+          created_at?: string;
+          created_by?: string;
+          deactivated_at?: string | null;
+          id?: string;
+          is_active?: boolean;
+          name?: string;
+          organization_id?: string;
+          security_version?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "qr_entry_points_branch_tenant_fkey";
+            columns: ["branch_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "branches";
+            referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
+      qr_pairing_links: {
+        Row: {
+          created_at: string;
+          created_by: string;
+          entry_point_id: string;
+          expires_at: string;
+          id: string;
+          organization_id: string;
+          token_hash: string;
+          used_at: string | null;
+        };
+        Insert: {
+          created_at?: string;
+          created_by: string;
+          entry_point_id: string;
+          expires_at: string;
+          id?: string;
+          organization_id: string;
+          token_hash: string;
+          used_at?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string;
+          entry_point_id?: string;
+          expires_at?: string;
+          id?: string;
+          organization_id?: string;
+          token_hash?: string;
+          used_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "qr_pairing_links_entry_tenant_fkey";
+            columns: ["entry_point_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "qr_entry_points";
+            referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
       shift_assignments: {
         Row: {
           branch_id: string;
@@ -598,9 +733,44 @@ export type Database = {
         };
         Returns: string;
       };
+      authenticate_qr_display: {
+        Args: { p_credential_hash: string; p_device_id: string };
+        Returns: {
+          branch_id: string;
+          branch_name: string;
+          entry_point_id: string;
+          entry_point_name: string;
+          security_version: number;
+        }[];
+      };
       cancel_shift_assignment: {
         Args: { p_shift_id: string };
         Returns: undefined;
+      };
+      check_api_rate_limit: {
+        Args: { p_key_hash: string; p_limit: number; p_window_seconds: number };
+        Returns: boolean;
+      };
+      configure_qr_entry_point: {
+        Args: {
+          p_entry_point_id: string;
+          p_is_active: boolean;
+          p_rotate_security?: boolean;
+        };
+        Returns: undefined;
+      };
+      consume_qr_pairing_link: {
+        Args: {
+          p_credential_hash: string;
+          p_device_name: string;
+          p_link_id: string;
+          p_token_hash: string;
+        };
+        Returns: {
+          device_id: string;
+          entry_point_id: string;
+          entry_point_name: string;
+        }[];
       };
       create_employee: {
         Args: {
@@ -611,6 +781,18 @@ export type Database = {
           p_full_name: string;
           p_job_title: string;
           p_phone: string;
+        };
+        Returns: string;
+      };
+      create_qr_entry_point: {
+        Args: { p_branch_id: string; p_name: string };
+        Returns: string;
+      };
+      create_qr_pairing_link: {
+        Args: {
+          p_entry_point_id: string;
+          p_expires_at: string;
+          p_token_hash: string;
         };
         Returns: string;
       };
@@ -653,6 +835,7 @@ export type Database = {
         };
         Returns: string;
       };
+      revoke_qr_display: { Args: { p_device_id: string }; Returns: undefined };
       set_employee_active: {
         Args: { p_employee_id: string; p_is_active: boolean };
         Returns: undefined;
