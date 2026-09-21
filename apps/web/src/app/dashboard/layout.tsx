@@ -60,8 +60,10 @@ export default async function DashboardLayout({
                 <NavLink href="/dashboard/employees">Çalışanlar</NavLink>
                 <NavLink href="/dashboard/schedule">Vardiya planı</NavLink>
                 <NavLink href="/dashboard/qr">QR ekranları</NavLink>
+                <NavLink href="/dashboard/corrections">Talepler</NavLink>
               </>
             ) : null}
+            <NavLink href="/dashboard/notifications">Bildirimler</NavLink>
           </nav>
         </aside>
         <main className="min-w-0">{children}</main>

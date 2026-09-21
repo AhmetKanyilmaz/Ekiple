@@ -1,4 +1,4 @@
-export type Json =
+﻿export type Json =
   | string
   | number
   | boolean
@@ -34,6 +34,73 @@ export type Database = {
   };
   public: {
     Tables: {
+      attendance_adjustments: {
+        Row: {
+          actor_user_id: string;
+          adjustment_version: number;
+          after_state: Json;
+          attendance_session_id: string;
+          before_state: Json;
+          calculation_rule_version: number;
+          correction_request_id: string;
+          created_at: string;
+          id: string;
+          organization_id: string;
+          previous_adjustment_id: string | null;
+          reason: string;
+        };
+        Insert: {
+          actor_user_id: string;
+          adjustment_version: number;
+          after_state: Json;
+          attendance_session_id: string;
+          before_state: Json;
+          calculation_rule_version: number;
+          correction_request_id: string;
+          created_at?: string;
+          id?: string;
+          organization_id: string;
+          previous_adjustment_id?: string | null;
+          reason: string;
+        };
+        Update: {
+          actor_user_id?: string;
+          adjustment_version?: number;
+          after_state?: Json;
+          attendance_session_id?: string;
+          before_state?: Json;
+          calculation_rule_version?: number;
+          correction_request_id?: string;
+          created_at?: string;
+          id?: string;
+          organization_id?: string;
+          previous_adjustment_id?: string | null;
+          reason?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "attendance_adjustments_previous_adjustment_id_fkey";
+            columns: ["previous_adjustment_id"];
+            isOneToOne: false;
+            referencedRelation: "attendance_adjustments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "attendance_adjustments_request_tenant_fkey";
+            columns: ["correction_request_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "correction_requests";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "attendance_adjustments_session_tenant_fkey";
+            columns: ["attendance_session_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "attendance_sessions";
+            referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
       attendance_events: {
         Row: {
           branch_id: string | null;
@@ -107,6 +174,7 @@ export type Database = {
       };
       attendance_sessions: {
         Row: {
+          adjustment_version: number;
           branch_id: string;
           break_duration_exceeded: boolean;
           calculation_rule_version: number;
@@ -118,6 +186,7 @@ export type Database = {
           early_departure_beyond_tolerance_seconds: number | null;
           early_departure_deviation_seconds: number | null;
           employee_id: string;
+          has_correction: boolean;
           id: string;
           is_unscheduled: boolean;
           late_beyond_tolerance_seconds: number | null;
@@ -135,6 +204,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          adjustment_version?: number;
           branch_id: string;
           break_duration_exceeded?: boolean;
           calculation_rule_version?: number;
@@ -146,6 +216,7 @@ export type Database = {
           early_departure_beyond_tolerance_seconds?: number | null;
           early_departure_deviation_seconds?: number | null;
           employee_id: string;
+          has_correction?: boolean;
           id?: string;
           is_unscheduled: boolean;
           late_beyond_tolerance_seconds?: number | null;
@@ -163,6 +234,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          adjustment_version?: number;
           branch_id?: string;
           break_duration_exceeded?: boolean;
           calculation_rule_version?: number;
@@ -174,6 +246,7 @@ export type Database = {
           early_departure_beyond_tolerance_seconds?: number | null;
           early_departure_deviation_seconds?: number | null;
           employee_id?: string;
+          has_correction?: boolean;
           id?: string;
           is_unscheduled?: boolean;
           late_beyond_tolerance_seconds?: number | null;
@@ -311,6 +384,88 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "organizations";
             referencedColumns: ["id"];
+          },
+        ];
+      };
+      correction_requests: {
+        Row: {
+          attendance_session_id: string | null;
+          created_at: string;
+          employee_id: string;
+          id: string;
+          organization_id: string;
+          reason: string;
+          request_type: Database["public"]["Enums"]["correction_request_type"];
+          requested_check_in_at: string | null;
+          requested_check_out_at: string | null;
+          review_comment: string | null;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
+          self_correction_reason: string | null;
+          shift_assignment_id: string | null;
+          status: Database["public"]["Enums"]["correction_request_status"];
+          submitted_by: string;
+          updated_at: string;
+        };
+        Insert: {
+          attendance_session_id?: string | null;
+          created_at?: string;
+          employee_id: string;
+          id?: string;
+          organization_id: string;
+          reason: string;
+          request_type: Database["public"]["Enums"]["correction_request_type"];
+          requested_check_in_at?: string | null;
+          requested_check_out_at?: string | null;
+          review_comment?: string | null;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          self_correction_reason?: string | null;
+          shift_assignment_id?: string | null;
+          status?: Database["public"]["Enums"]["correction_request_status"];
+          submitted_by: string;
+          updated_at?: string;
+        };
+        Update: {
+          attendance_session_id?: string | null;
+          created_at?: string;
+          employee_id?: string;
+          id?: string;
+          organization_id?: string;
+          reason?: string;
+          request_type?: Database["public"]["Enums"]["correction_request_type"];
+          requested_check_in_at?: string | null;
+          requested_check_out_at?: string | null;
+          review_comment?: string | null;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          self_correction_reason?: string | null;
+          shift_assignment_id?: string | null;
+          status?: Database["public"]["Enums"]["correction_request_status"];
+          submitted_by?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "correction_requests_employee_tenant_fkey";
+            columns: ["employee_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "correction_requests_session_tenant_fkey";
+            columns: ["attendance_session_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "attendance_sessions";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "correction_requests_shift_tenant_fkey";
+            columns: ["shift_assignment_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "shift_assignments";
+            referencedColumns: ["id", "organization_id"];
           },
         ];
       };
@@ -517,6 +672,53 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "organization_memberships";
             referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
+      notifications: {
+        Row: {
+          body: string;
+          created_at: string;
+          deduplication_key: string;
+          id: string;
+          notification_type: Database["public"]["Enums"]["notification_type"];
+          organization_id: string;
+          payload: Json;
+          read_at: string | null;
+          recipient_user_id: string;
+          title: string;
+        };
+        Insert: {
+          body: string;
+          created_at?: string;
+          deduplication_key: string;
+          id?: string;
+          notification_type: Database["public"]["Enums"]["notification_type"];
+          organization_id: string;
+          payload?: Json;
+          read_at?: string | null;
+          recipient_user_id: string;
+          title: string;
+        };
+        Update: {
+          body?: string;
+          created_at?: string;
+          deduplication_key?: string;
+          id?: string;
+          notification_type?: Database["public"]["Enums"]["notification_type"];
+          organization_id?: string;
+          payload?: Json;
+          read_at?: string | null;
+          recipient_user_id?: string;
+          title?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "notifications_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
           },
         ];
       };
@@ -755,6 +957,9 @@ export type Database = {
       };
       shift_assignments: {
         Row: {
+          absence_excuse_reason: string | null;
+          absence_excused_at: string | null;
+          absence_excused_by: string | null;
           branch_id: string;
           cancelled_at: string | null;
           cancelled_by: string | null;
@@ -772,6 +977,9 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          absence_excuse_reason?: string | null;
+          absence_excused_at?: string | null;
+          absence_excused_by?: string | null;
           branch_id: string;
           cancelled_at?: string | null;
           cancelled_by?: string | null;
@@ -789,6 +997,9 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          absence_excuse_reason?: string | null;
+          absence_excused_at?: string | null;
+          absence_excused_by?: string | null;
           branch_id?: string;
           cancelled_at?: string | null;
           cancelled_by?: string | null;
@@ -1041,6 +1252,10 @@ export type Database = {
         };
         Returns: string;
       };
+      mark_notification_read: {
+        Args: { p_notification_id: string };
+        Returns: undefined;
+      };
       resolve_attendance_qr_context: {
         Args: { p_entry_point_id: string };
         Returns: {
@@ -1050,6 +1265,15 @@ export type Database = {
           security_version: number;
         }[];
       };
+      review_correction_request: {
+        Args: {
+          p_decision: Database["public"]["Enums"]["correction_request_status"];
+          p_request_id: string;
+          p_review_comment: string;
+          p_self_correction_reason: string;
+        };
+        Returns: undefined;
+      };
       revoke_qr_display: { Args: { p_device_id: string }; Returns: undefined };
       set_employee_active: {
         Args: { p_employee_id: string; p_is_active: boolean };
@@ -1058,6 +1282,17 @@ export type Database = {
       set_shift_template_active: {
         Args: { p_is_active: boolean; p_template_id: string };
         Returns: undefined;
+      };
+      submit_correction_request: {
+        Args: {
+          p_attendance_session_id: string;
+          p_reason: string;
+          p_request_type: Database["public"]["Enums"]["correction_request_type"];
+          p_requested_check_in_at: string;
+          p_requested_check_out_at: string;
+          p_shift_assignment_id: string;
+        };
+        Returns: string;
       };
       transfer_employee_primary_branch: {
         Args: {
@@ -1089,9 +1324,19 @@ export type Database = {
       attendance_state:
         "WORKING" | "ON_BREAK" | "CHECKED_OUT" | "MISSING_CHECKOUT";
       branch_assignment_type: "PRIMARY" | "SUPPORT";
+      correction_request_status: "PENDING" | "APPROVED" | "REJECTED";
+      correction_request_type:
+        "TIME_CORRECTION" | "MISSING_CHECKOUT" | "ABSENCE_EXCUSE";
       employee_status: "ACTIVE" | "INACTIVE";
       membership_role: "OWNER" | "MANAGER" | "EMPLOYEE";
       membership_status: "INVITED" | "ACTIVE" | "INACTIVE";
+      notification_type:
+        | "CORRECTION_SUBMITTED"
+        | "CORRECTION_APPROVED"
+        | "CORRECTION_REJECTED"
+        | "MISSING_CHECKOUT"
+        | "SHIFT_ASSIGNED"
+        | "ACCOUNT";
       shift_assignment_status: "SCHEDULED" | "CANCELLED";
     };
     CompositeTypes: {
@@ -1237,9 +1482,23 @@ export const Constants = {
         "MISSING_CHECKOUT",
       ],
       branch_assignment_type: ["PRIMARY", "SUPPORT"],
+      correction_request_status: ["PENDING", "APPROVED", "REJECTED"],
+      correction_request_type: [
+        "TIME_CORRECTION",
+        "MISSING_CHECKOUT",
+        "ABSENCE_EXCUSE",
+      ],
       employee_status: ["ACTIVE", "INACTIVE"],
       membership_role: ["OWNER", "MANAGER", "EMPLOYEE"],
       membership_status: ["INVITED", "ACTIVE", "INACTIVE"],
+      notification_type: [
+        "CORRECTION_SUBMITTED",
+        "CORRECTION_APPROVED",
+        "CORRECTION_REJECTED",
+        "MISSING_CHECKOUT",
+        "SHIFT_ASSIGNED",
+        "ACCOUNT",
+      ],
       shift_assignment_status: ["SCHEDULED", "CANCELLED"],
     },
   },
