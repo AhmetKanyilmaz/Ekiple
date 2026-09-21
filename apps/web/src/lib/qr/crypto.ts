@@ -8,6 +8,16 @@ import {
 const challengePattern =
   /^w1\.([0-9a-f-]{36})\.(\d+)\.(\d+)\.([A-Za-z0-9_-]{43})$/;
 
+export function parseQrChallenge(token: string) {
+  const match = token.match(challengePattern);
+  if (!match) return null;
+  return {
+    entryPointId: match[1],
+    securityVersion: Number(match[2]),
+    window: Number(match[3]),
+  };
+}
+
 export function randomSecret() {
   return randomBytes(32).toString("base64url");
 }

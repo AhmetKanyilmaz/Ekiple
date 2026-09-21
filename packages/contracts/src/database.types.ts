@@ -34,6 +34,186 @@ export type Database = {
   };
   public: {
     Tables: {
+      attendance_events: {
+        Row: {
+          branch_id: string | null;
+          created_at: string;
+          employee_id: string;
+          entry_point_id: string | null;
+          event_type: Database["public"]["Enums"]["attendance_event_type"];
+          id: string;
+          idempotency_key: string;
+          metadata: Json;
+          occurred_at: string;
+          organization_id: string;
+          session_id: string;
+        };
+        Insert: {
+          branch_id?: string | null;
+          created_at?: string;
+          employee_id: string;
+          entry_point_id?: string | null;
+          event_type: Database["public"]["Enums"]["attendance_event_type"];
+          id?: string;
+          idempotency_key: string;
+          metadata?: Json;
+          occurred_at?: string;
+          organization_id: string;
+          session_id: string;
+        };
+        Update: {
+          branch_id?: string | null;
+          created_at?: string;
+          employee_id?: string;
+          entry_point_id?: string | null;
+          event_type?: Database["public"]["Enums"]["attendance_event_type"];
+          id?: string;
+          idempotency_key?: string;
+          metadata?: Json;
+          occurred_at?: string;
+          organization_id?: string;
+          session_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "attendance_events_branch_tenant_fkey";
+            columns: ["branch_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "branches";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "attendance_events_employee_tenant_fkey";
+            columns: ["employee_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "attendance_events_entry_tenant_fkey";
+            columns: ["entry_point_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "qr_entry_points";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "attendance_events_session_tenant_fkey";
+            columns: ["session_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "attendance_sessions";
+            referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
+      attendance_sessions: {
+        Row: {
+          branch_id: string;
+          break_duration_exceeded: boolean;
+          calculation_rule_version: number;
+          check_in_at: string;
+          check_out_at: string | null;
+          checkout_branch_mismatch: boolean;
+          created_at: string;
+          current_break_started_at: string | null;
+          early_departure_beyond_tolerance_seconds: number | null;
+          early_departure_deviation_seconds: number | null;
+          employee_id: string;
+          id: string;
+          is_unscheduled: boolean;
+          late_beyond_tolerance_seconds: number | null;
+          late_deviation_seconds: number | null;
+          net_work_seconds: number | null;
+          organization_id: string;
+          plan_snapshot: Json | null;
+          planned_end_at: string | null;
+          planned_start_at: string | null;
+          potential_missing_checkout: boolean;
+          shift_assignment_id: string | null;
+          shift_branch_mismatch: boolean;
+          state: Database["public"]["Enums"]["attendance_state"];
+          total_break_seconds: number;
+          updated_at: string;
+        };
+        Insert: {
+          branch_id: string;
+          break_duration_exceeded?: boolean;
+          calculation_rule_version?: number;
+          check_in_at: string;
+          check_out_at?: string | null;
+          checkout_branch_mismatch?: boolean;
+          created_at?: string;
+          current_break_started_at?: string | null;
+          early_departure_beyond_tolerance_seconds?: number | null;
+          early_departure_deviation_seconds?: number | null;
+          employee_id: string;
+          id?: string;
+          is_unscheduled: boolean;
+          late_beyond_tolerance_seconds?: number | null;
+          late_deviation_seconds?: number | null;
+          net_work_seconds?: number | null;
+          organization_id: string;
+          plan_snapshot?: Json | null;
+          planned_end_at?: string | null;
+          planned_start_at?: string | null;
+          potential_missing_checkout?: boolean;
+          shift_assignment_id?: string | null;
+          shift_branch_mismatch?: boolean;
+          state: Database["public"]["Enums"]["attendance_state"];
+          total_break_seconds?: number;
+          updated_at?: string;
+        };
+        Update: {
+          branch_id?: string;
+          break_duration_exceeded?: boolean;
+          calculation_rule_version?: number;
+          check_in_at?: string;
+          check_out_at?: string | null;
+          checkout_branch_mismatch?: boolean;
+          created_at?: string;
+          current_break_started_at?: string | null;
+          early_departure_beyond_tolerance_seconds?: number | null;
+          early_departure_deviation_seconds?: number | null;
+          employee_id?: string;
+          id?: string;
+          is_unscheduled?: boolean;
+          late_beyond_tolerance_seconds?: number | null;
+          late_deviation_seconds?: number | null;
+          net_work_seconds?: number | null;
+          organization_id?: string;
+          plan_snapshot?: Json | null;
+          planned_end_at?: string | null;
+          planned_start_at?: string | null;
+          potential_missing_checkout?: boolean;
+          shift_assignment_id?: string | null;
+          shift_branch_mismatch?: boolean;
+          state?: Database["public"]["Enums"]["attendance_state"];
+          total_break_seconds?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "attendance_sessions_branch_tenant_fkey";
+            columns: ["branch_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "branches";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "attendance_sessions_employee_tenant_fkey";
+            columns: ["employee_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "attendance_sessions_shift_tenant_fkey";
+            columns: ["shift_assignment_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "shift_assignments";
+            referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
       audit_logs: {
         Row: {
           action: string;
@@ -733,6 +913,31 @@ export type Database = {
         };
         Returns: string;
       };
+      attendance_break_end: {
+        Args: { p_idempotency_key: string };
+        Returns: string;
+      };
+      attendance_break_start: {
+        Args: { p_idempotency_key: string };
+        Returns: string;
+      };
+      attendance_check_in: {
+        Args: {
+          p_confirm_unscheduled: boolean;
+          p_entry_point_id: string;
+          p_idempotency_key: string;
+          p_security_version: number;
+        };
+        Returns: string;
+      };
+      attendance_check_out: {
+        Args: {
+          p_entry_point_id: string;
+          p_idempotency_key: string;
+          p_security_version: number;
+        };
+        Returns: string;
+      };
       authenticate_qr_display: {
         Args: { p_credential_hash: string; p_device_id: string };
         Returns: {
@@ -823,6 +1028,7 @@ export type Database = {
         };
         Returns: string;
       };
+      detect_potential_missing_checkouts: { Args: never; Returns: number };
       end_employee_branch_assignment: {
         Args: { p_assignment_id: string; p_end_date: string };
         Returns: undefined;
@@ -834,6 +1040,15 @@ export type Database = {
           p_user_id: string;
         };
         Returns: string;
+      };
+      resolve_attendance_qr_context: {
+        Args: { p_entry_point_id: string };
+        Returns: {
+          branch_id: string;
+          employee_id: string;
+          organization_id: string;
+          security_version: number;
+        }[];
       };
       revoke_qr_display: { Args: { p_device_id: string }; Returns: undefined };
       set_employee_active: {
@@ -865,6 +1080,14 @@ export type Database = {
       };
     };
     Enums: {
+      attendance_event_type:
+        | "CHECK_IN"
+        | "BREAK_START"
+        | "BREAK_END"
+        | "CHECK_OUT"
+        | "MISSING_CHECKOUT";
+      attendance_state:
+        "WORKING" | "ON_BREAK" | "CHECKED_OUT" | "MISSING_CHECKOUT";
       branch_assignment_type: "PRIMARY" | "SUPPORT";
       employee_status: "ACTIVE" | "INACTIVE";
       membership_role: "OWNER" | "MANAGER" | "EMPLOYEE";
@@ -1000,6 +1223,19 @@ export const Constants = {
   },
   public: {
     Enums: {
+      attendance_event_type: [
+        "CHECK_IN",
+        "BREAK_START",
+        "BREAK_END",
+        "CHECK_OUT",
+        "MISSING_CHECKOUT",
+      ],
+      attendance_state: [
+        "WORKING",
+        "ON_BREAK",
+        "CHECKED_OUT",
+        "MISSING_CHECKOUT",
+      ],
       branch_assignment_type: ["PRIMARY", "SUPPORT"],
       employee_status: ["ACTIVE", "INACTIVE"],
       membership_role: ["OWNER", "MANAGER", "EMPLOYEE"],

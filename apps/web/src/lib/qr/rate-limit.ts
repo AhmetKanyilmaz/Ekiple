@@ -17,7 +17,7 @@ export async function enforceRateLimit(
     p_window_seconds: windowSeconds,
   });
   if (error) throw new ApiProblem("INTERNAL_ERROR", 500);
-  if (!data) throw new ApiProblem("FORBIDDEN", 429);
+  if (!data) throw new ApiProblem("RATE_LIMITED", 429);
 }
 
 export function requestNetworkKey(request: Request) {
