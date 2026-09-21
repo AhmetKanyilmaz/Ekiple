@@ -1,47 +1,120 @@
+import type { Session } from "@supabase/supabase-js";
+import type { AuthorizationContext } from "@workforce/contracts";
 import { StatusBar } from "expo-status-bar";
-import { StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+
+import { LoginScreen } from "./src/features/auth/LoginScreen";
+import { SessionScreen } from "./src/features/session/SessionScreen";
+import { fetchAuthorizationContext } from "./src/lib/api";
+import { supabase } from "./src/lib/supabase";
 
 export default function App() {
+  const [isLoading, setIsLoading] = useState(true);
+  const [context, setContext] = useState<AuthorizationContext | null>(null);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function applySession(session: Session | null) {
+      if (!session) {
+        if (isMounted) {
+          setContext(null);
+          setSessionError(null);
+          setIsLoading(false);
+        }
+        return;
+      }
+
+      if (isMounted) {
+        setIsLoading(true);
+        setSessionError(null);
+      }
+
+      try {
+        const authorizationContext = await fetchAuthorizationContext(
+          session.access_token,
+        );
+
+        if (isMounted) {
+          setContext(authorizationContext);
+        }
+      } catch {
+        if (isMounted) {
+          setContext(null);
+          setSessionError(
+            "Hesabınızın işletme erişimi aktif değil. Yöneticinizle görüşün.",
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    supabase.auth.getSession().then(({ data }) => applySession(data.session));
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      void applySession(session);
+    });
+
+    return () => {
+      isMounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.eyebrow}>ÇALIŞAN YÖNETİMİ</Text>
-      <Text style={styles.title}>Mobil uygulama temeli hazır.</Text>
-      <Text style={styles.description}>
-        Vardiya ve attendance özellikleri doğrulanmış geliştirme adımlarıyla
-        eklenecek.
-      </Text>
+    <>
+      {isLoading ? (
+        <View style={styles.centered}>
+          <ActivityIndicator color="#0369a1" size="large" />
+          <Text style={styles.loadingText}>Oturum doğrulanıyor…</Text>
+        </View>
+      ) : context ? (
+        <SessionScreen context={context} />
+      ) : (
+        <View style={styles.screen}>
+          {sessionError ? (
+            <Text accessibilityLiveRegion="polite" style={styles.errorMessage}>
+              {sessionError}
+            </Text>
+          ) : null}
+          <LoginScreen />
+        </View>
+      )}
       <StatusBar style="dark" />
-    </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
-    backgroundColor: "#fff",
+  },
+  centered: {
     alignItems: "center",
+    backgroundColor: "#f1f5f9",
+    flex: 1,
     justifyContent: "center",
-    paddingHorizontal: 24,
   },
-  eyebrow: {
-    color: "#64748b",
-    fontSize: 12,
-    fontWeight: "600",
-    letterSpacing: 2,
-  },
-  title: {
-    color: "#0f172a",
-    fontSize: 28,
-    fontWeight: "700",
-    marginTop: 16,
-    textAlign: "center",
-  },
-  description: {
+  loadingText: {
     color: "#475569",
-    fontSize: 16,
-    lineHeight: 24,
-    marginTop: 12,
-    maxWidth: 420,
-    textAlign: "center",
+    fontSize: 14,
+    marginTop: 14,
+  },
+  errorMessage: {
+    backgroundColor: "#fef2f2",
+    color: "#991b1b",
+    fontSize: 14,
+    left: 24,
+    padding: 12,
+    position: "absolute",
+    right: 24,
+    top: 48,
+    zIndex: 1,
   },
 });

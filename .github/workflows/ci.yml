@@ -16,7 +16,7 @@ jobs:
   quality:
     name: Quality gate
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
       - name: Check out repository
@@ -33,6 +33,14 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Start local Supabase
+        run: pnpm supabase:start
+
+      - name: Verify migrations and database policies
+        run: |
+          pnpm db:reset
+          pnpm db:test
 
       - name: Run quality gate
         run: pnpm check

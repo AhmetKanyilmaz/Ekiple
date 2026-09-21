@@ -23,11 +23,11 @@ domain ve mimari kararlarını içerir. Belgeler uygulama geliştirmesine başla
 
 ## Belge durumu
 
-- Durum: Brainstorming ve uygulama planı tamamlandı; repository/tooling temeli
+- Durum: Repository/tooling temeli tamamlandı; Supabase Auth ve tenant çekirdeği
   review aşamasında.
 - Son karar tarihi: 21.09.2026
 - V1 kullanıcı dili: Türkçe
 - Kod ve teknik identifier dili: İngilizce
 
-Bu belgeler ürün davranışları için kaynak kaydıdır. Business schema, attendance
-kodu veya API sözleşmeleri henüz uygulanmamıştır.
+Bu belgeler ürün davranışları için kaynak kaydıdır. Tenant çekirdeği uygulanmış;
+branch, employee, shift, QR ve attendance şemaları henüz uygulanmamıştır.

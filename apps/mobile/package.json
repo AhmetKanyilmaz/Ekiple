@@ -4,11 +4,15 @@
   "description": "Employee mobile application for the workforce management platform.",
   "main": "index.ts",
   "dependencies": {
+    "@supabase/supabase-js": "2.116.0",
+    "@workforce/contracts": "workspace:*",
     "expo": "~57.0.24",
+    "expo-sqlite": "~57.0.3",
     "expo-status-bar": "~57.0.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",
-    "react-native": "0.86.3"
+    "react-native": "0.86.3",
+    "react-native-url-polyfill": "4.0.0"
   },
   "devDependencies": {
     "@types/react": "~19.2.2",

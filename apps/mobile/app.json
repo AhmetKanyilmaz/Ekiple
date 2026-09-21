@@ -2,6 +2,7 @@
   "expo": {
     "name": "Çalışan Yönetimi",
     "slug": "calisan-yonetimi",
+    "scheme": "calisan-yonetimi",
     "version": "0.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",

@@ -1,0 +1,32 @@
+import { z } from "zod";
+
+export const apiErrorCodeSchema = z.enum([
+  "AUTH_REQUIRED",
+  "AUTH_INVALID",
+  "FORBIDDEN",
+  "MEMBERSHIP_NOT_FOUND",
+  "MEMBERSHIP_INACTIVE",
+  "ORGANIZATION_INACTIVE",
+  "INVALID_REQUEST",
+  "NOT_FOUND",
+  "INTERNAL_ERROR",
+]);
+
+export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
+
+export type ApiSuccess<T> = {
+  data: T;
+  meta: {
+    requestId: string;
+  };
+};
+
+export type ApiFailure = {
+  error: {
+    code: ApiErrorCode;
+    details?: Record<string, unknown>;
+  };
+  meta: {
+    requestId: string;
+  };
+};
