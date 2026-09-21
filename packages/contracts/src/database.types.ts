@@ -438,6 +438,151 @@ export type Database = {
         };
         Relationships: [];
       };
+      shift_assignments: {
+        Row: {
+          branch_id: string;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
+          created_at: string;
+          created_by: string;
+          employee_id: string;
+          id: string;
+          organization_id: string;
+          plan_snapshot: Json;
+          planned_end_at: string;
+          planned_local_date: string;
+          planned_start_at: string;
+          shift_template_id: string | null;
+          status: Database["public"]["Enums"]["shift_assignment_status"];
+          updated_at: string;
+        };
+        Insert: {
+          branch_id: string;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
+          created_at?: string;
+          created_by: string;
+          employee_id: string;
+          id?: string;
+          organization_id: string;
+          plan_snapshot: Json;
+          planned_end_at: string;
+          planned_local_date: string;
+          planned_start_at: string;
+          shift_template_id?: string | null;
+          status?: Database["public"]["Enums"]["shift_assignment_status"];
+          updated_at?: string;
+        };
+        Update: {
+          branch_id?: string;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
+          created_at?: string;
+          created_by?: string;
+          employee_id?: string;
+          id?: string;
+          organization_id?: string;
+          plan_snapshot?: Json;
+          planned_end_at?: string;
+          planned_local_date?: string;
+          planned_start_at?: string;
+          shift_template_id?: string | null;
+          status?: Database["public"]["Enums"]["shift_assignment_status"];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "shift_assignments_branch_tenant_fkey";
+            columns: ["branch_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "branches";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "shift_assignments_employee_tenant_fkey";
+            columns: ["employee_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "shift_assignments_template_tenant_fkey";
+            columns: ["shift_template_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "shift_templates";
+            referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
+      shift_templates: {
+        Row: {
+          branch_id: string | null;
+          created_at: string;
+          created_by: string;
+          deactivated_at: string | null;
+          early_departure_tolerance_minutes: number;
+          end_time: string;
+          expected_break_minutes: number;
+          id: string;
+          is_active: boolean;
+          is_overnight: boolean | null;
+          late_tolerance_minutes: number;
+          name: string;
+          organization_id: string;
+          start_time: string;
+          updated_at: string;
+        };
+        Insert: {
+          branch_id?: string | null;
+          created_at?: string;
+          created_by: string;
+          deactivated_at?: string | null;
+          early_departure_tolerance_minutes?: number;
+          end_time: string;
+          expected_break_minutes?: number;
+          id?: string;
+          is_active?: boolean;
+          is_overnight?: boolean | null;
+          late_tolerance_minutes?: number;
+          name: string;
+          organization_id: string;
+          start_time: string;
+          updated_at?: string;
+        };
+        Update: {
+          branch_id?: string | null;
+          created_at?: string;
+          created_by?: string;
+          deactivated_at?: string | null;
+          early_departure_tolerance_minutes?: number;
+          end_time?: string;
+          expected_break_minutes?: number;
+          id?: string;
+          is_active?: boolean;
+          is_overnight?: boolean | null;
+          late_tolerance_minutes?: number;
+          name?: string;
+          organization_id?: string;
+          start_time?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "shift_templates_branch_tenant_fkey";
+            columns: ["branch_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "branches";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "shift_templates_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -453,6 +598,10 @@ export type Database = {
         };
         Returns: string;
       };
+      cancel_shift_assignment: {
+        Args: { p_shift_id: string };
+        Returns: undefined;
+      };
       create_employee: {
         Args: {
           p_branch_id: string;
@@ -462,6 +611,33 @@ export type Database = {
           p_full_name: string;
           p_job_title: string;
           p_phone: string;
+        };
+        Returns: string;
+      };
+      create_shift_assignment: {
+        Args: {
+          p_branch_id: string;
+          p_create_support_assignment?: boolean;
+          p_early_departure_tolerance_minutes?: number;
+          p_employee_id: string;
+          p_end_time?: string;
+          p_expected_break_minutes?: number;
+          p_late_tolerance_minutes?: number;
+          p_planned_local_date: string;
+          p_shift_template_id?: string;
+          p_start_time?: string;
+        };
+        Returns: string;
+      };
+      create_shift_template: {
+        Args: {
+          p_branch_id: string;
+          p_early_departure_tolerance_minutes: number;
+          p_end_time: string;
+          p_expected_break_minutes: number;
+          p_late_tolerance_minutes: number;
+          p_name: string;
+          p_start_time: string;
         };
         Returns: string;
       };
@@ -479,6 +655,10 @@ export type Database = {
       };
       set_employee_active: {
         Args: { p_employee_id: string; p_is_active: boolean };
+        Returns: undefined;
+      };
+      set_shift_template_active: {
+        Args: { p_is_active: boolean; p_template_id: string };
         Returns: undefined;
       };
       transfer_employee_primary_branch: {
@@ -506,6 +686,7 @@ export type Database = {
       employee_status: "ACTIVE" | "INACTIVE";
       membership_role: "OWNER" | "MANAGER" | "EMPLOYEE";
       membership_status: "INVITED" | "ACTIVE" | "INACTIVE";
+      shift_assignment_status: "SCHEDULED" | "CANCELLED";
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -640,6 +821,7 @@ export const Constants = {
       employee_status: ["ACTIVE", "INACTIVE"],
       membership_role: ["OWNER", "MANAGER", "EMPLOYEE"],
       membership_status: ["INVITED", "ACTIVE", "INACTIVE"],
+      shift_assignment_status: ["SCHEDULED", "CANCELLED"],
     },
   },
 } as const;

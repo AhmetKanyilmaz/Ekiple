@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(17);
 
 insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at)
 values
@@ -149,6 +149,16 @@ select throws_ok(
   '42501',
   null,
   'manager cannot create an employee in another branch'
+);
+
+select throws_ok(
+  $$select public.set_employee_active(
+    (select id from public.employees where employee_number = 'E-001'),
+    false
+  )$$,
+  '42501',
+  null,
+  'manager cannot change organization-wide employee status'
 );
 
 select throws_ok(

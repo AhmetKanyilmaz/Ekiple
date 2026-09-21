@@ -317,16 +317,18 @@ export function EmployeeManager({
                         Şube yetkisi ver
                       </button>
                     ) : null}
-                    <button
-                      className="action-button"
-                      disabled={pending === employee.id}
-                      onClick={() => toggleActive(employee)}
-                      type="button"
-                    >
-                      {employee.status === "ACTIVE"
-                        ? "Pasife al"
-                        : "Aktifleştir"}
-                    </button>
+                    {isOwner ? (
+                      <button
+                        className="action-button"
+                        disabled={pending === employee.id}
+                        onClick={() => toggleActive(employee)}
+                        type="button"
+                      >
+                        {employee.status === "ACTIVE"
+                          ? "Pasife al"
+                          : "Aktifleştir"}
+                      </button>
+                    ) : null}
                   </div>
                 </div>
 
