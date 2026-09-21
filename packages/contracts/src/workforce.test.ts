@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { createBranchSchema, updateBranchSchema } from "./workforce";
+import {
+  createBranchSchema,
+  createEmployeeAssignmentSchema,
+  createEmployeeSchema,
+  updateBranchSchema,
+} from "./workforce";
 
 describe("branch contracts", () => {
   it("normalizes optional empty text fields", () => {
@@ -28,5 +33,30 @@ describe("branch contracts", () => {
 
   it("rejects empty updates", () => {
     expect(updateBranchSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe("employee contracts", () => {
+  it("rejects malformed employment dates", () => {
+    expect(
+      createEmployeeSchema.safeParse({
+        primaryBranchId: "00000000-0000-4000-8000-000000000001",
+        fullName: "Ayşe Çalışan",
+        employeeNumber: "EMP-1",
+        email: "ayse@example.com",
+        employmentStartDate: "tomorrow",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("rejects assignment end dates before start", () => {
+    expect(
+      createEmployeeAssignmentSchema.safeParse({
+        branchId: "00000000-0000-4000-8000-000000000001",
+        type: "SUPPORT",
+        startDate: "2026-09-10",
+        endDate: "2026-09-09",
+      }).success,
+    ).toBe(false);
   });
 });

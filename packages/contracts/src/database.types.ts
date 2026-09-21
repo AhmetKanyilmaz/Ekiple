@@ -443,7 +443,63 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      assign_employee_branch: {
+        Args: {
+          p_assignment_type: Database["public"]["Enums"]["branch_assignment_type"];
+          p_branch_id: string;
+          p_employee_id: string;
+          p_end_date?: string;
+          p_start_date: string;
+        };
+        Returns: string;
+      };
+      create_employee: {
+        Args: {
+          p_branch_id: string;
+          p_email: string;
+          p_employee_number: string;
+          p_employment_start_date: string;
+          p_full_name: string;
+          p_job_title: string;
+          p_phone: string;
+        };
+        Returns: string;
+      };
+      end_employee_branch_assignment: {
+        Args: { p_assignment_id: string; p_end_date: string };
+        Returns: undefined;
+      };
+      link_employee_invitation: {
+        Args: {
+          p_employee_id: string;
+          p_role?: Database["public"]["Enums"]["membership_role"];
+          p_user_id: string;
+        };
+        Returns: string;
+      };
+      set_employee_active: {
+        Args: { p_employee_id: string; p_is_active: boolean };
+        Returns: undefined;
+      };
+      transfer_employee_primary_branch: {
+        Args: {
+          p_branch_id: string;
+          p_employee_id: string;
+          p_start_date: string;
+        };
+        Returns: string;
+      };
+      update_employee_profile: {
+        Args: {
+          p_email: string;
+          p_employee_id: string;
+          p_employee_number: string;
+          p_full_name: string;
+          p_job_title: string;
+          p_phone: string;
+        };
+        Returns: undefined;
+      };
     };
     Enums: {
       branch_assignment_type: "PRIMARY" | "SUPPORT";
