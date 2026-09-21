@@ -1,0 +1,13 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# Expo SDK 54+ supports pnpm's default isolated dependency layout. Keeping the
+# default prevents the web and native apps from accidentally sharing different
+# React patch versions.
+
+# These optional native helpers are not needed for the current foundation
+# build, so their install scripts stay disabled.
+allowBuilds:
+  sharp: false
+  unrs-resolver: false

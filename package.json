@@ -1,0 +1,25 @@
+{
+  "name": "workforce-management-platform",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Open-source workforce management and employee attendance platform for small businesses.",
+  "packageManager": "pnpm@12.5.1",
+  "engines": {
+    "node": ">=22.13.0 <23",
+    "pnpm": "12.5.1"
+  },
+  "scripts": {
+    "dev:web": "pnpm --filter @workforce/web dev",
+    "dev:mobile": "pnpm --filter @workforce/mobile dev",
+    "build": "pnpm -r --if-present build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "pnpm -r --if-present lint",
+    "test": "pnpm -r --if-present test",
+    "format": "prettier --write package.json pnpm-workspace.yaml .github apps packages README.md CONTRIBUTING.md",
+    "format:check": "prettier --check package.json pnpm-workspace.yaml .github apps packages README.md CONTRIBUTING.md",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+  },
+  "devDependencies": {
+    "prettier": "3.9.8"
+  }
+}
