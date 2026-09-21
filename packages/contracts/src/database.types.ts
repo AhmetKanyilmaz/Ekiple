@@ -7,6 +7,31 @@ export type Json =
   | Json[];
 
 export type Database = {
+  graphql_public: {
+    Tables: {
+      [_ in never]: never;
+    };
+    Views: {
+      [_ in never]: never;
+    };
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json;
+          operationName?: string;
+          query?: string;
+          variables?: Json;
+        };
+        Returns: Json;
+      };
+    };
+    Enums: {
+      [_ in never]: never;
+    };
+    CompositeTypes: {
+      [_ in never]: never;
+    };
+  };
   public: {
     Tables: {
       audit_logs: {
@@ -56,6 +81,262 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "organizations";
             referencedColumns: ["id"];
+          },
+        ];
+      };
+      branches: {
+        Row: {
+          address: string | null;
+          created_at: string;
+          created_by: string;
+          deactivated_at: string | null;
+          description: string | null;
+          id: string;
+          is_active: boolean;
+          name: string;
+          organization_id: string;
+          updated_at: string;
+          working_hours: Json;
+        };
+        Insert: {
+          address?: string | null;
+          created_at?: string;
+          created_by: string;
+          deactivated_at?: string | null;
+          description?: string | null;
+          id?: string;
+          is_active?: boolean;
+          name: string;
+          organization_id: string;
+          updated_at?: string;
+          working_hours?: Json;
+        };
+        Update: {
+          address?: string | null;
+          created_at?: string;
+          created_by?: string;
+          deactivated_at?: string | null;
+          description?: string | null;
+          id?: string;
+          is_active?: boolean;
+          name?: string;
+          organization_id?: string;
+          updated_at?: string;
+          working_hours?: Json;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "branches_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      employee_branch_assignments: {
+        Row: {
+          assignment_type: Database["public"]["Enums"]["branch_assignment_type"];
+          branch_id: string;
+          created_at: string;
+          created_by: string;
+          employee_id: string;
+          end_date: string | null;
+          ended_by: string | null;
+          id: string;
+          organization_id: string;
+          start_date: string;
+          updated_at: string;
+        };
+        Insert: {
+          assignment_type: Database["public"]["Enums"]["branch_assignment_type"];
+          branch_id: string;
+          created_at?: string;
+          created_by: string;
+          employee_id: string;
+          end_date?: string | null;
+          ended_by?: string | null;
+          id?: string;
+          organization_id: string;
+          start_date: string;
+          updated_at?: string;
+        };
+        Update: {
+          assignment_type?: Database["public"]["Enums"]["branch_assignment_type"];
+          branch_id?: string;
+          created_at?: string;
+          created_by?: string;
+          employee_id?: string;
+          end_date?: string | null;
+          ended_by?: string | null;
+          id?: string;
+          organization_id?: string;
+          start_date?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "employee_branch_assignments_branch_tenant_fkey";
+            columns: ["branch_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "branches";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "employee_branch_assignments_employee_tenant_fkey";
+            columns: ["employee_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
+      employee_private_details: {
+        Row: {
+          created_at: string;
+          email: string;
+          employee_id: string;
+          organization_id: string;
+          phone: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          email: string;
+          employee_id: string;
+          organization_id: string;
+          phone?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          email?: string;
+          employee_id?: string;
+          organization_id?: string;
+          phone?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "employee_private_details_employee_tenant_fkey";
+            columns: ["employee_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
+      employees: {
+        Row: {
+          created_at: string;
+          created_by: string;
+          deactivated_at: string | null;
+          employee_number: string;
+          employment_start_date: string;
+          full_name: string;
+          id: string;
+          job_title: string | null;
+          membership_id: string | null;
+          organization_id: string;
+          status: Database["public"]["Enums"]["employee_status"];
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          created_by: string;
+          deactivated_at?: string | null;
+          employee_number: string;
+          employment_start_date: string;
+          full_name: string;
+          id?: string;
+          job_title?: string | null;
+          membership_id?: string | null;
+          organization_id: string;
+          status?: Database["public"]["Enums"]["employee_status"];
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string;
+          deactivated_at?: string | null;
+          employee_number?: string;
+          employment_start_date?: string;
+          full_name?: string;
+          id?: string;
+          job_title?: string | null;
+          membership_id?: string | null;
+          organization_id?: string;
+          status?: Database["public"]["Enums"]["employee_status"];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "employees_membership_tenant_fkey";
+            columns: ["membership_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organization_memberships";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "employees_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      manager_branch_assignments: {
+        Row: {
+          branch_id: string;
+          created_at: string;
+          created_by: string;
+          end_date: string | null;
+          ended_by: string | null;
+          id: string;
+          manager_membership_id: string;
+          organization_id: string;
+          start_date: string;
+          updated_at: string;
+        };
+        Insert: {
+          branch_id: string;
+          created_at?: string;
+          created_by: string;
+          end_date?: string | null;
+          ended_by?: string | null;
+          id?: string;
+          manager_membership_id: string;
+          organization_id: string;
+          start_date: string;
+          updated_at?: string;
+        };
+        Update: {
+          branch_id?: string;
+          created_at?: string;
+          created_by?: string;
+          end_date?: string | null;
+          ended_by?: string | null;
+          id?: string;
+          manager_membership_id?: string;
+          organization_id?: string;
+          start_date?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "manager_branch_assignments_branch_tenant_fkey";
+            columns: ["branch_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "branches";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "manager_branch_assignments_membership_tenant_fkey";
+            columns: ["manager_membership_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organization_memberships";
+            referencedColumns: ["id", "organization_id"];
           },
         ];
       };
@@ -165,6 +446,8 @@ export type Database = {
       [_ in never]: never;
     };
     Enums: {
+      branch_assignment_type: "PRIMARY" | "SUPPORT";
+      employee_status: "ACTIVE" | "INACTIVE";
       membership_role: "OWNER" | "MANAGER" | "EMPLOYEE";
       membership_status: "INVITED" | "ACTIVE" | "INACTIVE";
     };
@@ -292,8 +575,13 @@ export type CompositeTypes<
     : never;
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
+      branch_assignment_type: ["PRIMARY", "SUPPORT"],
+      employee_status: ["ACTIVE", "INACTIVE"],
       membership_role: ["OWNER", "MANAGER", "EMPLOYEE"],
       membership_status: ["INVITED", "ACTIVE", "INACTIVE"],
     },

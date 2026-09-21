@@ -9,6 +9,7 @@ export const apiErrorCodeSchema = z.enum([
   "ORGANIZATION_INACTIVE",
   "INVALID_REQUEST",
   "NOT_FOUND",
+  "CONFLICT",
   "INTERNAL_ERROR",
 ]);
 

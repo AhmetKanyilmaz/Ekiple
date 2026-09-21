@@ -1,57 +1,70 @@
-import type { AuthorizationContext } from "@workforce/contracts";
-import { redirect } from "next/navigation";
+import Link from "next/link";
 
-import { LogoutButton } from "./logout-button";
-import { ApiProblem } from "@/lib/api/problem";
 import { loadAuthorizationContext } from "@/lib/auth/authorization-context";
 
-const roleLabels = {
-  OWNER: "İşletme sahibi",
-  MANAGER: "Yönetici",
-  EMPLOYEE: "Çalışan",
-} as const;
-
 export default async function DashboardPage() {
-  let context: AuthorizationContext;
-
-  try {
-    context = await loadAuthorizationContext();
-  } catch (error) {
-    if (error instanceof ApiProblem) {
-      redirect("/login");
-    }
-
-    throw error;
-  }
+  const context = await loadAuthorizationContext();
+  const isAdmin = context.membership.role !== "EMPLOYEE";
 
   return (
-    <main className="min-h-screen bg-slate-100 px-6 py-10 text-slate-950">
-      <div className="mx-auto max-w-6xl">
-        <header className="flex flex-col gap-5 rounded-3xl border border-slate-200 bg-white p-7 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-semibold tracking-[0.16em] text-sky-700 uppercase">
-              {context.organization.name}
-            </p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-              Yönetim alanı
-            </h1>
-            <p className="mt-2 text-sm text-slate-600">
-              {context.profile.displayName ?? context.user.email} ·{" "}
-              {roleLabels[context.membership.role]}
-            </p>
-          </div>
-          <LogoutButton />
-        </header>
+    <div>
+      <div className="mb-6">
+        <p className="text-sm font-semibold text-emerald-700">YÖNETİM ALANI</p>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight">
+          Genel bakış
+        </h1>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
+          İşletmenizin personel yapısını ve günlük operasyonunu tek yerden
+          yönetin.
+        </p>
+      </div>
 
-        <section className="mt-6 rounded-3xl border border-dashed border-slate-300 bg-white/70 p-10 text-center">
-          <p className="text-base font-medium text-slate-800">
-            Güvenli oturum ve işletme kapsamı hazır.
-          </p>
-          <p className="mt-2 text-sm text-slate-500">
-            Şube ve çalışan yönetimi bir sonraki geliştirme fazında eklenecek.
+      {isAdmin ? (
+        <div className="grid gap-4 md:grid-cols-2">
+          <QuickLink
+            description="Çalışma konumlarını oluşturun, düzenleyin ve gerektiğinde pasife alın."
+            href="/dashboard/branches"
+            label="Şubeleri yönet"
+          />
+          <QuickLink
+            description="Çalışan profillerini, atamaları ve davet durumlarını yönetin."
+            href="/dashboard/employees"
+            label="Çalışanları yönet"
+          />
+        </div>
+      ) : (
+        <section className="rounded-2xl border border-slate-200 bg-white p-6">
+          <h2 className="font-semibold">Çalışan hesabınız hazır</h2>
+          <p className="mt-2 text-sm text-slate-600">
+            Vardiya ve devam işlemleri mobil uygulamadan kullanılacaktır.
           </p>
         </section>
-      </div>
-    </main>
+      )}
+    </div>
+  );
+}
+
+function QuickLink({
+  href,
+  label,
+  description,
+}: {
+  href: string;
+  label: string;
+  description: string;
+}) {
+  return (
+    <Link
+      className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"
+      href={href}
+    >
+      <h2 className="font-semibold text-slate-900 group-hover:text-emerald-800">
+        {label}
+      </h2>
+      <p className="mt-2 text-sm leading-6 text-slate-600">{description}</p>
+      <span className="mt-5 inline-block text-sm font-semibold text-emerald-700">
+        Aç →
+      </span>
+    </Link>
   );
 }

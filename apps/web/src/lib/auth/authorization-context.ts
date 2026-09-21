@@ -10,6 +10,12 @@ import { createAuthenticatedRequestClient } from "./request-client";
 export async function loadAuthorizationContext(
   request?: Request,
 ): Promise<AuthorizationContext> {
+  const { authorizationContext } = await loadAuthorizationRequest(request);
+
+  return authorizationContext;
+}
+
+export async function loadAuthorizationRequest(request?: Request) {
   const { supabase, user } = await createAuthenticatedRequestClient(request);
 
   const { data: membership, error: membershipError } = await supabase
@@ -89,5 +95,9 @@ export async function loadAuthorizationContext(
     throw new ApiProblem("INTERNAL_ERROR", 500);
   }
 
-  return result.data;
+  return {
+    supabase,
+    user,
+    authorizationContext: result.data,
+  };
 }

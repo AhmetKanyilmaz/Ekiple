@@ -67,3 +67,20 @@ values (
   'ACTIVE',
   statement_timestamp()
 );
+
+insert into public.branches (
+  id,
+  organization_id,
+  name,
+  address,
+  description,
+  created_by
+)
+values (
+  '40000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000001',
+  'Merkez Şube',
+  'Kadıköy, İstanbul',
+  'Yerel geliştirme için sentetik demo şubesi.',
+  '10000000-0000-4000-8000-000000000001'
+);
