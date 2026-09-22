@@ -1,0 +1,55 @@
+import { z } from "zod";
+
+export const reportQuerySchema = z
+  .object({
+    from: z.string().date(),
+    to: z.string().date(),
+    branchId: z.string().uuid().optional(),
+    employeeId: z.string().uuid().optional(),
+    outcome: z
+      .enum([
+        "ATTENDED",
+        "NO_SHOW",
+        "EXCUSED_ABSENCE",
+        "MISSING_CHECKOUT",
+        "UNSCHEDULED",
+        "BRANCH_MISMATCH",
+        "LATE",
+        "EARLY_DEPARTURE",
+        "BREAK_EXCEEDED",
+        "CORRECTED",
+      ])
+      .optional(),
+  })
+  .strict();
+
+export const reportRowSchema = z.object({
+  id: z.string(),
+  localDate: z.string().date(),
+  employeeId: z.string().uuid(),
+  employeeName: z.string(),
+  employeeNumber: z.string(),
+  branchId: z.string().uuid(),
+  branchName: z.string(),
+  outcome: z.enum([
+    "ATTENDED",
+    "NO_SHOW",
+    "EXCUSED_ABSENCE",
+    "MISSING_CHECKOUT",
+  ]),
+  plannedStartAt: z.string().datetime().nullable(),
+  plannedEndAt: z.string().datetime().nullable(),
+  checkInAt: z.string().datetime().nullable(),
+  checkOutAt: z.string().datetime().nullable(),
+  totalBreakSeconds: z.number().int(),
+  netWorkSeconds: z.number().int().nullable(),
+  lateBeyondToleranceSeconds: z.number().int().nullable(),
+  earlyDepartureBeyondToleranceSeconds: z.number().int().nullable(),
+  isUnscheduled: z.boolean(),
+  branchMismatch: z.boolean(),
+  breakDurationExceeded: z.boolean(),
+  hasCorrection: z.boolean(),
+});
+
+export type ReportRow = z.infer<typeof reportRowSchema>;
+export type ReportQuery = z.infer<typeof reportQuerySchema>;

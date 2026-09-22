@@ -5,6 +5,7 @@ export * from "./correction";
 export * from "./auth";
 export * from "./notification";
 export * from "./qr";
+export * from "./report";
 export * from "./shift";
 export * from "./workforce";
 export type * from "./database.types";
