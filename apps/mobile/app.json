@@ -22,6 +22,13 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "plugins": []
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Çalışan Yönetimi, iş yerine giriş ve çıkış QR kodlarını taramak için kameraya erişir."
+        }
+      ]
+    ]
   }
 }

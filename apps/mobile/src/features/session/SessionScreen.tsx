@@ -1,109 +1,170 @@
 import type { AuthorizationContext } from "@workforce/contracts";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
-import { supabase } from "../../lib/supabase";
+import { apiRequest } from "../../lib/api";
+import { AttendanceScreen } from "./AttendanceScreen";
+import { HistoryScreen } from "./HistoryScreen";
+import { NotificationsScreen } from "./NotificationsScreen";
+import { ProfileScreen } from "./ProfileScreen";
+import { RequestsScreen } from "./RequestsScreen";
+import { ShiftsScreen } from "./ShiftsScreen";
+import { palette, ui } from "./ui";
 
-type SessionScreenProps = {
-  context: AuthorizationContext;
+type Tab =
+  "home" | "shifts" | "history" | "requests" | "notifications" | "profile";
+type EmployeeSummary = {
+  id: string;
+  fullName: string;
+  employeeNumber: string;
+  jobTitle: string | null;
+  status: "ACTIVE" | "INACTIVE";
 };
 
-const roleLabels = {
-  OWNER: "İşletme sahibi",
-  MANAGER: "Yönetici",
-  EMPLOYEE: "Çalışan",
-} as const;
+const tabs: { id: Tab; label: string; symbol: string }[] = [
+  { id: "home", label: "Devam", symbol: "●" },
+  { id: "shifts", label: "Vardiya", symbol: "◷" },
+  { id: "history", label: "Geçmiş", symbol: "≡" },
+  { id: "requests", label: "Talep", symbol: "✎" },
+  { id: "notifications", label: "Bildirim", symbol: "○" },
+  { id: "profile", label: "Profil", symbol: "◇" },
+];
 
-export function SessionScreen({ context }: SessionScreenProps) {
-  return (
-    <View style={styles.container}>
-      <Text style={styles.eyebrow}>{context.organization.name}</Text>
-      <Text style={styles.title}>
-        Merhaba, {context.profile.displayName ?? context.user.email}
-      </Text>
-      <Text style={styles.role}>{roleLabels[context.membership.role]}</Text>
-
-      <View style={styles.statusCard}>
-        <Text style={styles.statusTitle}>Güvenli oturum hazır</Text>
-        <Text style={styles.statusDescription}>
-          Vardiya ve attendance işlemleri sonraki geliştirme fazlarında bu
-          ekrana eklenecek.
-        </Text>
+export function SessionScreen({ context }: { context: AuthorizationContext }) {
+  const [tab, setTab] = useState<Tab>("home");
+  const [employee, setEmployee] = useState<EmployeeSummary | null | undefined>(
+    undefined,
+  );
+  useEffect(() => {
+    apiRequest<{ employee: EmployeeSummary | null }>("/api/v1/mobile/bootstrap")
+      .then((data) => setEmployee(data.employee))
+      .catch(() => setEmployee(null));
+  }, []);
+  if (employee === undefined)
+    return (
+      <View style={styles.loading}>
+        <ActivityIndicator color={palette.emerald} size="large" />
+        <Text style={ui.muted}>Çalışan profili hazırlanıyor…</Text>
       </View>
+    );
+  const isActive = employee?.status === "ACTIVE";
 
-      <Pressable
-        onPress={() => supabase.auth.signOut()}
-        style={({ pressed }) => [
-          styles.logoutButton,
-          pressed && styles.logoutButtonPressed,
-        ]}
+  return (
+    <SafeAreaView style={ui.screen}>
+      <View style={styles.brand}>
+        <View>
+          <Text style={styles.brandName}>Çalışan Yönetimi</Text>
+          <Text style={styles.organization}>{context.organization.name}</Text>
+        </View>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>
+            {(employee?.fullName ?? context.user.email ?? "Çalışan")
+              .slice(0, 1)
+              .toUpperCase()}
+          </Text>
+        </View>
+      </View>
+      <ScrollView
+        contentContainerStyle={ui.content}
+        keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.logoutText}>Çıkış yap</Text>
-      </Pressable>
-    </View>
+        {tab === "home" ? <AttendanceScreen isActive={isActive} /> : null}
+        {tab === "shifts" ? <ShiftsScreen /> : null}
+        {tab === "history" ? <HistoryScreen /> : null}
+        {tab === "requests" ? <RequestsScreen isActive={isActive} /> : null}
+        {tab === "notifications" ? <NotificationsScreen /> : null}
+        {tab === "profile" ? (
+          <ProfileScreen context={context} employee={employee} />
+        ) : null}
+      </ScrollView>
+      <ScrollView
+        contentContainerStyle={styles.tabsContent}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.tabs}
+      >
+        {tabs.map((item) => (
+          <Pressable
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === item.id }}
+            key={item.id}
+            onPress={() => setTab(item.id)}
+            style={[styles.tab, tab === item.id && styles.activeTab]}
+          >
+            <Text style={[styles.symbol, tab === item.id && styles.activeText]}>
+              {item.symbol}
+            </Text>
+            <Text
+              style={[styles.tabLabel, tab === item.id && styles.activeText]}
+            >
+              {item.label}
+            </Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#f1f5f9",
-    paddingHorizontal: 24,
-    paddingTop: 72,
-  },
-  eyebrow: {
-    color: "#0369a1",
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 1.8,
-    textTransform: "uppercase",
-  },
-  title: {
-    color: "#0f172a",
-    fontSize: 30,
-    fontWeight: "700",
-    letterSpacing: -0.8,
-    lineHeight: 38,
-    marginTop: 12,
-  },
-  role: {
-    color: "#64748b",
-    fontSize: 15,
-    marginTop: 6,
-  },
-  statusCard: {
-    backgroundColor: "#ffffff",
-    borderColor: "#e2e8f0",
-    borderRadius: 22,
-    borderWidth: 1,
-    marginTop: 36,
-    padding: 24,
-  },
-  statusTitle: {
-    color: "#0f172a",
-    fontSize: 18,
-    fontWeight: "700",
-  },
-  statusDescription: {
-    color: "#475569",
-    fontSize: 15,
-    lineHeight: 23,
-    marginTop: 8,
-  },
-  logoutButton: {
+  loading: {
     alignItems: "center",
-    borderColor: "#cbd5e1",
-    borderRadius: 12,
-    borderWidth: 1,
-    height: 48,
+    backgroundColor: palette.background,
+    flex: 1,
     justifyContent: "center",
-    marginTop: 20,
   },
-  logoutButtonPressed: {
-    backgroundColor: "#e2e8f0",
+  brand: {
+    alignItems: "center",
+    backgroundColor: "#fff",
+    borderBottomColor: palette.border,
+    borderBottomWidth: 1,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingVertical: 13,
   },
-  logoutText: {
-    color: "#334155",
-    fontSize: 15,
-    fontWeight: "600",
+  brandName: { color: palette.green, fontSize: 15, fontWeight: "900" },
+  organization: { color: palette.muted, fontSize: 11, marginTop: 2 },
+  avatar: {
+    alignItems: "center",
+    backgroundColor: palette.green,
+    borderRadius: 18,
+    height: 36,
+    justifyContent: "center",
+    width: 36,
   },
+  avatarText: { color: "#fff", fontSize: 14, fontWeight: "800" },
+  tabs: {
+    backgroundColor: "#fff",
+    borderTopColor: palette.border,
+    borderTopWidth: 1,
+    bottom: 0,
+    maxHeight: 76,
+    position: "absolute",
+  },
+  tabsContent: { gap: 4, paddingHorizontal: 10, paddingVertical: 8 },
+  tab: {
+    alignItems: "center",
+    borderRadius: 12,
+    minWidth: 64,
+    paddingHorizontal: 8,
+    paddingVertical: 7,
+  },
+  activeTab: { backgroundColor: "#ecfdf5" },
+  symbol: { color: palette.muted, fontSize: 17, fontWeight: "800" },
+  tabLabel: {
+    color: palette.muted,
+    fontSize: 10,
+    fontWeight: "700",
+    marginTop: 3,
+  },
+  activeText: { color: palette.emerald },
 });
