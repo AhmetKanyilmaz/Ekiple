@@ -1,7 +1,7 @@
 # Web Administration Panel
 
-Next.js App Router application for owner and manager workflows. Route Handlers
-will also expose the authenticated REST API used by the Expo application.
+Next.js App Router application for owner/manager workflows and the authenticated
+REST API used by the Expo application and QR display browsers.
 
 Run commands from the repository root:
 
@@ -12,5 +12,7 @@ pnpm --filter @workforce/web typecheck
 pnpm --filter @workforce/web build
 ```
 
-Business features have not been implemented yet. See the repository-level
-`docs/` directory for accepted product and architecture decisions.
+The app includes organization-scoped management, branch/employee assignments,
+shift scheduling, QR display pairing, attendance commands, corrections,
+notifications, dashboards, reports, and CSV export. See the repository-level
+`docs/` directory for product, security, and architecture decisions.

@@ -1,76 +1,186 @@
-# Workforce Management Platform
+# Çalışan Yönetimi
 
-Production-oriented, open-source workforce management and employee attendance
-platform for small businesses. The V1 product language is Turkish.
+Küçük işletmeler için açık kaynak, çok kiracılı (multi-tenant) iş gücü ve
+personel devam yönetimi platformu. Yönetim paneli Next.js, çalışan uygulaması
+Expo/React Native, veri ve kimlik katmanı Supabase PostgreSQL/Auth ile çalışır.
 
-> Status: authentication and tenant-isolation foundation. Branch, employee,
-> shift, QR, and attendance modules have not been implemented yet.
+> Proje V1 özelliklerini içerir ve yerel geliştirme/kabul testi için hazırdır.
+> Kullanıcı arayüzü Türkçedir; kod ve teknik tanımlayıcılar İngilizcedir.
 
-## Planned stack
+## Öne çıkan özellikler
 
-- Next.js App Router and Route Handlers
-- Expo / React Native
-- TypeScript
-- Supabase PostgreSQL and Auth
-- Tailwind CSS and shadcn/ui
-- Zod
-- Vitest and Playwright
-- pnpm workspaces
+- Owner, manager ve employee rolleri; organization ve şube kapsamlı yetki
+- Tarihçeli primary/support çalışan–şube ve manager–şube atamaları
+- Şablonlu veya ad hoc, gece vardiyası ve toplu vardiya planlama
+- Her tarayıcı/tableti QR ekranına dönüştüren tek kullanımlık display pairing
+- 60 saniyede yenilenen, 15 saniye toleranslı, HMAC imzalı canlı QR
+- Sunucuda atomik attendance state machine: giriş, mola, dönüş ve çıkış
+- Vardiyasız çalışmaya açık onay ve yönetici panelinde görünür uyarı
+- Eksik çıkış, geç kalma, erken ayrılma, mola aşımı ve şube uyumsuzluğu
+- Değişmez önce/sonra kayıtlarıyla düzeltme ve hastalık/mazeret iş akışı
+- Canlı operasyon dashboard'u, bildirimler ve güvenli CSV raporları
+- Expo mobil uygulamasında QR tarama, vardiya, geçmiş, talep ve profil akışları
 
-## Documentation
+## Mimari
 
-The accepted product and architecture decisions are indexed in
-[`docs/README.md`](docs/README.md). The phased implementation roadmap is in
-[`docs/implementation-plan.md`](docs/implementation-plan.md).
+```mermaid
+flowchart LR
+  Mobile[Expo çalışan uygulaması] -->|Bearer token + REST| Next[Next.js Web + Route Handlers]
+  Admin[Web yönetim paneli] --> Next
+  Display[Tarayıcı / tablet QR ekranı] --> Next
+  Next -->|Kullanıcı JWT'si| DB[(Supabase PostgreSQL + RLS)]
+  Next -->|Auth daveti / sınırlı işler| Auth[Supabase Auth]
+  Jobs[15 dakikalık scheduler] -->|INTERNAL_JOB_SECRET| Next
+```
 
-## Prerequisites
+Kritik kurallar Route Handler'da doğrulanır ve transaction/RPC sınırında tekrar
+uygulanır. RLS ikinci güvenlik katmanıdır. İstemciden gelen `organizationId`,
+rol veya çalışan kimliği yetki kaynağı kabul edilmez. Attendance geçmişindeki
+şube session üzerinde snapshot olarak saklanır; sonraki çalışan transferleri
+geçmiş raporları değiştirmez.
 
-- Node.js 22.20.0
-- pnpm 12.5.1
-- Docker Desktop for the local Supabase stack
+Ayrıntılar: [architecture](docs/architecture.md),
+[authorization](docs/authorization.md), [attendance rules](docs/attendance-rules.md),
+[QR security](docs/qr-security.md) ve [implementation plan](docs/implementation-plan.md).
 
-## Development
+## Ekran görüntüleri
+
+| Canlı operasyon                                           | Vardiya planlama                                   |
+| --------------------------------------------------------- | -------------------------------------------------- |
+| ![Canlı operasyon paneli](docs/screenshots/dashboard.png) | ![Vardiya planlama](docs/screenshots/schedule.png) |
+
+| QR giriş noktaları                                         | Devam raporları                                  |
+| ---------------------------------------------------------- | ------------------------------------------------ |
+| ![QR ekran yönetimi](docs/screenshots/qr-entry-points.png) | ![Devam raporları](docs/screenshots/reports.png) |
+
+Ekran görüntülerini güncellemek için yerel web sunucusu ve seed verisi çalışırken
+`pnpm screenshots` komutunu kullanın.
+
+## Gereksinimler
+
+- Node.js 22.20.x
+- pnpm 12.5.1 (Corepack ile)
+- Docker Desktop
+- Android geliştirme için Android SDK/ADB; iOS için fiziksel cihaz/EAS veya macOS
+
+## Yerel kurulum
 
 ```bash
-pnpm install
+corepack enable
+pnpm install --frozen-lockfile
 pnpm supabase:start
+pnpm db:reset
+```
+
+Supabase değerlerini görmek için:
+
+```bash
+pnpm supabase:status
+pnpm exec supabase status -o env
+```
+
+`apps/web/.env.example` dosyasını `apps/web/.env.local`,
+`apps/mobile/.env.example` dosyasını `apps/mobile/.env.local` olarak kopyalayın.
+Yerel `PUBLISHABLE_KEY` ve `SECRET_KEY` değerlerini ilgili alanlara yazın.
+`QR_SIGNING_SECRET` ile `INTERNAL_JOB_SECRET` için birbirinden farklı, en az 32
+karakterlik rastgele değerler kullanın. Gerçek secret'ları commit etmeyin.
+
+```bash
 pnpm dev:web
 pnpm dev:mobile
 ```
 
-Copy the environment examples to ignored app-local files, then replace the
-public-key placeholders with the local `PUBLISHABLE_KEY`:
+- Web: `http://127.0.0.1:3000`
+- Supabase Studio: `http://127.0.0.1:55323`
+- Android Emulator API adresi: `http://10.0.2.2:3000`
+- Fiziksel cihaz: bilgisayarın LAN IP adresini kullanır; aynı ağda olmalıdır.
 
-```text
-apps/web/.env.example    -> apps/web/.env.local
-apps/mobile/.env.example -> apps/mobile/.env.local
+## Sentetik demo hesapları
+
+Tüm hesapların parolası yalnız yerel ve disposable seed için
+`CalisanDemo!2026` değeridir.
+
+| Rol      | E-posta               | Kullanım                                       |
+| -------- | --------------------- | ---------------------------------------------- |
+| Owner    | `owner@demo.local`    | Tüm yönetim paneli                             |
+| Manager  | `manager@demo.local`  | Merkez Şube kapsamı ve çalışan mobil senaryosu |
+| Employee | `employee@demo.local` | Mobil devam ve talep akışları                  |
+
+Bu hesapları veya parolayı yayınlanan bir ortama taşımayın.
+
+## QR ekranı ve kabul akışı
+
+1. Owner/manager, **QR ekranları** sayfasında giriş noktası için “Ekran bağla”
+   seçer.
+2. Tek kullanımlık bağlantıyı girişte kullanılacak çevrim içi tarayıcı/tablette
+   açar.
+3. Ekran, 60 saniyede bir yenilenen QR'ı tam ekran gösterir; özel kiosk cihazı
+   gerekmez.
+4. Çalışan mobil uygulamada QR'ı tarar. Vardiya yoksa ikinci onaydan sonra giriş
+   kabul edilir ve yönetici panelinde “plansız” olarak işaretlenir.
+
+## Eksik çıkış görevi
+
+Bir scheduler aşağıdaki endpoint'i 15 dakikada bir çağırmalıdır:
+
+```http
+POST /api/internal/jobs/missing-checkouts
+Authorization: Bearer <INTERNAL_JOB_SECRET>
 ```
 
-The local key is shown by:
+Görev idempotenttir. Planlı vardiya bitiminden 2 saat, plansız girişten 16 saat
+sonra açık session'ı uyarı olarak işaretler; sahte çıkış zamanı üretmez.
+
+## Test ve kalite
 
 ```bash
-pnpm exec supabase status -o env
+pnpm db:test       # pgTAP: RLS, tenant, vardiya, QR, attendance, correction
+pnpm check         # format, lint, typecheck, unit test ve production build
+pnpm e2e           # Playwright Chromium web kabul testleri
 ```
 
-The synthetic local demo account is:
-
-- E-mail: `owner@demo.local`
-- Password: `CalisanDemo!2026`
-
-These credentials belong only to disposable local seed data and must never be
-used in a deployed environment.
-
-Run the complete local quality gate with:
+Mobil Android bundle smoke testi:
 
 ```bash
-pnpm check
+pnpm --filter @workforce/mobile exec expo export --platform android
 ```
 
-The current implementation intentionally contains no branch, employee, shift,
-QR, or attendance behavior.
+CI aynı migration/RLS testlerini, kalite kapısını ve Playwright testlerini temiz
+ortamda çalıştırır.
 
-## Security
+## Docker
 
-Do not commit `.env` files, access tokens, Supabase service-role keys, QR
-secrets, or demo credentials. Security reporting guidance will be added before
-the first public release.
+Web production image'i repository kökünden oluşturulur:
+
+```bash
+docker build \
+  --build-arg NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co \
+  --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key \
+  -t calisan-yonetimi-web .
+docker run --rm -p 3000:3000 --env-file apps/web/.env.local calisan-yonetimi-web
+```
+
+Supabase yerel geliştirmede kendi Docker Compose stack'ini CLI üzerinden
+yönetir. Production Supabase, scheduler ve HTTPS sonlandırması deployment
+sağlayıcısına özgüdür.
+
+`NEXT_PUBLIC_*` değerleri image build sırasında browser bundle'ına yazıldığı
+için production adresi ve publishable key build argümanı olarak verilmelidir.
+Secret key hiçbir zaman build argümanı veya image katmanı olarak eklenmemelidir.
+
+## Güvenlik ve veri ilkeleri
+
+- QR pairing token'ı ve display credential'ı plaintext saklanmaz.
+- Attendance transition'ları yalnız sunucu/RPC tarafından uygulanır.
+- Aynı çalışan için birden fazla aktif session veritabanı constraint'iyle engellenir.
+- Attendance event ve adjustment kayıtları değişmezdir.
+- CSV hücreleri formül enjeksiyonuna karşı nötralize edilir.
+- Log ve API hataları secret/PII ayrıntısı döndürmez.
+
+Güvenlik açığı bildirimleri için [SECURITY.md](SECURITY.md), katkı süreci için
+[CONTRIBUTING.md](CONTRIBUTING.md) ve davranış kuralları için
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) belgelerine bakın.
+
+## Lisans
+
+[MIT](LICENSE)

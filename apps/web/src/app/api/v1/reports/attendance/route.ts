@@ -4,6 +4,7 @@ import { ApiProblem } from "@/lib/api/problem";
 import { resolveRequestId } from "@/lib/api/request-id";
 import { handleRouteError, successResponse } from "@/lib/api/response";
 import { loadAuthorizationRequest } from "@/lib/auth/authorization-context";
+import { requireRole } from "@/lib/auth/role";
 import { buildReport } from "@/lib/report/service";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,9 @@ export async function GET(request: Request) {
       outcome: search.get("outcome") || undefined,
     });
     if (!parsed.success) throw new ApiProblem("INVALID_REQUEST", 400);
-    const { supabase } = await loadAuthorizationRequest(request);
+    const { supabase, authorizationContext } =
+      await loadAuthorizationRequest(request);
+    requireRole(authorizationContext.membership.role, ["OWNER", "MANAGER"]);
     return successResponse(await buildReport(supabase, parsed.data), requestId);
   } catch (error) {
     return handleRouteError(error, requestId);

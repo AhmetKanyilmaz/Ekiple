@@ -101,7 +101,9 @@ select throws_ok(
 
 reset role;
 update public.qr_display_devices
-set id = '96000000-0000-4000-8000-000000000001';
+set id = '96000000-0000-4000-8000-000000000001'
+where organization_id = '92000000-0000-4000-8000-000000000001'
+  and name = 'Giriş Tableti';
 set local role anon;
 
 select lives_ok(

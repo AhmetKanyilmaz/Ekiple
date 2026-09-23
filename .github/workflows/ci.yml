@@ -34,8 +34,21 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Audit high-severity dependencies and tracked secrets
+        shell: bash
+        run: |
+          pnpm audit --audit-level high
+          if git grep -n -E 'sb_secret_|BEGIN (RSA|OPENSSH|EC) PRIVATE KEY' -- ':!pnpm-lock.yaml' ':!.github/workflows/ci.yml'; then
+            echo "Potential secret material is tracked."
+            exit 1
+          fi
+
       - name: Start local Supabase
         run: pnpm supabase:start
+
+      - name: Export local service configuration
+        shell: bash
+        run: pnpm exec supabase status -o env | grep -E '^[A-Z_]+=' | sed -E 's/^([A-Z_]+)="(.*)"$/\1=\2/' >> "$GITHUB_ENV"
 
       - name: Verify migrations and database policies
         run: |
@@ -44,3 +57,16 @@ jobs:
 
       - name: Run quality gate
         run: pnpm check
+
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run web end-to-end tests
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ env.API_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ env.SECRET_KEY }}
+          APP_URL: http://127.0.0.1:3000
+          QR_SIGNING_SECRET: ci-only-qr-signing-secret-with-32-characters
+          INTERNAL_JOB_SECRET: ci-only-job-secret-with-at-least-32-characters
+        run: pnpm e2e

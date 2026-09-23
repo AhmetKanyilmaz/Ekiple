@@ -20,11 +20,15 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "lint": "pnpm -r --if-present lint",
     "test": "pnpm -r --if-present test",
-    "format": "prettier --write package.json pnpm-workspace.yaml .github apps packages README.md CONTRIBUTING.md",
-    "format:check": "prettier --check package.json pnpm-workspace.yaml .github apps packages README.md CONTRIBUTING.md",
+    "e2e": "node scripts/run-e2e.mjs",
+    "e2e:ui": "node scripts/run-e2e.mjs --ui",
+    "screenshots": "node scripts/capture-screenshots.mjs",
+    "format": "prettier --write package.json pnpm-workspace.yaml .github apps packages e2e scripts README.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md playwright.config.ts",
+    "format:check": "prettier --check package.json pnpm-workspace.yaml .github apps packages e2e scripts README.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md playwright.config.ts",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@types/node": "22.20.4",
     "prettier": "3.9.8",
     "supabase": "2.117.0"

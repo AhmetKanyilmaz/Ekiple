@@ -1,6 +1,6 @@
 # Contributing
 
-The project is currently in its foundation phase. Before contributing, read:
+Before contributing, read:
 
 - [`docs/product-requirements.md`](docs/product-requirements.md)
 - [`docs/architecture.md`](docs/architecture.md)
@@ -21,4 +21,10 @@ The project is currently in its foundation phase. Before contributing, read:
 
 Install dependencies with `pnpm install`, then run `pnpm check` before opening
 a pull request. This executes formatting, lint, type checking, unit tests, and
-the production build.
+the production build. With local Supabase and Chromium available, also run
+`pnpm db:test` and `pnpm e2e`.
+
+Database migrations are forward-only. Never edit an already published
+migration to fix production state; add a new migration and a regression test.
+Attendance, tenant isolation, QR security, correction history, and CSV safety
+changes require focused automated tests.

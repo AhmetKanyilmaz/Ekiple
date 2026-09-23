@@ -10,6 +10,10 @@ pnpm --filter @workforce/mobile android
 pnpm --filter @workforce/mobile typecheck
 ```
 
-Business features have not been implemented yet. iOS native builds require
-macOS or EAS Build; the project can still be developed on Windows with Expo and
-an appropriate physical device workflow.
+The application includes QR check-in/out, sequential breaks, server-restored
+attendance state, upcoming shifts, attendance history, correction/absence
+requests, in-app notifications, password changes, and sign-out. Failed or
+offline requests are never shown as successful.
+
+Android Emulator reaches the host with `10.0.2.2`; a physical device must use
+the host computer's LAN IP. iOS native builds require macOS or EAS Build.

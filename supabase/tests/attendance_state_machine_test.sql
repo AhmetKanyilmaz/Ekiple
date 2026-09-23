@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(33);
+select plan(37);
 
 insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at)
 values
@@ -149,8 +149,28 @@ select lives_ok(
   'check-out retry with same idempotency key is safe'
 );
 select is((select count(*) from public.attendance_events), 6::bigint, 'normal flow has one immutable event per transition');
+select throws_ok(
+  $$select public.attendance_break_start('78000000-0000-4000-8000-000000000012')$$,
+  '23514', null, 'CHECKED_OUT cannot transition to BREAK_START'
+);
 
 set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000004';
+
+select throws_ok(
+  $$select public.attendance_break_start('78000000-0000-4000-8000-000000000013')$$,
+  '23514', null, 'NOT_CHECKED_IN cannot transition to BREAK_START'
+);
+select throws_ok(
+  $$select public.attendance_break_end('78000000-0000-4000-8000-000000000014')$$,
+  '23514', null, 'NOT_CHECKED_IN cannot transition to BREAK_END'
+);
+select throws_ok(
+  $$select public.attendance_check_out(
+    '76000000-0000-4000-8000-000000000001', 1,
+    '78000000-0000-4000-8000-000000000015'
+  )$$,
+  '23514', null, 'NOT_CHECKED_IN cannot transition to CHECK_OUT'
+);
 
 select throws_ok(
   $$select public.attendance_check_in(
