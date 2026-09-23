@@ -1,4 +1,4 @@
-export type Json =
+﻿export type Json =
   | string
   | number
   | boolean
@@ -681,6 +681,191 @@ export type Database = {
           },
         ];
       };
+      leave_balance_transactions: {
+        Row: {
+          amount_days: number;
+          created_at: string;
+          created_by: string;
+          employee_id: string;
+          id: string;
+          leave_request_id: string | null;
+          leave_type: Database["public"]["Enums"]["leave_type"];
+          organization_id: string;
+          reason: string;
+          transaction_type: Database["public"]["Enums"]["leave_balance_transaction_type"];
+        };
+        Insert: {
+          amount_days: number;
+          created_at?: string;
+          created_by: string;
+          employee_id: string;
+          id?: string;
+          leave_request_id?: string | null;
+          leave_type: Database["public"]["Enums"]["leave_type"];
+          organization_id: string;
+          reason: string;
+          transaction_type: Database["public"]["Enums"]["leave_balance_transaction_type"];
+        };
+        Update: {
+          amount_days?: number;
+          created_at?: string;
+          created_by?: string;
+          employee_id?: string;
+          id?: string;
+          leave_request_id?: string | null;
+          leave_type?: Database["public"]["Enums"]["leave_type"];
+          organization_id?: string;
+          reason?: string;
+          transaction_type?: Database["public"]["Enums"]["leave_balance_transaction_type"];
+        };
+        Relationships: [
+          {
+            foreignKeyName: "leave_balance_transactions_employee_tenant_fkey";
+            columns: ["employee_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "leave_balance_transactions_request_tenant_fkey";
+            columns: ["leave_request_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "leave_requests";
+            referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
+      leave_request_documents: {
+        Row: {
+          created_at: string;
+          file_name: string;
+          id: string;
+          leave_request_id: string;
+          mime_type: string;
+          organization_id: string;
+          size_bytes: number;
+          storage_path: string;
+          uploaded_by: string;
+        };
+        Insert: {
+          created_at?: string;
+          file_name: string;
+          id?: string;
+          leave_request_id: string;
+          mime_type: string;
+          organization_id: string;
+          size_bytes: number;
+          storage_path: string;
+          uploaded_by: string;
+        };
+        Update: {
+          created_at?: string;
+          file_name?: string;
+          id?: string;
+          leave_request_id?: string;
+          mime_type?: string;
+          organization_id?: string;
+          size_bytes?: number;
+          storage_path?: string;
+          uploaded_by?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "leave_request_documents_request_tenant_fkey";
+            columns: ["leave_request_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "leave_requests";
+            referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
+      leave_requests: {
+        Row: {
+          branch_id: string;
+          cancellation_reason: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
+          created_at: string;
+          duration_days: number | null;
+          employee_id: string;
+          end_date: string;
+          id: string;
+          leave_type: Database["public"]["Enums"]["leave_type"];
+          organization_id: string;
+          portion: Database["public"]["Enums"]["leave_portion"];
+          reason: string;
+          review_comment: string | null;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
+          self_review_reason: string | null;
+          start_date: string;
+          status: Database["public"]["Enums"]["leave_request_status"];
+          submitted_by: string;
+          updated_at: string;
+        };
+        Insert: {
+          branch_id: string;
+          cancellation_reason?: string | null;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
+          created_at?: string;
+          duration_days?: number | null;
+          employee_id: string;
+          end_date: string;
+          id?: string;
+          leave_type: Database["public"]["Enums"]["leave_type"];
+          organization_id: string;
+          portion?: Database["public"]["Enums"]["leave_portion"];
+          reason: string;
+          review_comment?: string | null;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          self_review_reason?: string | null;
+          start_date: string;
+          status?: Database["public"]["Enums"]["leave_request_status"];
+          submitted_by: string;
+          updated_at?: string;
+        };
+        Update: {
+          branch_id?: string;
+          cancellation_reason?: string | null;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
+          created_at?: string;
+          duration_days?: number | null;
+          employee_id?: string;
+          end_date?: string;
+          id?: string;
+          leave_type?: Database["public"]["Enums"]["leave_type"];
+          organization_id?: string;
+          portion?: Database["public"]["Enums"]["leave_portion"];
+          reason?: string;
+          review_comment?: string | null;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          self_review_reason?: string | null;
+          start_date?: string;
+          status?: Database["public"]["Enums"]["leave_request_status"];
+          submitted_by?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "leave_requests_branch_tenant_fkey";
+            columns: ["branch_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "branches";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "leave_requests_employee_tenant_fkey";
+            columns: ["employee_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
       manager_branch_assignments: {
         Row: {
           branch_id: string;
@@ -1174,6 +1359,15 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      adjust_leave_balance: {
+        Args: {
+          p_amount_days: number;
+          p_employee_id: string;
+          p_leave_type: Database["public"]["Enums"]["leave_type"];
+          p_reason: string;
+        };
+        Returns: string;
+      };
       assign_employee_branch: {
         Args: {
           p_assignment_type: Database["public"]["Enums"]["branch_assignment_type"];
@@ -1219,6 +1413,10 @@ export type Database = {
           security_version: number;
         }[];
       };
+      cancel_leave_request: {
+        Args: { p_reason: string; p_request_id: string };
+        Returns: undefined;
+      };
       cancel_shift_assignment: {
         Args: { p_shift_id: string };
         Returns: undefined;
@@ -1260,10 +1458,7 @@ export type Database = {
         };
         Returns: string;
       };
-      create_owner_organization: {
-        Args: { p_name: string };
-        Returns: string;
-      };
+      create_owner_organization: { Args: { p_name: string }; Returns: string };
       create_qr_entry_point: {
         Args: { p_branch_id: string; p_name: string };
         Returns: string;
@@ -1328,6 +1523,16 @@ export type Database = {
         Args: { p_notification_id: string };
         Returns: undefined;
       };
+      register_leave_document: {
+        Args: {
+          p_file_name: string;
+          p_leave_request_id: string;
+          p_mime_type: string;
+          p_size_bytes: number;
+          p_storage_path: string;
+        };
+        Returns: string;
+      };
       resolve_attendance_qr_context: {
         Args: { p_entry_point_id: string };
         Returns: {
@@ -1343,6 +1548,15 @@ export type Database = {
           p_request_id: string;
           p_review_comment: string;
           p_self_correction_reason: string;
+        };
+        Returns: undefined;
+      };
+      review_leave_request: {
+        Args: {
+          p_decision: Database["public"]["Enums"]["leave_request_status"];
+          p_request_id: string;
+          p_review_comment: string;
+          p_self_review_reason: string;
         };
         Returns: undefined;
       };
@@ -1363,6 +1577,16 @@ export type Database = {
           p_requested_check_in_at: string;
           p_requested_check_out_at: string;
           p_shift_assignment_id: string;
+        };
+        Returns: string;
+      };
+      submit_leave_request: {
+        Args: {
+          p_end_date: string;
+          p_leave_type: Database["public"]["Enums"]["leave_type"];
+          p_portion: Database["public"]["Enums"]["leave_portion"];
+          p_reason: string;
+          p_start_date: string;
         };
         Returns: string;
       };
@@ -1400,6 +1624,11 @@ export type Database = {
       correction_request_type:
         "TIME_CORRECTION" | "MISSING_CHECKOUT" | "ABSENCE_EXCUSE";
       employee_status: "ACTIVE" | "INACTIVE";
+      leave_balance_transaction_type:
+        "MANUAL_ADJUSTMENT" | "LEAVE_APPROVED" | "LEAVE_RESTORED";
+      leave_portion: "FULL_DAY" | "FIRST_HALF" | "SECOND_HALF";
+      leave_request_status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
+      leave_type: "ANNUAL" | "SICK" | "UNPAID" | "EXCUSE" | "OTHER";
       membership_role: "OWNER" | "MANAGER" | "EMPLOYEE";
       membership_status: "INVITED" | "ACTIVE" | "INACTIVE";
       notification_type:
@@ -1408,7 +1637,11 @@ export type Database = {
         | "CORRECTION_REJECTED"
         | "MISSING_CHECKOUT"
         | "SHIFT_ASSIGNED"
-        | "ACCOUNT";
+        | "ACCOUNT"
+        | "LEAVE_SUBMITTED"
+        | "LEAVE_APPROVED"
+        | "LEAVE_REJECTED"
+        | "LEAVE_CANCELLED";
       shift_assignment_status: "SCHEDULED" | "CANCELLED";
     };
     CompositeTypes: {
@@ -1561,6 +1794,14 @@ export const Constants = {
         "ABSENCE_EXCUSE",
       ],
       employee_status: ["ACTIVE", "INACTIVE"],
+      leave_balance_transaction_type: [
+        "MANUAL_ADJUSTMENT",
+        "LEAVE_APPROVED",
+        "LEAVE_RESTORED",
+      ],
+      leave_portion: ["FULL_DAY", "FIRST_HALF", "SECOND_HALF"],
+      leave_request_status: ["PENDING", "APPROVED", "REJECTED", "CANCELLED"],
+      leave_type: ["ANNUAL", "SICK", "UNPAID", "EXCUSE", "OTHER"],
       membership_role: ["OWNER", "MANAGER", "EMPLOYEE"],
       membership_status: ["INVITED", "ACTIVE", "INACTIVE"],
       notification_type: [
@@ -1570,6 +1811,10 @@ export const Constants = {
         "MISSING_CHECKOUT",
         "SHIFT_ASSIGNED",
         "ACCOUNT",
+        "LEAVE_SUBMITTED",
+        "LEAVE_APPROVED",
+        "LEAVE_REJECTED",
+        "LEAVE_CANCELLED",
       ],
       shift_assignment_status: ["SCHEDULED", "CANCELLED"],
     },

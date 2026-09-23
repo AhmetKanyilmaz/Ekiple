@@ -24,6 +24,7 @@ describe("reportToCsv", () => {
     branchMismatch: false,
     breakDurationExceeded: false,
     hasCorrection: false,
+    leaveType: null,
   };
   it("uses UTF-8 BOM and semicolon delimiters", () => {
     const csv = reportToCsv([row]);

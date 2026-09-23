@@ -194,3 +194,13 @@ insert into public.qr_entry_points (
   'Personel Girişi',
   '10000000-0000-4000-8000-000000000001'
 );
+
+insert into public.leave_balance_transactions (
+  organization_id, employee_id, leave_type, amount_days, transaction_type,
+  reason, created_by
+) values (
+  '20000000-0000-4000-8000-000000000001',
+  '50000000-0000-4000-8000-000000000002',
+  'ANNUAL', 14, 'MANUAL_ADJUSTMENT', 'Demo yıllık izin hakkı',
+  '10000000-0000-4000-8000-000000000001'
+);

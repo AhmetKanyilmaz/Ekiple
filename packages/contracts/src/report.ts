@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { leaveTypeSchema } from "./leave";
+
 export const reportQuerySchema = z
   .object({
     from: z.string().date(),
@@ -49,7 +51,31 @@ export const reportRowSchema = z.object({
   branchMismatch: z.boolean(),
   breakDurationExceeded: z.boolean(),
   hasCorrection: z.boolean(),
+  leaveType: leaveTypeSchema.nullable(),
+});
+
+export const timesheetSummarySchema = z.object({
+  employeeId: z.string().uuid(),
+  employeeName: z.string(),
+  employeeNumber: z.string(),
+  workedSeconds: z.number().int().nonnegative(),
+  breakSeconds: z.number().int().nonnegative(),
+  scheduledSeconds: z.number().int().nonnegative(),
+  attendedDays: z.number().int().nonnegative(),
+  scheduledDays: z.number().int().nonnegative(),
+  noShowDays: z.number().int().nonnegative(),
+  missingCheckoutCount: z.number().int().nonnegative(),
+  lateCount: z.number().int().nonnegative(),
+  leaveDays: z.object({
+    annual: z.number().nonnegative(),
+    sick: z.number().nonnegative(),
+    unpaid: z.number().nonnegative(),
+    excuse: z.number().nonnegative(),
+    other: z.number().nonnegative(),
+  }),
+  annualLeaveBalanceDays: z.number(),
 });
 
 export type ReportRow = z.infer<typeof reportRowSchema>;
 export type ReportQuery = z.infer<typeof reportQuerySchema>;
+export type TimesheetSummary = z.infer<typeof timesheetSummarySchema>;

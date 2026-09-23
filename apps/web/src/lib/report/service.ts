@@ -1,4 +1,10 @@
-import type { Database, ReportQuery, ReportRow } from "@workforce/contracts";
+import type {
+  Database,
+  LeaveType,
+  ReportQuery,
+  ReportRow,
+  TimesheetSummary,
+} from "@workforce/contracts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiProblem } from "@/lib/api/problem";
@@ -7,6 +13,7 @@ import { istanbulDayBounds, validateReportRange } from "./range";
 
 type Session = Database["public"]["Tables"]["attendance_sessions"]["Row"];
 type Shift = Database["public"]["Tables"]["shift_assignments"]["Row"];
+type Leave = Database["public"]["Tables"]["leave_requests"]["Row"];
 
 export async function buildReport(
   supabase: SupabaseClient<Database>,
@@ -35,18 +42,34 @@ export async function buildReport(
     sessionsQuery = sessionsQuery.eq("employee_id", query.employeeId);
     shiftsQuery = shiftsQuery.eq("employee_id", query.employeeId);
   }
-  const [sessionsResult, shiftsResult, employeesResult, branchesResult] =
-    await Promise.all([
-      sessionsQuery,
-      shiftsQuery,
-      supabase.from("employees").select("id, full_name, employee_number"),
-      supabase.from("branches").select("id, name"),
-    ]);
+  let leavesQuery = supabase
+    .from("leave_requests")
+    .select("*")
+    .eq("status", "APPROVED")
+    .lte("start_date", query.to)
+    .gte("end_date", query.from);
+  if (query.branchId) leavesQuery = leavesQuery.eq("branch_id", query.branchId);
+  if (query.employeeId)
+    leavesQuery = leavesQuery.eq("employee_id", query.employeeId);
+  const [
+    sessionsResult,
+    shiftsResult,
+    employeesResult,
+    branchesResult,
+    leavesResult,
+  ] = await Promise.all([
+    sessionsQuery,
+    shiftsQuery,
+    supabase.from("employees").select("id, full_name, employee_number"),
+    supabase.from("branches").select("id, name"),
+    leavesQuery,
+  ]);
   if (
     sessionsResult.error ||
     shiftsResult.error ||
     employeesResult.error ||
-    branchesResult.error
+    branchesResult.error ||
+    leavesResult.error
   ) {
     throw new ApiProblem("INTERNAL_ERROR", 500);
   }
@@ -71,7 +94,18 @@ export async function buildReport(
         !attendedShiftIds.has(shift.id) &&
         new Date(shift.planned_end_at).getTime() < now,
     )
-    .map((shift) => shiftToAbsenceRow(shift, employeeMap, branchMap));
+    .map((shift) =>
+      shiftToAbsenceRow(
+        shift,
+        employeeMap,
+        branchMap,
+        leaveForDate(
+          leavesResult.data,
+          shift.employee_id,
+          shift.planned_local_date,
+        ),
+      ),
+    );
   return [...sessionRows, ...absenceRows]
     .filter((row) => matchesOutcome(row, query.outcome))
     .sort((a, b) => b.localDate.localeCompare(a.localDate));
@@ -110,6 +144,7 @@ function sessionToRow(
       session.shift_branch_mismatch || session.checkout_branch_mismatch,
     breakDurationExceeded: session.break_duration_exceeded,
     hasCorrection: session.has_correction,
+    leaveType: null,
   };
 }
 
@@ -120,6 +155,7 @@ function shiftToAbsenceRow(
     { id: string; full_name: string; employee_number: string }
   >,
   branches: Map<string, string>,
+  leave?: Leave,
 ): ReportRow {
   const employee = employees.get(shift.employee_id);
   return {
@@ -130,7 +166,7 @@ function shiftToAbsenceRow(
     employeeNumber: employee?.employee_number ?? "—",
     branchId: shift.branch_id,
     branchName: branches.get(shift.branch_id) ?? "Erişilemeyen şube",
-    outcome: shift.absence_excused_at ? "EXCUSED_ABSENCE" : "NO_SHOW",
+    outcome: shift.absence_excused_at || leave ? "EXCUSED_ABSENCE" : "NO_SHOW",
     plannedStartAt: shift.planned_start_at,
     plannedEndAt: shift.planned_end_at,
     checkInAt: null,
@@ -143,7 +179,201 @@ function shiftToAbsenceRow(
     branchMismatch: false,
     breakDurationExceeded: false,
     hasCorrection: false,
+    leaveType: leave?.leave_type ?? null,
   };
+}
+
+export async function buildTimesheetSummary(
+  supabase: SupabaseClient<Database>,
+  query: Pick<ReportQuery, "from" | "to" | "branchId" | "employeeId">,
+): Promise<TimesheetSummary[]> {
+  validateReportRange(query.from, query.to);
+  const bounds = istanbulDayBounds(query.from, query.to);
+  let sessionsQuery = supabase
+    .from("attendance_sessions")
+    .select("*")
+    .gte("check_in_at", bounds.fromTimestamp)
+    .lt("check_in_at", bounds.toTimestampExclusive);
+  let shiftsQuery = supabase
+    .from("shift_assignments")
+    .select("*")
+    .eq("status", "SCHEDULED")
+    .gte("planned_local_date", query.from)
+    .lte("planned_local_date", query.to);
+  let leavesQuery = supabase
+    .from("leave_requests")
+    .select("*")
+    .eq("status", "APPROVED")
+    .lte("start_date", query.to)
+    .gte("end_date", query.from);
+  if (query.branchId) {
+    sessionsQuery = sessionsQuery.eq("branch_id", query.branchId);
+    shiftsQuery = shiftsQuery.eq("branch_id", query.branchId);
+    leavesQuery = leavesQuery.eq("branch_id", query.branchId);
+  }
+  if (query.employeeId) {
+    sessionsQuery = sessionsQuery.eq("employee_id", query.employeeId);
+    shiftsQuery = shiftsQuery.eq("employee_id", query.employeeId);
+    leavesQuery = leavesQuery.eq("employee_id", query.employeeId);
+  }
+
+  const [sessions, shifts, leaves, employees, balances] = await Promise.all([
+    sessionsQuery,
+    shiftsQuery,
+    leavesQuery,
+    supabase.from("employees").select("id, full_name, employee_number"),
+    supabase
+      .from("leave_balance_transactions")
+      .select("employee_id, leave_type, amount_days"),
+  ]);
+  if (
+    sessions.error ||
+    shifts.error ||
+    leaves.error ||
+    employees.error ||
+    balances.error
+  )
+    throw new ApiProblem("INTERNAL_ERROR", 500);
+
+  const activityEmployeeIds = new Set([
+    ...sessions.data.map((item) => item.employee_id),
+    ...shifts.data.map((item) => item.employee_id),
+    ...leaves.data.map((item) => item.employee_id),
+  ]);
+  const selectedEmployees = employees.data.filter(
+    (employee) =>
+      (!query.employeeId || employee.id === query.employeeId) &&
+      (!query.branchId || activityEmployeeIds.has(employee.id)),
+  );
+  const sessionShiftIds = new Set(
+    sessions.data.flatMap((item) =>
+      item.shift_assignment_id ? [item.shift_assignment_id] : [],
+    ),
+  );
+  const now = Date.now();
+
+  return selectedEmployees
+    .map((employee) => {
+      const ownSessions = sessions.data.filter(
+        (item) => item.employee_id === employee.id,
+      );
+      const ownShifts = shifts.data.filter(
+        (item) => item.employee_id === employee.id,
+      );
+      const ownLeaves = leaves.data.filter(
+        (item) => item.employee_id === employee.id,
+      );
+      const attendedDates = new Set(
+        ownSessions.map((item) => localDate(item.check_in_at)),
+      );
+      const scheduledDates = new Set(
+        ownShifts.map((item) => item.planned_local_date),
+      );
+      const leaveDays = {
+        annual: 0,
+        sick: 0,
+        unpaid: 0,
+        excuse: 0,
+        other: 0,
+      };
+      for (const leave of ownLeaves) {
+        leaveDays[leaveTypeKey(leave.leave_type)] += overlapDays(
+          leave,
+          query.from,
+          query.to,
+        );
+      }
+      const noShowDays = new Set(
+        ownShifts
+          .filter(
+            (shift) =>
+              !sessionShiftIds.has(shift.id) &&
+              !shift.absence_excused_at &&
+              !leaveForDate(ownLeaves, employee.id, shift.planned_local_date) &&
+              new Date(shift.planned_end_at).getTime() < now,
+          )
+          .map((item) => item.planned_local_date),
+      ).size;
+      const annualBalance = balances.data
+        .filter(
+          (item) =>
+            item.employee_id === employee.id && item.leave_type === "ANNUAL",
+        )
+        .reduce((sum, item) => sum + item.amount_days, 0);
+      return {
+        employeeId: employee.id,
+        employeeName: employee.full_name,
+        employeeNumber: employee.employee_number,
+        workedSeconds: ownSessions.reduce(
+          (sum, item) => sum + (item.net_work_seconds ?? 0),
+          0,
+        ),
+        breakSeconds: ownSessions.reduce(
+          (sum, item) => sum + item.total_break_seconds,
+          0,
+        ),
+        scheduledSeconds: ownShifts.reduce(
+          (sum, item) =>
+            sum +
+            Math.max(
+              0,
+              Math.round(
+                (new Date(item.planned_end_at).getTime() -
+                  new Date(item.planned_start_at).getTime()) /
+                  1000,
+              ),
+            ),
+          0,
+        ),
+        attendedDays: attendedDates.size,
+        scheduledDays: scheduledDates.size,
+        noShowDays,
+        missingCheckoutCount: ownSessions.filter(
+          (item) => item.state === "MISSING_CHECKOUT",
+        ).length,
+        lateCount: ownSessions.filter(
+          (item) => (item.late_beyond_tolerance_seconds ?? 0) > 0,
+        ).length,
+        leaveDays,
+        annualLeaveBalanceDays: annualBalance,
+      } satisfies TimesheetSummary;
+    })
+    .sort((a, b) => a.employeeName.localeCompare(b.employeeName, "tr"));
+}
+
+function leaveForDate(leaves: Leave[], employeeId: string, date: string) {
+  return leaves.find(
+    (leave) =>
+      leave.employee_id === employeeId &&
+      leave.start_date <= date &&
+      leave.end_date >= date,
+  );
+}
+
+function leaveTypeKey(type: LeaveType) {
+  return type === "ANNUAL"
+    ? "annual"
+    : type === "SICK"
+      ? "sick"
+      : type === "UNPAID"
+        ? "unpaid"
+        : type === "EXCUSE"
+          ? "excuse"
+          : "other";
+}
+
+function overlapDays(leave: Leave, from: string, to: string) {
+  if (leave.portion !== "FULL_DAY") return 0.5;
+  const start = new Date(
+    `${leave.start_date > from ? leave.start_date : from}T00:00:00Z`,
+  );
+  const end = new Date(
+    `${leave.end_date < to ? leave.end_date : to}T00:00:00Z`,
+  );
+  return Math.max(
+    0,
+    Math.round((end.getTime() - start.getTime()) / 86400000) + 1,
+  );
 }
 
 function matchesOutcome(row: ReportRow, filter?: ReportQuery["outcome"]) {

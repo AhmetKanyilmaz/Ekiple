@@ -7,11 +7,52 @@ import { useEffect, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 
 import { apiRequest } from "../../lib/api";
+import { LeaveScreen } from "./LeaveScreen";
 import { palette, ui } from "./ui";
 
 type Kind = "MISSING_CHECKOUT" | "TIME_CORRECTION" | "ABSENCE_EXCUSE";
 
 export function RequestsScreen({ isActive }: { isActive: boolean }) {
+  const [section, setSection] = useState<"LEAVE" | "CORRECTION">("LEAVE");
+  return (
+    <View>
+      <View style={[ui.row, { marginBottom: 18 }]}>
+        {(["LEAVE", "CORRECTION"] as const).map((value) => (
+          <Pressable
+            key={value}
+            onPress={() => setSection(value)}
+            style={{
+              backgroundColor: section === value ? palette.green : "#fff",
+              borderColor: palette.border,
+              borderRadius: 12,
+              borderWidth: 1,
+              flex: 1,
+              padding: 12,
+            }}
+          >
+            <Text
+              style={{
+                color: section === value ? "#fff" : palette.text,
+                fontSize: 13,
+                fontWeight: "800",
+                textAlign: "center",
+              }}
+            >
+              {value === "LEAVE" ? "İzin" : "Düzeltme"}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      {section === "LEAVE" ? (
+        <LeaveScreen isActive={isActive} />
+      ) : (
+        <CorrectionRequestsScreen isActive={isActive} />
+      )}
+    </View>
+  );
+}
+
+function CorrectionRequestsScreen({ isActive }: { isActive: boolean }) {
   const [requests, setRequests] = useState<CorrectionRequest[]>([]);
   const [sessions, setSessions] = useState<AttendanceSession[]>([]);
   const [shifts, setShifts] = useState<ShiftAssignment[]>([]);

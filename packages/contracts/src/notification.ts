@@ -7,6 +7,10 @@ export const notificationTypeSchema = z.enum([
   "MISSING_CHECKOUT",
   "SHIFT_ASSIGNED",
   "ACCOUNT",
+  "LEAVE_SUBMITTED",
+  "LEAVE_APPROVED",
+  "LEAVE_REJECTED",
+  "LEAVE_CANCELLED",
 ]);
 
 export const notificationSchema = z.object({

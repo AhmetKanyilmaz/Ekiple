@@ -1,5 +1,5 @@
 import { loadAuthorizationRequest } from "@/lib/auth/authorization-context";
-import { buildReport } from "@/lib/report/service";
+import { buildReport, buildTimesheetSummary } from "@/lib/report/service";
 import { branchSelect, toBranch } from "@/lib/workforce/branch";
 import { listEmployees } from "@/lib/workforce/employee";
 
@@ -18,23 +18,33 @@ type Props = {
 export default async function ReportsPage({ searchParams }: Props) {
   const search = await searchParams;
   const today = new Date();
-  const defaultTo = today.toISOString().slice(0, 10);
-  const monthAgo = new Date(today);
-  monthAgo.setDate(today.getDate() - 30);
+  const defaultTo = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Istanbul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(today);
+  const monthStart = `${defaultTo.slice(0, 7)}-01`;
   const from = /^\d{4}-\d{2}-\d{2}$/.test(search.from ?? "")
     ? search.from!
-    : monthAgo.toISOString().slice(0, 10);
+    : monthStart;
   const to = /^\d{4}-\d{2}-\d{2}$/.test(search.to ?? "")
     ? search.to!
     : defaultTo;
   const { supabase, authorizationContext } = await loadAuthorizationRequest();
-  const [rows, branchesResult, employees] = await Promise.all([
+  const [rows, summaries, branchesResult, employees] = await Promise.all([
     buildReport(supabase, {
       from,
       to,
       branchId: search.branchId || undefined,
       employeeId: search.employeeId || undefined,
       outcome: validOutcome(search.outcome),
+    }),
+    buildTimesheetSummary(supabase, {
+      from,
+      to,
+      branchId: search.branchId || undefined,
+      employeeId: search.employeeId || undefined,
     }),
     supabase.from("branches").select(branchSelect).order("name"),
     listEmployees(supabase, authorizationContext.membership.role === "OWNER"),
@@ -52,6 +62,7 @@ export default async function ReportsPage({ searchParams }: Props) {
         outcome: search.outcome,
       }}
       rows={rows}
+      summaries={summaries}
     />
   );
 }

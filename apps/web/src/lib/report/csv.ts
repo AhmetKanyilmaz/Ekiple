@@ -6,6 +6,7 @@ const headers = [
   "Çalışan",
   "Şube",
   "Sonuç",
+  "İzin Türü",
   "Planlanan Başlangıç",
   "Planlanan Bitiş",
   "Giriş",
@@ -26,6 +27,14 @@ const outcomeLabels = {
   MISSING_CHECKOUT: "Eksik çıkış",
 } as const;
 
+const leaveTypeLabels = {
+  ANNUAL: "Yıllık",
+  SICK: "Hastalık",
+  UNPAID: "Ücretsiz",
+  EXCUSE: "Mazeret",
+  OTHER: "Diğer",
+} as const;
+
 export function reportToCsv(rows: ReportRow[]) {
   const lines = [
     headers,
@@ -35,6 +44,7 @@ export function reportToCsv(rows: ReportRow[]) {
       row.employeeName,
       row.branchName,
       outcomeLabels[row.outcome],
+      row.leaveType ? leaveTypeLabels[row.leaveType] : "",
       formatDate(row.plannedStartAt),
       formatDate(row.plannedEndAt),
       formatDate(row.checkInAt),

@@ -3,6 +3,7 @@ export * from "./api";
 export * from "./attendance";
 export * from "./correction";
 export * from "./auth";
+export * from "./leave";
 export * from "./notification";
 export * from "./organization";
 export * from "./qr";
