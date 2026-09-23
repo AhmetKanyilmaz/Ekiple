@@ -211,7 +211,8 @@ Bu faz küçük PR'lara bölünür.
 ### 3.2 Employee profili ve davet
 
 - Employee create
-- Supabase e-posta daveti
+- Tek kullanımlık aktivasyon QR'ı ve mobil şifre oluşturma
+- Token hashing, expiry, revocation ve replay koruması
 - Pending activation state
 - Employee number uniqueness
 - Owner ve primary-manager kapsamı

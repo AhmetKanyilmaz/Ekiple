@@ -1,4 +1,4 @@
-﻿export type Json =
+export type Json =
   | string
   | number
   | boolean
@@ -466,6 +466,66 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "shift_assignments";
             referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
+      employee_activation_tokens: {
+        Row: {
+          claim_hash: string | null;
+          claimed_at: string | null;
+          created_at: string;
+          created_by: string;
+          employee_id: string;
+          expires_at: string;
+          id: string;
+          organization_id: string;
+          revoked_at: string | null;
+          token_hash: string;
+          used_at: string | null;
+          user_id: string;
+        };
+        Insert: {
+          claim_hash?: string | null;
+          claimed_at?: string | null;
+          created_at?: string;
+          created_by: string;
+          employee_id: string;
+          expires_at: string;
+          id?: string;
+          organization_id: string;
+          revoked_at?: string | null;
+          token_hash: string;
+          used_at?: string | null;
+          user_id: string;
+        };
+        Update: {
+          claim_hash?: string | null;
+          claimed_at?: string | null;
+          created_at?: string;
+          created_by?: string;
+          employee_id?: string;
+          expires_at?: string;
+          id?: string;
+          organization_id?: string;
+          revoked_at?: string | null;
+          token_hash?: string;
+          used_at?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "employee_activation_tokens_employee_id_fkey";
+            columns: ["employee_id"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "employee_activation_tokens_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
           },
         ];
       };
@@ -1243,6 +1303,14 @@ export type Database = {
       end_employee_branch_assignment: {
         Args: { p_assignment_id: string; p_end_date: string };
         Returns: undefined;
+      };
+      issue_employee_activation: {
+        Args: {
+          p_employee_id: string;
+          p_expires_at: string;
+          p_token_hash: string;
+        };
+        Returns: string;
       };
       link_employee_invitation: {
         Args: {

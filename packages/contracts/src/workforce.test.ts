@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  completeEmployeeActivationSchema,
   createBranchSchema,
   createEmployeeAssignmentSchema,
   createEmployeeSchema,
+  employeeActivationQrPayloadSchema,
   updateBranchSchema,
 } from "./workforce";
 
@@ -56,6 +58,35 @@ describe("employee contracts", () => {
         type: "SUPPORT",
         startDate: "2026-09-10",
         endDate: "2026-09-09",
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("employee activation contracts", () => {
+  const token = "A".repeat(43);
+
+  it("accepts a versioned one-time activation QR payload", () => {
+    expect(
+      employeeActivationQrPayloadSchema.safeParse({
+        type: "WORKFORCE_EMPLOYEE_ACTIVATION",
+        version: 1,
+        token,
+      }).success,
+    ).toBe(true);
+  });
+
+  it("requires a strong activation password", () => {
+    expect(
+      completeEmployeeActivationSchema.safeParse({
+        token,
+        password: "StrongPass!2026",
+      }).success,
+    ).toBe(true);
+    expect(
+      completeEmployeeActivationSchema.safeParse({
+        token,
+        password: "weakpassword",
       }).success,
     ).toBe(false);
   });

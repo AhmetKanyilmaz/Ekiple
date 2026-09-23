@@ -11,6 +11,8 @@
   "scripts": {
     "dev:web": "pnpm --filter @workforce/web dev",
     "dev:mobile": "pnpm --filter @workforce/mobile dev",
+    "dev:mobile:lan": "node scripts/start-mobile-lan.mjs",
+    "tunnel:start": "node scripts/start-cloudflare-tunnel.mjs",
     "supabase:start": "supabase start",
     "supabase:stop": "supabase stop",
     "supabase:status": "supabase status",
@@ -23,8 +25,8 @@
     "e2e": "node scripts/run-e2e.mjs",
     "e2e:ui": "node scripts/run-e2e.mjs --ui",
     "screenshots": "node scripts/capture-screenshots.mjs",
-    "format": "prettier --write package.json pnpm-workspace.yaml .github apps packages e2e scripts README.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md playwright.config.ts",
-    "format:check": "prettier --check package.json pnpm-workspace.yaml .github apps packages e2e scripts README.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md playwright.config.ts",
+    "format": "prettier --write package.json pnpm-workspace.yaml .github apps packages e2e scripts deploy README.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md docs/self-hosting.md playwright.config.ts",
+    "format:check": "prettier --check package.json pnpm-workspace.yaml .github apps packages e2e scripts deploy README.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md docs/self-hosting.md playwright.config.ts",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "devDependencies": {

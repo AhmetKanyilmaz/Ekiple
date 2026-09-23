@@ -29,7 +29,7 @@ flowchart LR
   Admin[Web yönetim paneli] --> Next
   Display[Tarayıcı / tablet QR ekranı] --> Next
   Next -->|Kullanıcı JWT'si| DB[(Supabase PostgreSQL + RLS)]
-  Next -->|Auth daveti / sınırlı işler| Auth[Supabase Auth]
+  Next -->|Auth hesapları / sınırlı işler| Auth[Supabase Auth]
   Jobs[15 dakikalık scheduler] -->|INTERNAL_JOB_SECRET| Next
 ```
 
@@ -41,7 +41,8 @@ geçmiş raporları değiştirmez.
 
 Ayrıntılar: [architecture](docs/architecture.md),
 [authorization](docs/authorization.md), [attendance rules](docs/attendance-rules.md),
-[QR security](docs/qr-security.md) ve [implementation plan](docs/implementation-plan.md).
+[QR security](docs/qr-security.md), [self-hosting](docs/self-hosting.md) ve
+[implementation plan](docs/implementation-plan.md).
 
 ## Ekran görüntüleri
 
@@ -171,6 +172,7 @@ Secret key hiçbir zaman build argümanı veya image katmanı olarak eklenmemeli
 ## Güvenlik ve veri ilkeleri
 
 - QR pairing token'ı ve display credential'ı plaintext saklanmaz.
+- Çalışan aktivasyon QR'ı tek kullanımlık ve sürelidir; yalnız token özeti saklanır.
 - Attendance transition'ları yalnız sunucu/RPC tarafından uygulanır.
 - Aynı çalışan için birden fazla aktif session veritabanı constraint'iyle engellenir.
 - Attendance event ve adjustment kayıtları değişmezdir.

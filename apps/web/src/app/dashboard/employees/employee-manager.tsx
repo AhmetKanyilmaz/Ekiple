@@ -5,9 +5,12 @@ import type {
   ApiSuccess,
   Branch,
   Employee,
+  EmployeeActivation,
   ManagerBranchAssignment,
 } from "@workforce/contracts";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
+import QRCode from "qrcode";
 import { FormEvent, useEffect, useState } from "react";
 
 type Action = "support" | "transfer" | "manager" | null;
@@ -25,6 +28,8 @@ export function EmployeeManager({
   const [showCreate, setShowCreate] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [activation, setActivation] = useState<EmployeeActivation | null>(null);
+  const [activationQr, setActivationQr] = useState<string | null>(null);
   const [action, setAction] = useState<{
     employeeId: string;
     type: Action;
@@ -41,14 +46,26 @@ export function EmployeeManager({
       });
   }, [employees]);
 
+  useEffect(() => {
+    if (!activation) return;
+
+    void QRCode.toDataURL(activation.qrPayload, {
+      errorCorrectionLevel: "M",
+      margin: 2,
+      width: 520,
+    }).then(setActivationQr);
+  }, [activation]);
+
   async function createEmployee(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    await mutate(
-      "create",
-      "/api/v1/employees",
-      "POST",
-      {
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    setPending("create");
+    setMessage(null);
+    const response = await fetch("/api/v1/employees", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
         fullName: form.get("fullName"),
         employeeNumber: form.get("employeeNumber"),
         email: form.get("email"),
@@ -56,23 +73,48 @@ export function EmployeeManager({
         jobTitle: form.get("jobTitle"),
         employmentStartDate: form.get("employmentStartDate"),
         primaryBranchId: form.get("primaryBranchId"),
-      },
-      "Çalışan profili oluşturuldu.",
-    );
-    event.currentTarget.reset();
+      }),
+    });
+    const result = (await response.json()) as ApiFailure | ApiSuccess<Employee>;
+    if (!response.ok || !("data" in result)) {
+      setPending(null);
+      setMessage("Çalışan oluşturulamadı. Bilgileri kontrol edin.");
+      return;
+    }
+
+    formElement.reset();
     setShowCreate(false);
+    await createActivation(result.data, "EMPLOYEE");
   }
 
-  async function invite(employee: Employee, role: "EMPLOYEE" | "MANAGER") {
-    await mutate(
-      employee.id,
-      `/api/v1/employees/${employee.id}/invite`,
-      "POST",
-      { role },
-      role === "MANAGER"
-        ? "Yönetici daveti gönderildi."
-        : "Çalışan daveti gönderildi.",
+  async function createActivation(
+    employee: Employee,
+    role: "EMPLOYEE" | "MANAGER",
+  ) {
+    setPending(employee.id);
+    setMessage(null);
+    const response = await fetch(
+      `/api/v1/employees/${employee.id}/activation`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ role }),
+      },
     );
+    const result = (await response.json()) as
+      ApiFailure | ApiSuccess<EmployeeActivation>;
+    setPending(null);
+    if (!response.ok || !("data" in result)) {
+      setMessage(
+        "Aktivasyon QR'ı oluşturulamadı. Hesap durumunu kontrol edin.",
+      );
+      return;
+    }
+
+    setActivationQr(null);
+    setActivation(result.data);
+    setMessage("Tek kullanımlık aktivasyon QR'ı oluşturuldu.");
+    router.refresh();
   }
 
   async function toggleActive(employee: Employee) {
@@ -205,6 +247,17 @@ export function EmployeeManager({
         </p>
       ) : null}
 
+      {activation ? (
+        <ActivationModal
+          activation={activation}
+          qrDataUrl={activationQr}
+          onClose={() => {
+            setActivation(null);
+            setActivationQr(null);
+          }}
+        />
+      ) : null}
+
       {showCreate ? (
         <EmployeeForm
           branches={branches}
@@ -261,24 +314,31 @@ export function EmployeeManager({
                     )}
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {!employee.membership && employee.email ? (
+                    {employee.email &&
+                    (!employee.membership ||
+                      (employee.membership.status === "INVITED" &&
+                        employee.membership.role === "EMPLOYEE")) ? (
                       <button
                         className="action-button"
                         disabled={pending === employee.id}
-                        onClick={() => invite(employee, "EMPLOYEE")}
+                        onClick={() => createActivation(employee, "EMPLOYEE")}
                         type="button"
                       >
-                        Çalışan daveti
+                        Aktivasyon QR&apos;ı
                       </button>
                     ) : null}
-                    {!employee.membership && employee.email && isOwner ? (
+                    {employee.email &&
+                    isOwner &&
+                    (!employee.membership ||
+                      (employee.membership.status === "INVITED" &&
+                        employee.membership.role === "MANAGER")) ? (
                       <button
                         className="action-button"
                         disabled={pending === employee.id}
-                        onClick={() => invite(employee, "MANAGER")}
+                        onClick={() => createActivation(employee, "MANAGER")}
                         type="button"
                       >
-                        Yönetici daveti
+                        Yönetici QR&apos;ı
                       </button>
                     ) : null}
                     <button
@@ -395,6 +455,92 @@ export function EmployeeManager({
           })}
         </div>
       )}
+    </div>
+  );
+}
+
+function ActivationModal({
+  activation,
+  qrDataUrl,
+  onClose,
+}: {
+  activation: EmployeeActivation;
+  qrDataUrl: string | null;
+  onClose: () => void;
+}) {
+  const expiresAt = new Intl.DateTimeFormat("tr-TR", {
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(new Date(activation.expiresAt));
+
+  return (
+    <div
+      aria-labelledby="activation-title"
+      aria-modal="true"
+      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-slate-950/60 p-4"
+      role="dialog"
+    >
+      <section className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold tracking-wider text-emerald-700 uppercase">
+              Tek kullanımlık hesap aktivasyonu
+            </p>
+            <h2 className="mt-1 text-2xl font-semibold" id="activation-title">
+              {activation.employeeName}
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">{activation.email}</p>
+          </div>
+          <button
+            aria-label="Pencereyi kapat"
+            className="rounded-full bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-600"
+            onClick={onClose}
+            type="button"
+          >
+            Kapat
+          </button>
+        </div>
+
+        <div className="mx-auto mt-5 grid min-h-72 w-full max-w-72 place-items-center rounded-2xl border border-slate-200 bg-white p-3">
+          {qrDataUrl ? (
+            <Image
+              alt={activation.employeeName + " için aktivasyon QR kodu"}
+              height={520}
+              priority
+              src={qrDataUrl}
+              unoptimized
+              width={520}
+            />
+          ) : (
+            <p className="text-sm text-slate-500">QR hazırlanıyor…</p>
+          )}
+        </div>
+
+        <div className="mt-5 rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-950">
+          Çalışan mobil uygulamada “Aktivasyon QR&apos;ı tara” seçeneğini açıp
+          bu kodu taramalı. Kod ilk başarılı kullanımdan sonra geçersiz olur ve{" "}
+          <strong>{expiresAt}</strong> tarihinde sona erer.
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            className="rounded-xl bg-[#12372a] px-4 py-2.5 text-sm font-semibold text-white"
+            onClick={() => navigator.clipboard.writeText(activation.qrPayload)}
+            type="button"
+          >
+            Aktivasyon kodunu kopyala
+          </button>
+          {qrDataUrl ? (
+            <a
+              className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700"
+              download={"aktivasyon-" + activation.employeeId + ".png"}
+              href={qrDataUrl}
+            >
+              QR görselini indir
+            </a>
+          ) : null}
+        </div>
+      </section>
     </div>
   );
 }

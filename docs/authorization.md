@@ -93,11 +93,12 @@ erişim tamamen kesilir.
 - Owner veya yetkili ana branch manager'ı employee profili oluşturabilir.
 - Manager yalnızca kendi yetki kapsamındaki başlangıç branch'i ve `EMPLOYEE`
   rolüyle davet oluşturabilir.
-- Tek kullanımlık Supabase Auth e-posta daveti gönderilir.
+- Yönetim paneli 24 saat geçerli, tek kullanımlık aktivasyon QR'ı gösterir.
+- Aktivasyon token'ı plaintext saklanmaz; yalnız SHA-256 özeti tutulur.
 - Employee kendi parolasını belirler; yönetici parolayı görmez.
 - Employee profili davet kabul edilmeden vardiyalandırılabilir.
 - Authentication aktivasyonu tamamlanmadan attendance işlemi yapılamaz.
-- Süresi dolan davet yeniden gönderilebilir.
+- QR yeniden üretildiğinde önceki kullanılmamış token iptal edilir.
 
 ## 7. Branch kapsamlı özel durumlar
 

@@ -1,0 +1,310 @@
+import {
+  completeEmployeeActivationSchema,
+  completedEmployeeActivationSchema,
+  employeeActivationQrPayloadSchema,
+  type ApiFailure,
+  type ApiSuccess,
+} from "@workforce/contracts";
+import { CameraView, useCameraPermissions } from "expo-camera";
+import { useState } from "react";
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+
+import { supabase } from "../../lib/supabase";
+
+export function ActivationScreen({ onCancel }: { onCancel: () => void }) {
+  const [permission, requestPermission] = useCameraPermissions();
+  const [token, setToken] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(true);
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  function scan(value: string) {
+    if (!scanning) return;
+    setScanning(false);
+
+    try {
+      const result = employeeActivationQrPayloadSchema.safeParse(
+        JSON.parse(value),
+      );
+      if (!result.success) throw new Error("invalid payload");
+      setToken(result.data.token);
+      setMessage(null);
+    } catch {
+      setMessage("Bu kod çalışan aktivasyon QR'ı değil.");
+      setTimeout(() => setScanning(true), 1_200);
+    }
+  }
+
+  async function activate() {
+    if (!token) return;
+    if (password !== confirmation) {
+      setMessage("Şifreler birbiriyle eşleşmiyor.");
+      return;
+    }
+
+    const input = completeEmployeeActivationSchema.safeParse({
+      token,
+      password,
+    });
+    if (!input.success) {
+      setMessage(
+        "Şifre en az 10 karakter olmalı; büyük/küçük harf, rakam ve sembol içermeli.",
+      );
+      return;
+    }
+
+    const apiUrl = process.env.EXPO_PUBLIC_API_URL;
+    if (!apiUrl) {
+      setMessage("Sunucu bağlantısı yapılandırılmamış.");
+      return;
+    }
+
+    setPending(true);
+    setMessage(null);
+    try {
+      const response = await fetch(
+        `${apiUrl}/api/v1/employee-activations/complete`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(input.data),
+        },
+      );
+      const body = (await response.json()) as ApiFailure | ApiSuccess<unknown>;
+      const completed =
+        response.ok && "data" in body
+          ? completedEmployeeActivationSchema.safeParse(body.data)
+          : null;
+
+      if (!completed?.success) {
+        setMessage(
+          response.status === 400
+            ? "Aktivasyon kodu geçersiz, kullanılmış veya süresi dolmuş."
+            : "Hesap aktifleştirilemedi. Tekrar deneyin.",
+        );
+        return;
+      }
+
+      const { error } = await supabase.auth.signInWithPassword({
+        email: completed.data.email,
+        password,
+      });
+      if (error) {
+        setMessage(
+          "Hesap açıldı ancak oturum başlatılamadı. Giriş ekranını deneyin.",
+        );
+      }
+    } catch {
+      setMessage("Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (!token) {
+    return (
+      <View style={styles.screen}>
+        <View style={styles.headerRow}>
+          <View style={styles.headerCopy}>
+            <Text style={styles.eyebrow}>HESAP AKTİVASYONU</Text>
+            <Text style={styles.title}>Yöneticinizin QR kodunu tarayın.</Text>
+          </View>
+          <Pressable onPress={onCancel} style={styles.linkButton}>
+            <Text style={styles.linkText}>Geri</Text>
+          </Pressable>
+        </View>
+
+        {!permission?.granted ? (
+          <View style={styles.permissionCard}>
+            <Text style={styles.description}>
+              Tek kullanımlık aktivasyon kodunu taramak için kamera izni
+              gerekir.
+            </Text>
+            <Pressable onPress={requestPermission} style={styles.primaryButton}>
+              <Text style={styles.primaryButtonText}>Kameraya izin ver</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={styles.cameraFrame}>
+            <CameraView
+              barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+              onBarcodeScanned={({ data }) => scan(data)}
+              style={styles.camera}
+            />
+            <View pointerEvents="none" style={styles.scanGuide} />
+          </View>
+        )}
+        {message ? <Text style={styles.error}>{message}</Text> : null}
+      </View>
+    );
+  }
+
+  return (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      style={styles.formScreen}
+    >
+      <Text style={styles.eyebrow}>QR DOĞRULANDI</Text>
+      <Text style={styles.title}>Şifrenizi oluşturun.</Text>
+      <Text style={styles.description}>
+        Bu QR ilk başarılı aktivasyondan sonra tekrar kullanılamaz.
+      </Text>
+
+      <View style={styles.formCard}>
+        <Text style={styles.label}>Yeni şifre</Text>
+        <TextInput
+          autoCapitalize="none"
+          autoComplete="new-password"
+          editable={!pending}
+          onChangeText={setPassword}
+          secureTextEntry
+          style={styles.input}
+          value={password}
+        />
+        <Text style={styles.label}>Yeni şifre (tekrar)</Text>
+        <TextInput
+          autoCapitalize="none"
+          autoComplete="new-password"
+          editable={!pending}
+          onChangeText={setConfirmation}
+          secureTextEntry
+          style={styles.input}
+          value={confirmation}
+        />
+        {message ? <Text style={styles.error}>{message}</Text> : null}
+        <Pressable
+          disabled={pending}
+          onPress={activate}
+          style={[styles.primaryButton, pending && styles.disabled]}
+        >
+          {pending ? (
+            <ActivityIndicator color="#ffffff" />
+          ) : (
+            <Text style={styles.primaryButtonText}>Hesabı aktifleştir</Text>
+          )}
+        </Pressable>
+        <Pressable
+          disabled={pending}
+          onPress={() => {
+            setToken(null);
+            setScanning(true);
+            setMessage(null);
+          }}
+          style={styles.secondaryButton}
+        >
+          <Text style={styles.secondaryButtonText}>Başka QR tara</Text>
+        </Pressable>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { backgroundColor: "#f1f5f9", flex: 1, padding: 24, paddingTop: 64 },
+  formScreen: {
+    backgroundColor: "#f1f5f9",
+    flex: 1,
+    justifyContent: "center",
+    paddingHorizontal: 24,
+  },
+  headerRow: { flexDirection: "row", gap: 16 },
+  headerCopy: { flex: 1 },
+  eyebrow: {
+    color: "#047857",
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 2,
+  },
+  title: {
+    color: "#0f172a",
+    fontSize: 30,
+    fontWeight: "700",
+    letterSpacing: -0.8,
+    lineHeight: 37,
+    marginTop: 10,
+  },
+  description: {
+    color: "#475569",
+    fontSize: 15,
+    lineHeight: 23,
+    marginTop: 12,
+  },
+  linkButton: { paddingHorizontal: 8, paddingVertical: 6 },
+  linkText: { color: "#047857", fontSize: 14, fontWeight: "700" },
+  cameraFrame: {
+    borderRadius: 28,
+    flex: 1,
+    marginTop: 28,
+    maxHeight: 520,
+    overflow: "hidden",
+    position: "relative",
+  },
+  camera: { flex: 1 },
+  scanGuide: {
+    borderColor: "#ffffff",
+    borderRadius: 24,
+    borderWidth: 3,
+    height: 240,
+    left: "50%",
+    marginLeft: -120,
+    marginTop: -120,
+    position: "absolute",
+    top: "50%",
+    width: 240,
+  },
+  permissionCard: {
+    backgroundColor: "#ffffff",
+    borderRadius: 24,
+    marginTop: 28,
+    padding: 24,
+  },
+  formCard: {
+    backgroundColor: "#ffffff",
+    borderRadius: 24,
+    marginTop: 28,
+    padding: 24,
+  },
+  label: { color: "#334155", fontSize: 14, fontWeight: "600", marginBottom: 8 },
+  input: {
+    borderColor: "#cbd5e1",
+    borderRadius: 12,
+    borderWidth: 1,
+    color: "#0f172a",
+    fontSize: 16,
+    height: 50,
+    marginBottom: 18,
+    paddingHorizontal: 14,
+  },
+  primaryButton: {
+    alignItems: "center",
+    backgroundColor: "#12372a",
+    borderRadius: 12,
+    height: 50,
+    justifyContent: "center",
+    marginTop: 20,
+  },
+  primaryButtonText: { color: "#ffffff", fontSize: 15, fontWeight: "700" },
+  secondaryButton: { alignItems: "center", padding: 14 },
+  secondaryButtonText: { color: "#475569", fontSize: 14, fontWeight: "700" },
+  error: {
+    backgroundColor: "#fef2f2",
+    borderRadius: 10,
+    color: "#991b1b",
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 14,
+    padding: 12,
+  },
+  disabled: { opacity: 0.5 },
+});

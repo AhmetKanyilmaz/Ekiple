@@ -1,0 +1,11 @@
+# Locally managed example. For most installations, create a remotely managed
+# tunnel and define the same public hostnames in the Cloudflare dashboard.
+tunnel: replace-with-tunnel-uuid
+credentials-file: C:\Users\replace-me\.cloudflared\replace-with-tunnel-uuid.json
+
+ingress:
+  - hostname: panel.example.com
+    service: http://127.0.0.1:3000
+  - hostname: auth.example.com
+    service: http://127.0.0.1:55321
+  - service: http_status:404

@@ -109,6 +109,53 @@ export const inviteEmployeeSchema = z
   .object({ role: z.enum(["EMPLOYEE", "MANAGER"]).default("EMPLOYEE") })
   .strict();
 
+export const employeeActivationTokenSchema = z
+  .string()
+  .length(43)
+  .regex(/^[A-Za-z0-9_-]+$/);
+
+export const employeeActivationQrPayloadSchema = z
+  .object({
+    type: z.literal("WORKFORCE_EMPLOYEE_ACTIVATION"),
+    version: z.literal(1),
+    token: employeeActivationTokenSchema,
+  })
+  .strict();
+
+export const employeeActivationSchema = z.object({
+  employeeId: z.string().uuid(),
+  employeeName: z.string(),
+  email: z.string().email(),
+  expiresAt: z.string().datetime(),
+  qrPayload: z.string().min(1),
+});
+
+export const completeEmployeeActivationSchema = z
+  .object({
+    token: employeeActivationTokenSchema,
+    password: z
+      .string()
+      .min(10)
+      .max(128)
+      .regex(/[a-z]/)
+      .regex(/[A-Z]/)
+      .regex(/[0-9]/)
+      .regex(/[^A-Za-z0-9]/),
+  })
+  .strict();
+
+export const completedEmployeeActivationSchema = z.object({
+  email: z.string().email(),
+});
+
+export type EmployeeActivation = z.infer<typeof employeeActivationSchema>;
+export type EmployeeActivationQrPayload = z.infer<
+  typeof employeeActivationQrPayloadSchema
+>;
+export type CompleteEmployeeActivationInput = z.infer<
+  typeof completeEmployeeActivationSchema
+>;
+
 export const createEmployeeAssignmentSchema = z
   .object({
     branchId: z.string().uuid(),

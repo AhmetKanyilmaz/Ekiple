@@ -19,6 +19,7 @@ web-build/
 .expo/
 apps/mobile/android/
 apps/mobile/ios/
+apps/mobile/.expo-export-test/
 
 # Tests
 playwright-report/

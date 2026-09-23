@@ -45,7 +45,7 @@ Yerel Supabase/PostgreSQL üzerinde:
 
 Playwright ile kritik owner/manager akışları:
 
-- Employee oluşturma ve davet
+- Employee oluşturma, aktivasyon QR'ı ve replay reddi
 - Branch ve tarihçeli assignment yönetimi
 - Shift oluşturma, toplu atama ve iptal
 - QR display device eşleştirme/iptal

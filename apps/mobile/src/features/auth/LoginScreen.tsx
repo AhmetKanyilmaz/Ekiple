@@ -11,8 +11,10 @@ import {
 } from "react-native";
 
 import { supabase } from "../../lib/supabase";
+import { ActivationScreen } from "./ActivationScreen";
 
 export function LoginScreen() {
+  const [showActivation, setShowActivation] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -31,6 +33,10 @@ export function LoginScreen() {
       setErrorMessage("E-posta adresi veya parola hatalı.");
       setIsSubmitting(false);
     }
+  }
+
+  if (showActivation) {
+    return <ActivationScreen onCancel={() => setShowActivation(false)} />;
   }
 
   return (
@@ -93,6 +99,15 @@ export function LoginScreen() {
           ) : (
             <Text style={styles.buttonText}>Giriş yap</Text>
           )}
+        </Pressable>
+        <Pressable
+          disabled={isSubmitting}
+          onPress={() => setShowActivation(true)}
+          style={styles.activationButton}
+        >
+          <Text style={styles.activationButtonText}>
+            İlk giriş için aktivasyon QR&apos;ı tara
+          </Text>
         </Pressable>
       </View>
     </KeyboardAvoidingView>
@@ -184,6 +199,16 @@ const styles = StyleSheet.create({
   buttonText: {
     color: "#ffffff",
     fontSize: 15,
+    fontWeight: "700",
+  },
+  activationButton: {
+    alignItems: "center",
+    paddingHorizontal: 12,
+    paddingTop: 18,
+  },
+  activationButtonText: {
+    color: "#047857",
+    fontSize: 14,
     fontWeight: "700",
   },
 });
