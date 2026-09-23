@@ -8,9 +8,14 @@ import { palette, ui } from "./ui";
 export function HistoryScreen() {
   const [sessions, setSessions] = useState<AttendanceSession[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     apiRequest<AttendanceSession[]>("/api/v1/attendance/history")
-      .then(setSessions)
+      .then((data) => {
+        setSessions(data);
+        setError(null);
+      })
+      .catch(() => setError("Devam geçmişi sunucudan alınamadı."))
       .finally(() => setLoading(false));
   }, []);
   return (
@@ -20,6 +25,7 @@ export function HistoryScreen() {
       <Text style={ui.description}>
         Gerçekleşen şube, giriş–çıkış ve mola bilgileri.
       </Text>
+      {error ? <Text style={ui.error}>{error}</Text> : null}
       {loading ? (
         <ActivityIndicator color={palette.emerald} style={{ marginTop: 40 }} />
       ) : sessions.length ? (

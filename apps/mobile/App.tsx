@@ -3,6 +3,10 @@ import type { AuthorizationContext } from "@workforce/contracts";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import {
+  initialWindowMetrics,
+  SafeAreaProvider,
+} from "react-native-safe-area-context";
 
 import { LoginScreen } from "./src/features/auth/LoginScreen";
 import { SessionScreen } from "./src/features/session/SessionScreen";
@@ -68,7 +72,7 @@ export default function App() {
   }, []);
 
   return (
-    <>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       {isLoading ? (
         <View style={styles.centered}>
           <ActivityIndicator color="#0369a1" size="large" />
@@ -87,7 +91,7 @@ export default function App() {
         </View>
       )}
       <StatusBar style="dark" />
-    </>
+    </SafeAreaProvider>
   );
 }
 

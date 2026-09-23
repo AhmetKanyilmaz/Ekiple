@@ -3,12 +3,12 @@ import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { apiRequest } from "../../lib/api";
 import { AttendanceScreen } from "./AttendanceScreen";
@@ -34,8 +34,7 @@ const tabs: { id: Tab; label: string; symbol: string }[] = [
   { id: "shifts", label: "Vardiya", symbol: "◷" },
   { id: "history", label: "Geçmiş", symbol: "≡" },
   { id: "requests", label: "Talep", symbol: "✎" },
-  { id: "notifications", label: "Bildirim", symbol: "○" },
-  { id: "profile", label: "Profil", symbol: "◇" },
+  { id: "profile", label: "Profilim", symbol: "◇" },
 ];
 
 export function SessionScreen({ context }: { context: AuthorizationContext }) {
@@ -58,23 +57,42 @@ export function SessionScreen({ context }: { context: AuthorizationContext }) {
   const isActive = employee?.status === "ACTIVE";
 
   return (
-    <SafeAreaView style={ui.screen}>
+    <SafeAreaView edges={["top", "left", "right", "bottom"]} style={ui.screen}>
       <View style={styles.brand}>
         <View>
           <Text style={styles.brandName}>Çalışan Yönetimi</Text>
           <Text style={styles.organization}>{context.organization.name}</Text>
         </View>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>
-            {(employee?.fullName ?? context.user.email ?? "Çalışan")
-              .slice(0, 1)
-              .toUpperCase()}
-          </Text>
+        <View style={styles.headerActions}>
+          <Pressable
+            accessibilityLabel="Bildirimleri aç"
+            accessibilityRole="button"
+            onPress={() => setTab("notifications")}
+            style={[
+              styles.headerButton,
+              tab === "notifications" && styles.activeHeaderButton,
+            ]}
+          >
+            <Text style={styles.headerButtonText}>Bildirim</Text>
+          </Pressable>
+          <Pressable
+            accessibilityLabel="Profilimi aç"
+            accessibilityRole="button"
+            onPress={() => setTab("profile")}
+            style={styles.avatar}
+          >
+            <Text style={styles.avatarText}>
+              {(employee?.fullName ?? context.user.email ?? "Çalışan")
+                .slice(0, 1)
+                .toUpperCase()}
+            </Text>
+          </Pressable>
         </View>
       </View>
       <ScrollView
         contentContainerStyle={ui.content}
         keyboardShouldPersistTaps="handled"
+        style={styles.scroller}
       >
         {tab === "home" ? <AttendanceScreen isActive={isActive} /> : null}
         {tab === "shifts" ? <ShiftsScreen /> : null}
@@ -85,12 +103,7 @@ export function SessionScreen({ context }: { context: AuthorizationContext }) {
           <ProfileScreen context={context} employee={employee} />
         ) : null}
       </ScrollView>
-      <ScrollView
-        contentContainerStyle={styles.tabsContent}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.tabs}
-      >
+      <View accessibilityRole="tablist" style={styles.tabs}>
         {tabs.map((item) => (
           <Pressable
             accessibilityRole="tab"
@@ -109,7 +122,7 @@ export function SessionScreen({ context }: { context: AuthorizationContext }) {
             </Text>
           </Pressable>
         ))}
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
@@ -142,20 +155,30 @@ const styles = StyleSheet.create({
     width: 36,
   },
   avatarText: { color: "#fff", fontSize: 14, fontWeight: "800" },
+  headerActions: { alignItems: "center", flexDirection: "row", gap: 9 },
+  headerButton: {
+    backgroundColor: "#f1f5f9",
+    borderRadius: 11,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+  },
+  activeHeaderButton: { backgroundColor: "#d1fae5" },
+  headerButtonText: { color: palette.green, fontSize: 11, fontWeight: "800" },
+  scroller: { flex: 1 },
   tabs: {
     backgroundColor: "#fff",
     borderTopColor: palette.border,
     borderTopWidth: 1,
-    bottom: 0,
-    maxHeight: 76,
-    position: "absolute",
+    flexDirection: "row",
+    paddingHorizontal: 6,
+    paddingVertical: 7,
   },
-  tabsContent: { gap: 4, paddingHorizontal: 10, paddingVertical: 8 },
   tab: {
     alignItems: "center",
     borderRadius: 12,
-    minWidth: 64,
-    paddingHorizontal: 8,
+    flex: 1,
+    minWidth: 0,
+    paddingHorizontal: 2,
     paddingVertical: 7,
   },
   activeTab: { backgroundColor: "#ecfdf5" },

@@ -1,6 +1,6 @@
 import type { AttendanceSession } from "@workforce/contracts";
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
@@ -25,6 +25,7 @@ export function AttendanceScreen({ isActive }: { isActive: boolean }) {
   >(null);
   const [scannedToken, setScannedToken] = useState<string | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null);
+  const scanLocked = useRef(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -33,6 +34,7 @@ export function AttendanceScreen({ isActive }: { isActive: boolean }) {
           "/api/v1/attendance/current",
         ),
       );
+      setError(null);
     } catch {
       setError("Çalışma durumu sunucudan alınamadı.");
     } finally {
@@ -93,6 +95,7 @@ export function AttendanceScreen({ isActive }: { isActive: boolean }) {
         },
       );
       setCurrent(session);
+      scanLocked.current = false;
       setScannerAction(null);
       setScannedToken(null);
       setIdempotencyKey(null);
@@ -109,12 +112,19 @@ export function AttendanceScreen({ isActive }: { isActive: boolean }) {
         setScannedToken(token);
       } else {
         setError(messageFor(caught));
+        scanLocked.current = false;
         setScannerAction(null);
         setIdempotencyKey(null);
       }
     } finally {
       setPending(false);
     }
+  }
+
+  function scanOnce(token: string, confirmUnscheduled = false) {
+    if (scanLocked.current) return;
+    scanLocked.current = true;
+    void sendQr(token, confirmUnscheduled);
   }
 
   if (loading)
@@ -214,12 +224,16 @@ export function AttendanceScreen({ isActive }: { isActive: boolean }) {
         pending={pending}
         scannedToken={scannedToken}
         onClose={() => {
+          scanLocked.current = false;
           setScannerAction(null);
           setScannedToken(null);
           setIdempotencyKey(null);
         }}
-        onConfirm={() => scannedToken && sendQr(scannedToken, true)}
-        onScan={sendQr}
+        onConfirm={() => {
+          scanLocked.current = false;
+          if (scannedToken) scanOnce(scannedToken, true);
+        }}
+        onScan={(token) => scanOnce(token)}
       />
     </View>
   );

@@ -8,6 +8,7 @@ import { palette, ui } from "./ui";
 export function ShiftsScreen() {
   const [shifts, setShifts] = useState<ShiftAssignment[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     const from = iso(new Date());
     const toDate = new Date();
@@ -15,7 +16,11 @@ export function ShiftsScreen() {
     apiRequest<ShiftAssignment[]>(
       `/api/v1/shifts?from=${from}&to=${iso(toDate)}`,
     )
-      .then(setShifts)
+      .then((data) => {
+        setShifts(data);
+        setError(null);
+      })
+      .catch(() => setError("Vardiyalar sunucudan alınamadı."))
       .finally(() => setLoading(false));
   }, []);
   return (
@@ -23,6 +28,7 @@ export function ShiftsScreen() {
       <Text style={ui.eyebrow}>PLANIM</Text>
       <Text style={ui.title}>Yaklaşan vardiyalar</Text>
       <Text style={ui.description}>Önümüzdeki 30 günlük çalışma planınız.</Text>
+      {error ? <Text style={ui.error}>{error}</Text> : null}
       {loading ? (
         <ActivityIndicator color={palette.emerald} style={{ marginTop: 40 }} />
       ) : shifts.length ? (

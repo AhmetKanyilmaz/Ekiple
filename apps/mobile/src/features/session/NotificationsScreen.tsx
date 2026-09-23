@@ -7,19 +7,32 @@ import { palette, ui } from "./ui";
 
 export function NotificationsScreen() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    apiRequest<Notification[]>("/api/v1/notifications").then(setNotifications);
+    apiRequest<Notification[]>("/api/v1/notifications")
+      .then((data) => {
+        setNotifications(data);
+        setError(null);
+      })
+      .catch(() => setError("Bildirimler sunucudan alınamadı."));
   }, []);
   async function markRead(item: Notification) {
     if (item.readAt) return;
-    await apiRequest(`/api/v1/notifications/${item.id}`, { method: "PATCH" });
-    setNotifications((current) =>
-      current.map((value) =>
-        value.id === item.id
-          ? { ...value, readAt: new Date().toISOString() }
-          : value,
-      ),
-    );
+    try {
+      await apiRequest(`/api/v1/notifications/${item.id}`, {
+        method: "PATCH",
+      });
+      setNotifications((current) =>
+        current.map((value) =>
+          value.id === item.id
+            ? { ...value, readAt: new Date().toISOString() }
+            : value,
+        ),
+      );
+      setError(null);
+    } catch {
+      setError("Bildirim güncellenemedi. Tekrar deneyin.");
+    }
   }
   return (
     <View>
@@ -28,6 +41,7 @@ export function NotificationsScreen() {
       <Text style={ui.description}>
         Vardiya, devam ve talep durumlarınızdaki değişiklikler.
       </Text>
+      {error ? <Text style={ui.error}>{error}</Text> : null}
       {notifications.length ? (
         notifications.map((item) => (
           <Pressable

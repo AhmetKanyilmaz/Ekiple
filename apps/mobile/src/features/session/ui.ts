@@ -14,7 +14,7 @@ export const palette = {
 
 export const ui = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.background },
-  content: { padding: 20, paddingBottom: 120 },
+  content: { padding: 20, paddingBottom: 32 },
   eyebrow: {
     color: palette.emerald,
     fontSize: 12,

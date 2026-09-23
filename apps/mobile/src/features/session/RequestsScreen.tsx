@@ -20,23 +20,28 @@ export function RequestsScreen({ isActive }: { isActive: boolean }) {
   const [requestedTime, setRequestedTime] = useState("");
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   async function load() {
     const from = new Date();
-    from.setDate(from.getDate() - 60);
     const to = new Date();
     to.setDate(to.getDate() + 30);
-    const [requestData, sessionData, shiftData] = await Promise.all([
-      apiRequest<CorrectionRequest[]>("/api/v1/corrections"),
-      apiRequest<AttendanceSession[]>("/api/v1/attendance/history"),
-      apiRequest<ShiftAssignment[]>(
-        `/api/v1/shifts?from=${iso(from)}&to=${iso(to)}`,
-      ),
-    ]);
-    setRequests(requestData);
-    setSessions(sessionData);
-    setShifts(shiftData);
+    try {
+      const [requestData, sessionData, shiftData] = await Promise.all([
+        apiRequest<CorrectionRequest[]>("/api/v1/corrections"),
+        apiRequest<AttendanceSession[]>("/api/v1/attendance/history"),
+        apiRequest<ShiftAssignment[]>(
+          `/api/v1/shifts?from=${iso(from)}&to=${iso(to)}`,
+        ),
+      ]);
+      setRequests(requestData);
+      setSessions(sessionData);
+      setShifts(shiftData);
+      setLoadError(null);
+    } catch {
+      setLoadError("Talep bilgileri sunucudan alınamadı. Tekrar deneyin.");
+    }
   }
   useEffect(() => {
     const initialLoad = setTimeout(() => void load(), 0);
@@ -98,6 +103,7 @@ export function RequestsScreen({ isActive }: { isActive: boolean }) {
           {message}
         </Text>
       ) : null}
+      {loadError ? <Text style={ui.error}>{loadError}</Text> : null}
       <View style={ui.card}>
         <Text style={ui.cardTitle}>Yeni talep</Text>
         <View style={[ui.row, { flexWrap: "wrap", marginTop: 12 }]}>
