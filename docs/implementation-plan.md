@@ -172,6 +172,8 @@ kurmak.
 
 ### API dilimi
 
+- Doğrulanmış e-posta ile owner self-registration ve atomik organization
+  bootstrap
 - Session doğrulama helper'ı
 - Authorization context loader
 - Standard success/error response convention
@@ -186,6 +188,8 @@ kurmak.
 - Client farklı `organizationId` göndererek scope genişletemez.
 - Pasif membership business API'ye erişemez.
 - Service-role olmayan request RLS'yi atlayamaz.
+- Doğrulanmamış kullanıcı organization oluşturamaz.
+- Mevcut aktif/bekleyen membership ikinci tenant oluşturamaz.
 
 ### Seed
 

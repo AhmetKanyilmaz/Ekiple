@@ -34,6 +34,7 @@ Yerel Supabase/PostgreSQL üzerinde:
 ### API integration test
 
 - Authentication ve authorization context türetme
+- Owner kayıt/bootstrap, e-posta doğrulaması ve ikinci tenant reddi
 - Client-supplied organization/employee/role değerlerinin yetki vermemesi
 - Validation ve güvenli error responses
 - Attendance transaction'ları
@@ -46,6 +47,7 @@ Yerel Supabase/PostgreSQL üzerinde:
 Playwright ile kritik owner/manager akışları:
 
 - Employee oluşturma, aktivasyon QR'ı ve replay reddi
+- İşletme sahibi kayıt ve organization bootstrap
 - Branch ve tarihçeli assignment yönetimi
 - Shift oluşturma, toplu atama ve iptal
 - QR display device eşleştirme/iptal

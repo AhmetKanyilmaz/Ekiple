@@ -32,7 +32,10 @@ tested backups. Configure these public URLs in the self-hosted stack:
 SUPABASE_PUBLIC_URL=https://auth.example.com
 API_EXTERNAL_URL=https://auth.example.com/auth/v1
 SITE_URL=https://panel.example.com
-GOTRUE_URI_ALLOW_LIST=https://panel.example.com/**,calisan-yonetimi://auth/callback
+ADDITIONAL_REDIRECT_URLS=https://panel.example.com/**,calisan-yonetimi://auth/callback
+DISABLE_SIGNUP=false
+ENABLE_EMAIL_SIGNUP=true
+ENABLE_EMAIL_AUTOCONFIRM=false
 ```
 
 Application build/runtime values:
@@ -54,6 +57,23 @@ EXPO_PUBLIC_API_URL=https://panel.example.com
 
 `SUPABASE_SECRET_KEY`, tunnel credentials, database passwords, and signing
 secrets are server-only and must never be added to a mobile build or committed.
+
+Owner self-registration requires a production SMTP provider and email
+confirmation. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`,
+`SMTP_ADMIN_EMAIL`, and `SMTP_SENDER_NAME` in the self-hosted Supabase
+environment. Add bot protection/edge rate limits before opening registration to
+the public internet. Employees continue to use the one-time QR flow below and
+do not need an email inbox.
+
+## Owner self-registration
+
+1. The owner opens `/register` and enters the company name, personal name,
+   email address, and a strong password.
+2. Supabase Auth sends the verification message through the configured SMTP
+   provider.
+3. The verification callback creates the organization and active `OWNER`
+   membership atomically from the authenticated user identity.
+4. Client-supplied user, organization, and role identifiers are never accepted.
 
 ## Employee onboarding without email
 
@@ -102,6 +122,7 @@ must remain powered, patched, connected, and protected by disk encryption.
 - `https://panel.example.com/login` loads over mobile data.
 - `https://auth.example.com/auth/v1/health` responds successfully.
 - A new employee activates through QR without an email inbox.
+- A new owner verifies an email and receives exactly one owner organization.
 - Reusing or regenerating the same activation QR is rejected.
 - A mobile-data attendance scan reaches the API and preserves branch scope.
 - Turning off the business PC makes the service unavailable as expected.

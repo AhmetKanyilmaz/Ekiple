@@ -4,6 +4,7 @@ export * from "./attendance";
 export * from "./correction";
 export * from "./auth";
 export * from "./notification";
+export * from "./organization";
 export * from "./qr";
 export * from "./report";
 export * from "./shift";

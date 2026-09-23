@@ -52,8 +52,8 @@ export default async function LoginPage() {
           <LoginForm />
 
           <p className="mt-8 text-xs leading-5 text-slate-500">
-            Hesabınız işletme sahibiniz veya yetkili yöneticiniz tarafından
-            oluşturulur.
+            İşletme sahibi kendi hesabını açabilir; çalışan hesapları yönetim
+            panelinden tek kullanımlık QR ile oluşturulur.
           </p>
         </div>
       </section>

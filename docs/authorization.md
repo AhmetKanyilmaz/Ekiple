@@ -88,7 +88,18 @@ Pasif employee:
 Organization membership ayrıca devre dışı bırakılırsa organization verisine
 erişim tamamen kesilir.
 
-## 6. Employee oluşturma ve davet
+## 6. İşletme sahibi kaydı
+
+- Yeni işletme sahibi şirket adı, kendi adı, e-posta adresi ve parolasıyla
+  kayıt olur.
+- Yayınlanan ortamda e-posta doğrulanmadan organization oluşturulamaz.
+- Organization ve aktif `OWNER` membership tek bir transaction/RPC içinde
+  oluşturulur.
+- `userId`, `organizationId` ve `role` istemciden alınmaz; sahiplik doğrulanmış
+  Auth oturumundan türetilir.
+- Aktif veya bekleyen membership'i bulunan kullanıcı ikinci tenant kuramaz.
+
+## 7. Employee oluşturma ve davet
 
 - Owner veya yetkili ana branch manager'ı employee profili oluşturabilir.
 - Manager yalnızca kendi yetki kapsamındaki başlangıç branch'i ve `EMPLOYEE`
@@ -100,7 +111,7 @@ erişim tamamen kesilir.
 - Authentication aktivasyonu tamamlanmadan attendance işlemi yapılamaz.
 - QR yeniden üretildiğinde önceki kullanılmamış token iptal edilir.
 
-## 7. Branch kapsamlı özel durumlar
+## 8. Branch kapsamlı özel durumlar
 
 ### Planlanan ve gerçekleşen branch farklıysa
 

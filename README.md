@@ -9,6 +9,8 @@ Expo/React Native, veri ve kimlik katmanı Supabase PostgreSQL/Auth ile çalış
 
 ## Öne çıkan özellikler
 
+- Şirket sahibinin doğrulanmış e-postasıyla güvenli self-service kayıt ve
+  otomatik `OWNER` çalışma alanı kurulumu
 - Owner, manager ve employee rolleri; organization ve şube kapsamlı yetki
 - Tarihçeli primary/support çalışan–şube ve manager–şube atamaları
 - Şablonlu veya ad hoc, gece vardiyası ve toplu vardiya planlama
@@ -95,6 +97,10 @@ pnpm dev:mobile
 - Supabase Studio: `http://127.0.0.1:55323`
 - Android Emulator API adresi: `http://10.0.2.2:3000`
 - Fiziksel cihaz: bilgisayarın LAN IP adresini kullanır; aynı ağda olmalıdır.
+
+Yeni bir işletme sahibi `http://127.0.0.1:3000/register` adresinden şirket
+hesabını oluşturabilir. Yerel geliştirmede e-posta doğrulaması kapalıdır;
+yayınlanan ortamda doğrulama ve production SMTP zorunlu tutulmalıdır.
 
 ## Sentetik demo hesapları
 

@@ -1260,6 +1260,10 @@ export type Database = {
         };
         Returns: string;
       };
+      create_owner_organization: {
+        Args: { p_name: string };
+        Returns: string;
+      };
       create_qr_entry_point: {
         Args: { p_branch_id: string; p_name: string };
         Returns: string;

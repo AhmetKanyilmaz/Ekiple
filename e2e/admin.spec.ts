@@ -1,5 +1,32 @@
 import { expect, test } from "@playwright/test";
 
+test("a new business owner can create an organization account", async ({
+  page,
+}) => {
+  const suffix = Date.now().toString();
+  const organizationName = `E2E İşletme ${suffix}`;
+
+  await page.goto("/register");
+  await page.getByLabel("Şirket adı").fill(organizationName);
+  await page.getByLabel("Adınız ve soyadınız").fill("E2E İşletme Sahibi");
+  await page
+    .getByLabel("E-posta adresiniz")
+    .fill(`e2e-owner-${suffix}@demo.local`);
+  await page.getByLabel("Parola", { exact: true }).fill("E2eOwner!2026");
+  await page.getByLabel("Parola (tekrar)").fill("E2eOwner!2026");
+  await page.getByRole("button", { name: "Şirket hesabı oluştur" }).click();
+
+  await page.waitForURL("**/dashboard", { timeout: 20_000 });
+  await expect(page.getByText(organizationName)).toBeVisible();
+  await expect(page.getByText("İşletme sahibi")).toBeVisible();
+
+  const secondOrganization = await page.request.post(
+    "/api/v1/organizations/bootstrap",
+    { data: { organizationName: "İkinci İşletme" } },
+  );
+  expect(secondOrganization.status()).toBe(409);
+});
+
 test("owner can activate an employee and open core administration views", async ({
   page,
 }) => {

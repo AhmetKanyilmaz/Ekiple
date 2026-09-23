@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import { createClient } from "@/lib/supabase/client";
@@ -35,6 +36,16 @@ export function LoginForm() {
     });
 
     if (!sessionResponse.ok) {
+      const problem = (await sessionResponse.json()) as {
+        error?: { code?: string };
+      };
+
+      if (problem.error?.code === "MEMBERSHIP_NOT_FOUND") {
+        router.replace("/onboarding");
+        router.refresh();
+        return;
+      }
+
       await supabase.auth.signOut();
       setErrorMessage(
         "Hesabınızın işletme erişimi aktif değil. Yöneticinizle görüşün.",
@@ -99,6 +110,16 @@ export function LoginForm() {
       >
         {isSubmitting ? "Giriş yapılıyor…" : "Giriş yap"}
       </button>
+
+      <p className="text-center text-sm text-slate-600">
+        Yeni bir işletme misiniz?{" "}
+        <Link
+          className="font-semibold text-emerald-800 hover:underline"
+          href="/register"
+        >
+          Şirket hesabı oluşturun
+        </Link>
+      </p>
     </form>
   );
 }
