@@ -94,7 +94,7 @@ export function RegisterForm({ confirmationError = false }) {
   }
 
   return (
-    <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
+    <form className="mt-8 space-y-4" method="post" onSubmit={handleSubmit}>
       <TextField
         autoComplete="organization"
         label="Şirket adı"

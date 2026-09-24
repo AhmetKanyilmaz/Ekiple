@@ -91,6 +91,7 @@ test("authentication surfaces fit a 320px viewport", async ({ page }) => {
   ).toBeLessThanOrEqual(320);
 
   await page.goto("/register");
+  await expect(page.locator("form")).toHaveAttribute("method", "post");
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);
