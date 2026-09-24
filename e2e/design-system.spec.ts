@@ -41,6 +41,13 @@ test("dashboard shell exposes active navigation and stays inside a narrow viewpo
   await expect(
     page.getByRole("button", { name: "Yönetim menüsünü aç" }),
   ).toBeFocused();
+  await page.getByRole("button", { name: "Yönetim menüsünü aç" }).click();
+  await page
+    .getByTestId("mobile-menu-backdrop")
+    .click({ position: { x: 1, y: 1 } });
+  await expect(
+    page.getByRole("button", { name: "Yönetim menüsünü aç" }),
+  ).toBeFocused();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);

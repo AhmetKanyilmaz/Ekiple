@@ -29,6 +29,12 @@ export function DashboardShell({
   const menuRef = useRef<HTMLElement>(null);
   const items = getDashboardNavigation(context.membership.role);
 
+  function closeMenu({ restoreFocus = false } = {}) {
+    setMenuOpen(false);
+    if (restoreFocus)
+      requestAnimationFrame(() => menuButtonRef.current?.focus());
+  }
+
   useEffect(() => {
     if (!menuOpen) return;
     const firstFocusable = menuRef.current?.querySelector<HTMLElement>(
@@ -38,8 +44,7 @@ export function DashboardShell({
 
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setMenuOpen(false);
-        menuButtonRef.current?.focus();
+        closeMenu({ restoreFocus: true });
       }
     };
     window.addEventListener("keydown", closeOnEscape);
@@ -137,7 +142,8 @@ export function DashboardShell({
         <button
           aria-label="Yönetim menüsünü kapat"
           className="fixed inset-0 z-30 bg-slate-950/25 lg:hidden"
-          onClick={() => setMenuOpen(false)}
+          data-testid="mobile-menu-backdrop"
+          onClick={() => closeMenu({ restoreFocus: true })}
           type="button"
         />
       ) : null}
