@@ -28,7 +28,8 @@
         {
           "cameraPermission": "Çalışan Yönetimi, iş yerine giriş ve çıkış QR kodlarını taramak için kameraya erişir."
         }
-      ]
+      ],
+      "expo-font"
     ]
   }
 }

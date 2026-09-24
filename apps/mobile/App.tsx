@@ -1,5 +1,12 @@
 import type { Session } from "@supabase/supabase-js";
 import type { AuthorizationContext } from "@workforce/contracts";
+import {
+  IBMPlexSans_400Regular,
+  IBMPlexSans_500Medium,
+  IBMPlexSans_600SemiBold,
+  IBMPlexSans_700Bold,
+  useFonts,
+} from "@expo-google-fonts/ibm-plex-sans";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
@@ -12,8 +19,15 @@ import { LoginScreen } from "./src/features/auth/LoginScreen";
 import { SessionScreen } from "./src/features/session/SessionScreen";
 import { fetchAuthorizationContext } from "./src/lib/api";
 import { supabase } from "./src/lib/supabase";
+import { colors, fonts } from "./src/ui/tokens";
 
 export default function App() {
+  const [fontsLoaded] = useFonts({
+    IBMPlexSans_400Regular,
+    IBMPlexSans_500Medium,
+    IBMPlexSans_600SemiBold,
+    IBMPlexSans_700Bold,
+  });
   const [isLoading, setIsLoading] = useState(true);
   const [context, setContext] = useState<AuthorizationContext | null>(null);
   const [sessionError, setSessionError] = useState<string | null>(null);
@@ -71,13 +85,12 @@ export default function App() {
     };
   }, []);
 
+  if (!fontsLoaded) return <AppLoadingView label="Uygulama hazırlanıyor…" />;
+
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       {isLoading ? (
-        <View style={styles.centered}>
-          <ActivityIndicator color="#0369a1" size="large" />
-          <Text style={styles.loadingText}>Oturum doğrulanıyor…</Text>
-        </View>
+        <AppLoadingView label="Oturum doğrulanıyor…" />
       ) : context ? (
         <SessionScreen context={context} />
       ) : (
@@ -95,18 +108,28 @@ export default function App() {
   );
 }
 
+function AppLoadingView({ label }: { label: string }) {
+  return (
+    <View style={styles.centered}>
+      <ActivityIndicator color={colors.signal} size="large" />
+      <Text style={styles.loadingText}>{label}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
   },
   centered: {
     alignItems: "center",
-    backgroundColor: "#f1f5f9",
+    backgroundColor: colors.canvas,
     flex: 1,
     justifyContent: "center",
   },
   loadingText: {
-    color: "#475569",
+    color: colors.muted,
+    fontFamily: fonts.medium,
     fontSize: 14,
     marginTop: 14,
   },

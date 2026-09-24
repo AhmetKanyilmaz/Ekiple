@@ -1,0 +1,24 @@
+import { describe, expect, it } from "vitest";
+
+import { getTabAccessibilityState, mobileTabs } from "./navigation";
+
+describe("mobile navigation", () => {
+  it("keeps five primary tabs in task order", () => {
+    expect(mobileTabs.map((item) => item.id)).toEqual([
+      "home",
+      "shifts",
+      "history",
+      "requests",
+      "profile",
+    ]);
+  });
+
+  it("marks only the active tab selected", () => {
+    expect(getTabAccessibilityState("home", "home")).toEqual({
+      selected: true,
+    });
+    expect(getTabAccessibilityState("home", "history")).toEqual({
+      selected: false,
+    });
+  });
+});

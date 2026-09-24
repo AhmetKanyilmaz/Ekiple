@@ -14,3 +14,4 @@ allowBuilds:
 
 minimumReleaseAgeExclude:
   - lucide-react@1.48.0
+  - lucide-react-native@1.48.0

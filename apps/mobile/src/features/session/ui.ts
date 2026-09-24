@@ -1,15 +1,17 @@
 import { StyleSheet } from "react-native";
 
+import { colors, fonts } from "../../ui/tokens";
+
 export const palette = {
-  green: "#12372a",
-  emerald: "#047857",
-  background: "#f4f6f8",
-  card: "#ffffff",
-  border: "#e2e8f0",
-  text: "#0f172a",
-  muted: "#64748b",
-  amber: "#b45309",
-  red: "#b91c1c",
+  green: colors.spruce,
+  emerald: colors.signal,
+  background: colors.canvas,
+  card: colors.surface,
+  border: colors.line,
+  text: colors.ink,
+  muted: colors.muted,
+  amber: colors.warning,
+  red: colors.danger,
 };
 
 export const ui = StyleSheet.create({
@@ -17,12 +19,14 @@ export const ui = StyleSheet.create({
   content: { padding: 20, paddingBottom: 32 },
   eyebrow: {
     color: palette.emerald,
+    fontFamily: fonts.bold,
     fontSize: 12,
     fontWeight: "800",
     letterSpacing: 1.4,
   },
   title: {
     color: palette.text,
+    fontFamily: fonts.bold,
     fontSize: 28,
     fontWeight: "800",
     letterSpacing: -0.6,
@@ -30,6 +34,7 @@ export const ui = StyleSheet.create({
   },
   description: {
     color: palette.muted,
+    fontFamily: fonts.regular,
     fontSize: 14,
     lineHeight: 21,
     marginTop: 7,
@@ -42,10 +47,17 @@ export const ui = StyleSheet.create({
     marginTop: 16,
     padding: 18,
   },
-  cardTitle: { color: palette.text, fontSize: 17, fontWeight: "700" },
-  muted: { color: palette.muted, fontSize: 13, lineHeight: 19, marginTop: 5 },
+  cardTitle: { color: palette.text, fontFamily: fonts.semibold, fontSize: 17 },
+  muted: {
+    color: palette.muted,
+    fontFamily: fonts.regular,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 5,
+  },
   label: {
     color: "#334155",
+    fontFamily: fonts.semibold,
     fontSize: 13,
     fontWeight: "700",
     marginBottom: 7,
@@ -57,6 +69,7 @@ export const ui = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     color: palette.text,
+    fontFamily: fonts.regular,
     fontSize: 15,
     minHeight: 48,
     paddingHorizontal: 13,
@@ -70,7 +83,7 @@ export const ui = StyleSheet.create({
     minHeight: 50,
     paddingHorizontal: 16,
   },
-  primaryButtonText: { color: "#fff", fontSize: 15, fontWeight: "800" },
+  primaryButtonText: { color: "#fff", fontFamily: fonts.bold, fontSize: 15 },
   secondaryButton: {
     alignItems: "center",
     borderColor: "#cbd5e1",
@@ -81,8 +94,16 @@ export const ui = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: 16,
   },
-  secondaryButtonText: { color: "#334155", fontSize: 14, fontWeight: "700" },
-  dangerButtonText: { color: palette.red, fontSize: 14, fontWeight: "700" },
+  secondaryButtonText: {
+    color: "#334155",
+    fontFamily: fonts.semibold,
+    fontSize: 14,
+  },
+  dangerButtonText: {
+    color: palette.red,
+    fontFamily: fonts.semibold,
+    fontSize: 14,
+  },
   disabled: { opacity: 0.45 },
   error: {
     backgroundColor: "#fef2f2",
