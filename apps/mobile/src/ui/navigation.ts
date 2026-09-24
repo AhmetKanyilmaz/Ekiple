@@ -16,3 +16,10 @@ export const mobileTabs = [
 export function getTabAccessibilityState(active: TabId, candidate: TabId) {
   return { selected: active === candidate };
 }
+
+export function getHeaderActionAccessibilityState(
+  active: TabId,
+  target: "notifications" | "profile",
+) {
+  return { selected: active === target };
+}

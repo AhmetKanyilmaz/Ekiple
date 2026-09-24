@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { getTabAccessibilityState, mobileTabs } from "./navigation";
+import {
+  getHeaderActionAccessibilityState,
+  getTabAccessibilityState,
+  mobileTabs,
+} from "./navigation";
 
 describe("mobile navigation", () => {
   it("keeps five primary tabs in task order", () => {
@@ -18,6 +22,16 @@ describe("mobile navigation", () => {
       selected: true,
     });
     expect(getTabAccessibilityState("home", "history")).toEqual({
+      selected: false,
+    });
+  });
+
+  it("marks the matching header action selected without adding it to bottom tabs", () => {
+    expect(mobileTabs.map((item) => item.id)).not.toContain("notifications");
+    expect(
+      getHeaderActionAccessibilityState("notifications", "notifications"),
+    ).toEqual({ selected: true });
+    expect(getHeaderActionAccessibilityState("home", "notifications")).toEqual({
       selected: false,
     });
   });
