@@ -9,6 +9,9 @@ import type {
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 
+import { PageHeader } from "@/components/ui/page-header";
+import { StatusBadge } from "@/components/ui/status-badge";
+
 export function QrManager({
   branches,
   entryPoints,
@@ -99,28 +102,20 @@ export function QrManager({
     return "data" in result ? result.data : null;
   }
   return (
-    <div>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm font-semibold text-emerald-700">
-            GİRİŞ NOKTALARI
-          </p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">
-            QR ekranları
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm text-slate-600">
-            Herhangi bir çevrim içi tarayıcı veya tableti tek kullanımlık
-            bağlantıyla giriş ekranına dönüştürün.
-          </p>
-        </div>
-        <button
-          className="h-11 rounded-xl bg-[#12372a] px-5 text-sm font-semibold text-white"
-          onClick={() => setShowForm((value) => !value)}
-          type="button"
-        >
-          {showForm ? "Formu kapat" : "+ Giriş noktası"}
-        </button>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        action={
+          <button
+            className="primary-button"
+            onClick={() => setShowForm((value) => !value)}
+            type="button"
+          >
+            {showForm ? "Formu kapat" : "Giriş noktası ekle"}
+          </button>
+        }
+        description="Herhangi bir çevrim içi tarayıcı veya tableti tek kullanımlık bağlantıyla giriş ekranına dönüştürün."
+        title="QR ekranları"
+      />
       {message ? (
         <p
           className="mt-4 rounded-xl border border-slate-200 bg-white p-3 text-sm"
@@ -155,10 +150,7 @@ export function QrManager({
         </section>
       ) : null}
       {showForm ? (
-        <form
-          className="mt-5 rounded-2xl border border-emerald-200 bg-white p-5"
-          onSubmit={createEntry}
-        >
+        <form className="surface-panel p-5" onSubmit={createEntry}>
           <div className="grid gap-3 sm:grid-cols-2">
             <label>
               <span className="field-label">Şube</span>
@@ -189,12 +181,13 @@ export function QrManager({
           </button>
         </form>
       ) : null}
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+      <div
+        aria-label="QR giriş noktaları"
+        className="grid gap-4 lg:grid-cols-2"
+        role="region"
+      >
         {entryPoints.map((entry) => (
-          <article
-            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-            key={entry.id}
-          >
+          <article className="surface-panel p-5" key={entry.id}>
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="font-semibold">{entry.name}</h2>
@@ -202,11 +195,9 @@ export function QrManager({
                   {entry.branchName} · Güvenlik sürümü {entry.securityVersion}
                 </p>
               </div>
-              <span
-                className={`rounded-full px-2.5 py-1 text-xs font-semibold ${entry.isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}
-              >
+              <StatusBadge tone={entry.isActive ? "success" : "neutral"}>
                 {entry.isActive ? "Aktif" : "Pasif"}
-              </span>
+              </StatusBadge>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               <button
@@ -275,7 +266,7 @@ export function QrManager({
         ))}
       </div>
       {entryPoints.length === 0 ? (
-        <section className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+        <section className="surface-panel border-dashed p-10 text-center">
           <h2 className="font-semibold">Henüz QR giriş noktası yok</h2>
           <p className="mt-2 text-sm text-slate-500">
             Önce şube için bir giriş noktası oluşturun.

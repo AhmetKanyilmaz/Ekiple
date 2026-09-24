@@ -12,6 +12,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 
+import { PageHeader } from "@/components/ui/page-header";
+
 export function ScheduleManager({
   branches,
   employees,
@@ -145,36 +147,30 @@ export function ScheduleManager({
 
   const days = dateRange(from, to);
   return (
-    <div>
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-        <div>
-          <p className="text-sm font-semibold text-emerald-700">PLANLAMA</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">
-            Vardiya planı
-          </h1>
-          <p className="mt-2 text-sm text-slate-600">
-            Planlanan çalışma ile gerçekleşen devam kayıtlarını birbirinden
-            bağımsız yönetin.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            className="action-button"
-            onClick={() => setPanel("template")}
-            type="button"
-          >
-            + Şablon
-          </button>
-          <button
-            className="h-10 rounded-lg bg-[#12372a] px-4 text-sm font-semibold text-white"
-            onClick={() => setPanel("shift")}
-            type="button"
-          >
-            + Vardiya ata
-          </button>
-        </div>
-      </div>
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3">
+    <div className="space-y-6">
+      <PageHeader
+        action={
+          <div className="flex flex-wrap gap-2">
+            <button
+              className="secondary-button"
+              onClick={() => setPanel("template")}
+              type="button"
+            >
+              Şablon oluştur
+            </button>
+            <button
+              className="primary-button"
+              onClick={() => setPanel("shift")}
+              type="button"
+            >
+              Vardiya ata
+            </button>
+          </div>
+        }
+        description="Planlanan çalışma ile gerçekleşen devam kayıtlarını birbirinden bağımsız yönetin."
+        title="Vardiya planı"
+      />
+      <div className="surface-panel flex flex-wrap items-center justify-between gap-3 p-3">
         <div className="flex gap-1">
           <Link
             className="action-button"
@@ -232,7 +228,10 @@ export function ScheduleManager({
           templates={templates.filter((template) => template.isActive)}
         />
       ) : null}
-      <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      <section
+        aria-label="Vardiya takvimi"
+        className="surface-panel overflow-hidden"
+      >
         <div
           className={`grid ${view === "week" ? "md:grid-cols-7" : "sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7"}`}
         >
@@ -276,7 +275,7 @@ export function ScheduleManager({
           })}
         </div>
       </section>
-      <section className="mt-6">
+      <section>
         <h2 className="text-lg font-semibold">Vardiya şablonları</h2>
         <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {templates.map((template) => (

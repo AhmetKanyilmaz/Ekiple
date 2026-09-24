@@ -13,6 +13,8 @@ import { useRouter } from "next/navigation";
 import QRCode from "qrcode";
 import { FormEvent, useEffect, useState } from "react";
 
+import { PageHeader } from "@/components/ui/page-header";
+
 type Action = "support" | "transfer" | "manager" | null;
 
 export function EmployeeManager({
@@ -210,28 +212,21 @@ export function EmployeeManager({
   }
 
   return (
-    <div>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm font-semibold text-emerald-700">
-            PERSONEL YAPISI
-          </p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">
-            Çalışanlar
-          </h1>
-          <p className="mt-2 text-sm text-slate-600">
-            Profilleri, hesap davetlerini ve tarihçeli şube atamalarını yönetin.
-          </p>
-        </div>
-        <button
-          className="h-11 rounded-xl bg-[#12372a] px-5 text-sm font-semibold text-white"
-          disabled={branches.length === 0}
-          onClick={() => setShowCreate((value) => !value)}
-          type="button"
-        >
-          {showCreate ? "Formu kapat" : "+ Yeni çalışan"}
-        </button>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        action={
+          <button
+            className="primary-button"
+            disabled={branches.length === 0}
+            onClick={() => setShowCreate((value) => !value)}
+            type="button"
+          >
+            {showCreate ? "Formu kapat" : "Yeni çalışan"}
+          </button>
+        }
+        description="Profilleri, hesap davetlerini ve tarihçeli şube atamalarını yönetin."
+        title="Çalışanlar"
+      />
 
       {branches.length === 0 ? (
         <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
@@ -267,23 +262,23 @@ export function EmployeeManager({
       ) : null}
 
       {employees.length === 0 ? (
-        <section className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+        <section
+          aria-label="Çalışan listesi"
+          className="surface-panel border-dashed p-10 text-center"
+        >
           <h2 className="font-semibold">Henüz çalışan yok</h2>
           <p className="mt-2 text-sm text-slate-500">
             İlk çalışan profilini oluşturarak başlayın.
           </p>
         </section>
       ) : (
-        <div className="mt-6 space-y-4">
+        <section aria-label="Çalışan listesi" className="space-y-3">
           {employees.map((employee) => {
             const managerRows = managerAssignments.filter(
               (item) => item.managerEmployeeId === employee.id,
             );
             return (
-              <article
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-                key={employee.id}
-              >
+              <article className="surface-panel p-5" key={employee.id}>
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -453,7 +448,7 @@ export function EmployeeManager({
               </article>
             );
           })}
-        </div>
+        </section>
       )}
     </div>
   );

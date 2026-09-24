@@ -64,6 +64,9 @@ test("owner can activate an employee and open core administration views", async 
   expect(createResponse.ok()).toBe(true);
 
   await page.getByRole("link", { name: "Çalışanlar" }).click();
+  await expect(
+    page.getByRole("region", { name: "Çalışan listesi" }),
+  ).toBeVisible();
   const activationEmployee = page
     .getByRole("article")
     .filter({ hasText: employeeName });
@@ -108,12 +111,18 @@ test("owner can activate an employee and open core administration views", async 
   await expect(
     page.getByRole("heading", { name: "Vardiya planı" }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Vardiya takvimi" }),
+  ).toBeVisible();
 
   await page.getByRole("link", { name: "QR ekranları" }).click();
   await expect(
     page.getByRole("heading", { name: "QR ekranları" }),
   ).toBeVisible();
   await expect(page.getByText("Personel Girişi")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "QR giriş noktaları" }),
+  ).toBeVisible();
 
   await page.getByRole("link", { name: "Raporlar" }).click();
   await expect(

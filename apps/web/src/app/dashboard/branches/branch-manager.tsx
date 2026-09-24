@@ -4,6 +4,9 @@ import type { ApiFailure, ApiSuccess, Branch } from "@workforce/contracts";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 
+import { PageHeader } from "@/components/ui/page-header";
+import { StatusBadge } from "@/components/ui/status-badge";
+
 export function BranchManager({
   branches,
   canManage,
@@ -70,29 +73,22 @@ export function BranchManager({
   }
 
   return (
-    <div>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm font-semibold text-emerald-700">
-            PERSONEL YAPISI
-          </p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">
-            Şubeler
-          </h1>
-          <p className="mt-2 text-sm text-slate-600">
-            İş yerlerini ve çalışanların görev yapabileceği konumları yönetin.
-          </p>
-        </div>
-        {canManage ? (
-          <button
-            className="h-11 rounded-xl bg-[#12372a] px-5 text-sm font-semibold text-white transition hover:bg-[#1c513f]"
-            onClick={() => setShowForm((value) => !value)}
-            type="button"
-          >
-            {showForm ? "Formu kapat" : "+ Yeni şube"}
-          </button>
-        ) : null}
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        action={
+          canManage ? (
+            <button
+              className="primary-button"
+              onClick={() => setShowForm((value) => !value)}
+              type="button"
+            >
+              {showForm ? "Formu kapat" : "Yeni şube"}
+            </button>
+          ) : null
+        }
+        description="İş yerlerini ve çalışanların görev yapabileceği konumları yönetin."
+        title="Şubeler"
+      />
 
       {message ? (
         <p
@@ -104,10 +100,7 @@ export function BranchManager({
       ) : null}
 
       {showForm ? (
-        <form
-          className="mt-5 rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm"
-          onSubmit={createBranch}
-        >
+        <form className="surface-panel p-5 sm:p-6" onSubmit={createBranch}>
           <div className="grid gap-4 md:grid-cols-2">
             <Field label="Şube adı" name="name" required maxLength={120} />
             <Field label="Adres" name="address" maxLength={500} />
@@ -133,47 +126,53 @@ export function BranchManager({
       ) : null}
 
       {branches.length === 0 ? (
-        <section className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+        <section
+          aria-label="Şube listesi"
+          className="surface-panel border-dashed p-10 text-center"
+        >
           <h2 className="font-semibold">Henüz şube yok</h2>
           <p className="mt-2 text-sm text-slate-500">
             İlk çalışma konumunu ekleyerek personel yapısını kurmaya başlayın.
           </p>
         </section>
       ) : (
-        <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <section
+          aria-label="Şube listesi"
+          className="surface-panel divide-y divide-line"
+        >
           {branches.map((branch) => (
             <article
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+              className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between"
               key={branch.id}
             >
-              <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
                 <h2 className="font-semibold">{branch.name}</h2>
-                <span
-                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${branch.isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}
-                >
-                  {branch.isActive ? "Aktif" : "Pasif"}
-                </span>
+                <p className="mt-1 text-sm text-slate-600">
+                  {branch.address || "Adres belirtilmedi"}
+                </p>
               </div>
-              <p className="mt-3 min-h-10 text-sm leading-5 text-slate-600">
-                {branch.address || "Adres belirtilmedi"}
-              </p>
-              {canManage ? (
-                <button
-                  className="mt-5 text-sm font-semibold text-slate-600 hover:text-slate-950 disabled:opacity-50"
-                  disabled={pendingId === branch.id}
-                  onClick={() => setActive(branch, !branch.isActive)}
-                  type="button"
-                >
-                  {pendingId === branch.id
-                    ? "İşleniyor…"
-                    : branch.isActive
-                      ? "Pasife al"
-                      : "Yeniden aktifleştir"}
-                </button>
-              ) : null}
+              <div className="flex shrink-0 items-center gap-3">
+                <StatusBadge tone={branch.isActive ? "success" : "neutral"}>
+                  {branch.isActive ? "Aktif" : "Pasif"}
+                </StatusBadge>
+                {canManage ? (
+                  <button
+                    className="action-button"
+                    disabled={pendingId === branch.id}
+                    onClick={() => setActive(branch, !branch.isActive)}
+                    type="button"
+                  >
+                    {pendingId === branch.id
+                      ? "İşleniyor…"
+                      : branch.isActive
+                        ? "Pasife al"
+                        : "Yeniden aktifleştir"}
+                  </button>
+                ) : null}
+              </div>
             </article>
           ))}
-        </div>
+        </section>
       )}
     </div>
   );
