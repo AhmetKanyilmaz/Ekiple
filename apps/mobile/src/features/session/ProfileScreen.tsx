@@ -126,6 +126,7 @@ export function ProfileScreen({
           Yeni parolanız büyük-küçük harf, rakam ve sembol içermelidir.
         </Text>
         <TextInput
+          accessibilityLabel="Yeni parola"
           autoCapitalize="none"
           autoComplete="new-password"
           onChangeText={setPassword}
@@ -135,6 +136,7 @@ export function ProfileScreen({
           value={password}
         />
         <TextInput
+          accessibilityLabel="Yeni parola tekrarı"
           autoCapitalize="none"
           autoComplete="new-password"
           onChangeText={setConfirmation}

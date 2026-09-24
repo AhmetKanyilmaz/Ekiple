@@ -109,7 +109,7 @@ export function QrDisplay({ deviceId }: { deviceId: string }) {
         <BrandMark tone="dark" />
         {challenge ? (
           <>
-            <p className="mt-6 text-sm font-semibold tracking-[0.18em] text-emerald-700 uppercase">
+            <p className="mt-6 text-sm font-semibold text-emerald-700">
               {challenge.branchName}
             </p>
             <h1 className="mt-2 text-3xl font-semibold">

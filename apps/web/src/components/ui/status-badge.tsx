@@ -2,7 +2,7 @@ const tones = {
   neutral: "bg-slate-100 text-slate-700 ring-slate-200",
   success: "bg-[#e8f4f0] text-[#0b655c] ring-[#cce6de]",
   warning: "bg-[#fff4e5] text-[#91500d] ring-[#f1d5ad]",
-  danger: "bg-red-50 text-red-700 ring-red-200",
+  danger: "bg-[#fdf0f0] text-[#b54747] ring-[#edcccc]",
 } as const;
 
 export function StatusBadge({

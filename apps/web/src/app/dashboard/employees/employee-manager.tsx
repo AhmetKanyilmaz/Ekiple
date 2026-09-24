@@ -401,7 +401,7 @@ export function EmployeeManager({
                 ) : null}
 
                 <div className="mt-5 border-t border-slate-100 pt-4">
-                  <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                  <h3 className="text-xs font-semibold text-slate-500">
                     Şube geçmişi
                   </h3>
                   <div className="mt-2 flex flex-wrap gap-2">
@@ -478,7 +478,7 @@ function ActivationModal({
       <section className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold tracking-wider text-emerald-700 uppercase">
+            <p className="text-xs font-semibold text-emerald-700">
               Tek kullanımlık hesap aktivasyonu
             </p>
             <h2 className="mt-1 text-2xl font-semibold" id="activation-title">

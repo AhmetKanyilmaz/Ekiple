@@ -22,7 +22,6 @@ export const ui = StyleSheet.create({
     fontFamily: fonts.bold,
     fontSize: 12,
     fontWeight: "800",
-    letterSpacing: 1.4,
   },
   title: {
     color: palette.text,

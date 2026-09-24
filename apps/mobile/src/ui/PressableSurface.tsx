@@ -2,6 +2,7 @@ import type { PropsWithChildren } from "react";
 import { Pressable, type PressableProps, StyleSheet } from "react-native";
 
 export function PressableSurface({
+  accessibilityRole = "button",
   children,
   disabled,
   style,
@@ -10,6 +11,7 @@ export function PressableSurface({
   return (
     <Pressable
       {...props}
+      accessibilityRole={accessibilityRole}
       disabled={disabled}
       style={(state) => [
         styles.target,

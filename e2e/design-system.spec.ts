@@ -18,10 +18,29 @@ test("dashboard shell exposes active navigation and stays inside a narrow viewpo
   );
 
   await page.setViewportSize({ width: 320, height: 800 });
-  await page.getByRole("button", { name: "Yönetim menüsünü aç" }).click();
+  const menuButton = page.getByRole("button", {
+    name: "Yönetim menüsünü aç",
+  });
+  await expect(menuButton).toHaveAttribute("aria-expanded", "false");
+  await expect(menuButton).toHaveAttribute(
+    "aria-controls",
+    "mobile-dashboard-menu",
+  );
+  await menuButton.click();
   await expect(
     page.getByRole("navigation", { name: "Yönetim menüsü" }),
   ).toBeVisible();
+  await expect(
+    page
+      .getByRole("navigation", { name: "Yönetim menüsü" })
+      .getByRole("link")
+      .first(),
+  ).toBeFocused();
+  await expect(page.locator("main")).toHaveAttribute("inert", "");
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("button", { name: "Yönetim menüsünü aç" }),
+  ).toBeFocused();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);

@@ -7,7 +7,7 @@ export const colors = {
   line: "#d7e0dd",
   muted: "#64748b",
   warning: "#c47420",
-  danger: "#b42318",
+  danger: "#b54747",
   successSoft: "#e8f4f0",
   warningSoft: "#fff4e5",
   dangerSoft: "#fef2f2",

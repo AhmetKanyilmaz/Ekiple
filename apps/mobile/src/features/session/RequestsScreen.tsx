@@ -4,7 +4,7 @@ import type {
   ShiftAssignment,
 } from "@workforce/contracts";
 import { useEffect, useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
 
 import { apiRequest } from "../../lib/api";
 import { PressableSurface } from "../../ui/PressableSurface";
@@ -156,7 +156,10 @@ function CorrectionRequestsScreen({ isActive }: { isActive: boolean }) {
           {(
             ["MISSING_CHECKOUT", "TIME_CORRECTION", "ABSENCE_EXCUSE"] as Kind[]
           ).map((value) => (
-            <Pressable
+            <PressableSurface
+              accessibilityLabel={kindLabel(value)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: kind === value }}
               key={value}
               onPress={() => {
                 setKind(value);
@@ -177,14 +180,17 @@ function CorrectionRequestsScreen({ isActive }: { isActive: boolean }) {
               >
                 {kindLabel(value)}
               </Text>
-            </Pressable>
+            </PressableSurface>
           ))}
         </View>
         <Text style={ui.label}>
           {kind === "ABSENCE_EXCUSE" ? "Vardiya" : "Devam kaydı"}
         </Text>
         {targets.slice(0, 12).map((item) => (
-          <Pressable
+          <PressableSurface
+            accessibilityLabel={`${"branchName" in item ? item.branchName : "Vardiya"}, ${new Date("checkInAt" in item ? item.checkInAt : item.plannedStartAt).toLocaleDateString("tr-TR")}`}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: target === item.id }}
             key={item.id}
             onPress={() => setTarget(item.id)}
             style={{
@@ -204,7 +210,7 @@ function CorrectionRequestsScreen({ isActive }: { isActive: boolean }) {
                 "checkInAt" in item ? item.checkInAt : item.plannedStartAt,
               ).toLocaleDateString("tr-TR")}
             </Text>
-          </Pressable>
+          </PressableSurface>
         ))}
         {kind !== "ABSENCE_EXCUSE" ? (
           <>
@@ -214,6 +220,11 @@ function CorrectionRequestsScreen({ isActive }: { isActive: boolean }) {
                 : "Doğru giriş zamanı"}
             </Text>
             <TextInput
+              accessibilityLabel={
+                kind === "MISSING_CHECKOUT"
+                  ? "Doğru çıkış zamanı"
+                  : "Doğru giriş zamanı"
+              }
               autoCapitalize="none"
               onChangeText={setRequestedTime}
               placeholder="2026-09-22T18:00:00+03:00"
@@ -224,6 +235,7 @@ function CorrectionRequestsScreen({ isActive }: { isActive: boolean }) {
         ) : null}
         <Text style={ui.label}>Açıklama</Text>
         <TextInput
+          accessibilityLabel="Açıklama"
           multiline
           onChangeText={setReason}
           placeholder={
@@ -234,7 +246,8 @@ function CorrectionRequestsScreen({ isActive }: { isActive: boolean }) {
           style={[ui.input, { minHeight: 90, paddingTop: 12 }]}
           value={reason}
         />
-        <Pressable
+        <PressableSurface
+          accessibilityLabel="Talebi gönder"
           disabled={!isActive || pending || !target || reason.trim().length < 3}
           onPress={submit}
           style={[
@@ -244,7 +257,7 @@ function CorrectionRequestsScreen({ isActive }: { isActive: boolean }) {
           ]}
         >
           <Text style={ui.primaryButtonText}>Talebi gönder</Text>
-        </Pressable>
+        </PressableSurface>
       </View>
       <Text style={[ui.cardTitle, { marginTop: 24 }]}>Önceki talepler</Text>
       {requests.map((item) => (

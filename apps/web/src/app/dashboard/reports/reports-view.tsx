@@ -177,7 +177,7 @@ export function ReportsView({
         </div>
         <div className="surface-panel mt-4 overflow-x-auto">
           <table aria-label="Puantaj özeti" className="min-w-[1100px] text-sm">
-            <thead className="bg-slate-50 text-left text-xs text-slate-500 uppercase">
+            <thead className="bg-slate-50 text-left text-xs text-slate-500">
               <tr>
                 <th className="p-4">Çalışan</th>
                 <th className="p-4">Net çalışma</th>
@@ -235,7 +235,7 @@ export function ReportsView({
       </section>
       <div className="surface-panel overflow-x-auto">
         <table aria-label="Devam kayıtları" className="min-w-full text-sm">
-          <thead className="bg-slate-50 text-left text-xs text-slate-500 uppercase">
+          <thead className="bg-slate-50 text-left text-xs text-slate-500">
             <tr>
               <th className="p-4">Tarih / çalışan</th>
               <th className="p-4">Şube</th>

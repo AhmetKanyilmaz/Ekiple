@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -47,80 +48,87 @@ export function LoginScreen() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       style={styles.container}
     >
-      <View style={styles.brandBlock}>
-        <BrandMark />
-        <Text style={styles.title}>İş gününüz burada başlar.</Text>
-        <Text style={styles.description}>
-          Vardiyanızı ve çalışma durumunuzu güvenli hesabınızdan takip edin.
-        </Text>
-      </View>
-
-      <View style={styles.formCard}>
-        <Text style={styles.formTitle}>Giriş yap</Text>
-
-        <Text style={styles.label}>E-posta adresi</Text>
-        <View style={styles.inputFrame}>
-          <Icon color={colors.muted} name="mail" size={19} />
-          <TextInput
-            autoCapitalize="none"
-            autoComplete="email"
-            editable={!isSubmitting}
-            keyboardType="email-address"
-            onChangeText={setEmail}
-            placeholder="ornek@isletme.com"
-            style={styles.input}
-            value={email}
-          />
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.brandBlock}>
+          <BrandMark />
+          <Text style={styles.title}>İş gününüz burada başlar.</Text>
+          <Text style={styles.description}>
+            Vardiyanızı ve çalışma durumunuzu güvenli hesabınızdan takip edin.
+          </Text>
         </View>
 
-        <Text style={styles.label}>Parola</Text>
-        <View style={styles.inputFrame}>
-          <Icon color={colors.muted} name="lock-keyhole" size={19} />
-          <TextInput
-            autoCapitalize="none"
-            autoComplete="current-password"
-            editable={!isSubmitting}
-            onChangeText={setPassword}
-            secureTextEntry
-            style={styles.input}
-            value={password}
-          />
+        <View style={styles.formCard}>
+          <Text style={styles.formTitle}>Giriş yap</Text>
+
+          <Text style={styles.label}>E-posta adresi</Text>
+          <View style={styles.inputFrame}>
+            <Icon color={colors.muted} name="mail" size={19} />
+            <TextInput
+              accessibilityLabel="E-posta adresi"
+              autoCapitalize="none"
+              autoComplete="email"
+              editable={!isSubmitting}
+              keyboardType="email-address"
+              onChangeText={setEmail}
+              placeholder="ornek@isletme.com"
+              style={styles.input}
+              value={email}
+            />
+          </View>
+
+          <Text style={styles.label}>Parola</Text>
+          <View style={styles.inputFrame}>
+            <Icon color={colors.muted} name="lock-keyhole" size={19} />
+            <TextInput
+              accessibilityLabel="Parola"
+              autoCapitalize="none"
+              autoComplete="current-password"
+              editable={!isSubmitting}
+              onChangeText={setPassword}
+              secureTextEntry
+              style={styles.input}
+              value={password}
+            />
+          </View>
+
+          {errorMessage ? (
+            <Text accessibilityLiveRegion="polite" style={styles.errorMessage}>
+              {errorMessage}
+            </Text>
+          ) : null}
+
+          <PressableSurface
+            accessibilityLabel="Giriş yap"
+            disabled={isSubmitting || !email.trim() || password.length < 10}
+            onPress={handleLogin}
+            style={({ pressed }) => [
+              styles.button,
+              pressed && styles.buttonPressed,
+              (isSubmitting || !email.trim() || password.length < 10) &&
+                styles.buttonDisabled,
+            ]}
+          >
+            {isSubmitting ? (
+              <ActivityIndicator color="#ffffff" />
+            ) : (
+              <Text style={styles.buttonText}>Giriş yap</Text>
+            )}
+          </PressableSurface>
+          <PressableSurface
+            accessibilityLabel="İlk giriş aktivasyonunu aç"
+            disabled={isSubmitting}
+            onPress={() => setShowActivation(true)}
+            style={styles.activationButton}
+          >
+            <Text style={styles.activationButtonText}>
+              İlk giriş için aktivasyon QR&apos;ı tara
+            </Text>
+          </PressableSurface>
         </View>
-
-        {errorMessage ? (
-          <Text accessibilityLiveRegion="polite" style={styles.errorMessage}>
-            {errorMessage}
-          </Text>
-        ) : null}
-
-        <PressableSurface
-          accessibilityLabel="Giriş yap"
-          disabled={isSubmitting || !email.trim() || password.length < 10}
-          onPress={handleLogin}
-          style={({ pressed }) => [
-            styles.button,
-            pressed && styles.buttonPressed,
-            (isSubmitting || !email.trim() || password.length < 10) &&
-              styles.buttonDisabled,
-          ]}
-        >
-          {isSubmitting ? (
-            <ActivityIndicator color="#ffffff" />
-          ) : (
-            <Text style={styles.buttonText}>Giriş yap</Text>
-          )}
-        </PressableSurface>
-        <PressableSurface
-          accessibilityLabel="İlk giriş aktivasyonunu aç"
-          disabled={isSubmitting}
-          onPress={() => setShowActivation(true)}
-          style={styles.activationButton}
-        >
-          <Text style={styles.activationButtonText}>
-            İlk giriş için aktivasyon QR&apos;ı tara
-          </Text>
-        </PressableSurface>
-      </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -129,8 +137,13 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.canvas,
+  },
+  scrollContent: {
+    flexGrow: 1,
     justifyContent: "center",
+    paddingBottom: 32,
     paddingHorizontal: 24,
+    paddingTop: 32,
   },
   brandBlock: {
     marginBottom: 32,

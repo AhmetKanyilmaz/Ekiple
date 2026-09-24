@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -165,59 +166,66 @@ export function ActivationScreen({ onCancel }: { onCancel: () => void }) {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       style={styles.formScreen}
     >
-      <BrandMark />
-      <Text style={styles.title}>Şifrenizi oluşturun.</Text>
-      <Text style={styles.description}>
-        Bu QR ilk başarılı aktivasyondan sonra tekrar kullanılamaz.
-      </Text>
+      <ScrollView
+        contentContainerStyle={styles.formContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        <BrandMark />
+        <Text style={styles.title}>Şifrenizi oluşturun.</Text>
+        <Text style={styles.description}>
+          Bu QR ilk başarılı aktivasyondan sonra tekrar kullanılamaz.
+        </Text>
 
-      <View style={styles.formCard}>
-        <Text style={styles.label}>Yeni şifre</Text>
-        <TextInput
-          autoCapitalize="none"
-          autoComplete="new-password"
-          editable={!pending}
-          onChangeText={setPassword}
-          secureTextEntry
-          style={styles.input}
-          value={password}
-        />
-        <Text style={styles.label}>Yeni şifre (tekrar)</Text>
-        <TextInput
-          autoCapitalize="none"
-          autoComplete="new-password"
-          editable={!pending}
-          onChangeText={setConfirmation}
-          secureTextEntry
-          style={styles.input}
-          value={confirmation}
-        />
-        {message ? <Text style={styles.error}>{message}</Text> : null}
-        <PressableSurface
-          accessibilityLabel="Hesabı aktifleştir"
-          disabled={pending}
-          onPress={activate}
-          style={[styles.primaryButton, pending && styles.disabled]}
-        >
-          {pending ? (
-            <ActivityIndicator color="#ffffff" />
-          ) : (
-            <Text style={styles.primaryButtonText}>Hesabı aktifleştir</Text>
-          )}
-        </PressableSurface>
-        <PressableSurface
-          accessibilityLabel="Başka QR tara"
-          disabled={pending}
-          onPress={() => {
-            setToken(null);
-            setScanning(true);
-            setMessage(null);
-          }}
-          style={styles.secondaryButton}
-        >
-          <Text style={styles.secondaryButtonText}>Başka QR tara</Text>
-        </PressableSurface>
-      </View>
+        <View style={styles.formCard}>
+          <Text style={styles.label}>Yeni şifre</Text>
+          <TextInput
+            accessibilityLabel="Yeni şifre"
+            autoCapitalize="none"
+            autoComplete="new-password"
+            editable={!pending}
+            onChangeText={setPassword}
+            secureTextEntry
+            style={styles.input}
+            value={password}
+          />
+          <Text style={styles.label}>Yeni şifre (tekrar)</Text>
+          <TextInput
+            accessibilityLabel="Yeni şifre tekrarı"
+            autoCapitalize="none"
+            autoComplete="new-password"
+            editable={!pending}
+            onChangeText={setConfirmation}
+            secureTextEntry
+            style={styles.input}
+            value={confirmation}
+          />
+          {message ? <Text style={styles.error}>{message}</Text> : null}
+          <PressableSurface
+            accessibilityLabel="Hesabı aktifleştir"
+            disabled={pending}
+            onPress={activate}
+            style={[styles.primaryButton, pending && styles.disabled]}
+          >
+            {pending ? (
+              <ActivityIndicator color="#ffffff" />
+            ) : (
+              <Text style={styles.primaryButtonText}>Hesabı aktifleştir</Text>
+            )}
+          </PressableSurface>
+          <PressableSurface
+            accessibilityLabel="Başka QR tara"
+            disabled={pending}
+            onPress={() => {
+              setToken(null);
+              setScanning(true);
+              setMessage(null);
+            }}
+            style={styles.secondaryButton}
+          >
+            <Text style={styles.secondaryButtonText}>Başka QR tara</Text>
+          </PressableSurface>
+        </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -232,8 +240,13 @@ const styles = StyleSheet.create({
   formScreen: {
     backgroundColor: colors.canvas,
     flex: 1,
+  },
+  formContent: {
+    flexGrow: 1,
     justifyContent: "center",
+    paddingBottom: 32,
     paddingHorizontal: 24,
+    paddingTop: 32,
   },
   headerRow: { flexDirection: "row", gap: 16 },
   headerCopy: { flex: 1 },

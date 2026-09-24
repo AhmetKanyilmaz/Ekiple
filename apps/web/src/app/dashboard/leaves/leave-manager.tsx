@@ -338,7 +338,7 @@ function LeaveCard(props: LeaveCardProps) {
     <article className="surface-panel p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold text-amber-700 uppercase">
+          <p className="text-xs font-semibold text-amber-700">
             {leaveLabels[item.leaveType]}
           </p>
           <h3 className="mt-1 font-semibold">{item.employeeName}</h3>

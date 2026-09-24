@@ -224,7 +224,7 @@ export function QrManager({
               </button>
             </div>
             <div className="mt-5 border-t border-slate-100 pt-4">
-              <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+              <h3 className="text-xs font-semibold text-slate-500">
                 Bağlı ekranlar
               </h3>
               {entry.devices.length === 0 ? (

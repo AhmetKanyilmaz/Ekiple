@@ -151,7 +151,7 @@ export function AttendanceScreen({ isActive }: { isActive: boolean }) {
   const presentation = getAttendancePresentation(presentationState, isActive);
   return (
     <View>
-      <Text style={ui.eyebrow}>BUGÜN</Text>
+      <Text style={ui.eyebrow}>Bugün</Text>
       <Text style={ui.title}>Çalışma durumum</Text>
       {!isActive ? (
         <Text style={ui.error}>

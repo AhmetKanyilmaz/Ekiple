@@ -93,7 +93,7 @@ export function CorrectionQueue({
             <article className="p-5" key={item.id}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs font-semibold tracking-wide text-amber-700 uppercase">
+                  <p className="text-xs font-semibold text-amber-700">
                     {requestTypeLabels[item.requestType]}
                   </p>
                   <h2 className="mt-1 font-semibold">{item.employeeName}</h2>

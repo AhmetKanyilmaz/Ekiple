@@ -216,6 +216,7 @@ export function LeaveScreen({ isActive }: { isActive: boolean }) {
         </View>
         <Text style={ui.label}>Başlangıç tarihi</Text>
         <TextInput
+          accessibilityLabel="Başlangıç tarihi"
           autoCapitalize="none"
           onChangeText={setStartDate}
           placeholder="2026-09-23"
@@ -226,6 +227,7 @@ export function LeaveScreen({ isActive }: { isActive: boolean }) {
           <>
             <Text style={ui.label}>Bitiş tarihi</Text>
             <TextInput
+              accessibilityLabel="Bitiş tarihi"
               autoCapitalize="none"
               onChangeText={setEndDate}
               placeholder="2026-09-23"
@@ -236,6 +238,7 @@ export function LeaveScreen({ isActive }: { isActive: boolean }) {
         ) : null}
         <Text style={ui.label}>Açıklama</Text>
         <TextInput
+          accessibilityLabel="Açıklama"
           multiline
           onChangeText={setReason}
           placeholder="İzin veya hastalık raporu açıklaması"
@@ -319,6 +322,8 @@ function Choice({
   return (
     <PressableSurface
       accessibilityLabel={label}
+      accessibilityRole="radio"
+      accessibilityState={{ selected: active }}
       onPress={onPress}
       style={{
         backgroundColor: active ? palette.green : "#f1f5f9",
