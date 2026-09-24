@@ -5,13 +5,16 @@ import {
   ActivityIndicator,
   AppState,
   Modal,
-  Pressable,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 
 import { apiRequest, MobileApiError } from "../../lib/api";
+import { PressableSurface } from "../../ui/PressableSurface";
+import { StatusBadge } from "../../ui/StatusBadge";
+import { colors, fonts } from "../../ui/tokens";
+import { getAttendancePresentation } from "./attendance-presentation";
 import { palette, ui } from "./ui";
 
 export function AttendanceScreen({ isActive }: { isActive: boolean }) {
@@ -140,6 +143,12 @@ export function AttendanceScreen({ isActive }: { isActive: boolean }) {
       : current?.state === "WORKING"
         ? "Çalışıyorsunuz"
         : "Henüz giriş yapmadınız";
+  const presentationState = !current
+    ? "NOT_CHECKED_IN"
+    : current.state === "ON_BREAK"
+      ? "ON_BREAK"
+      : "WORKING";
+  const presentation = getAttendancePresentation(presentationState, isActive);
   return (
     <View>
       <Text style={ui.eyebrow}>BUGÜN</Text>
@@ -161,7 +170,18 @@ export function AttendanceScreen({ isActive }: { isActive: boolean }) {
         </Text>
       ) : null}
       <View style={styles.stateCard}>
-        <Text style={styles.stateLabel}>{stateLabel}</Text>
+        <View style={styles.stateHeader}>
+          <Text style={styles.stateLabel}>{stateLabel}</Text>
+          <StatusBadge
+            tone={current?.state === "ON_BREAK" ? "warning" : "success"}
+          >
+            {current?.state === "ON_BREAK"
+              ? "Molada"
+              : current
+                ? "Çalışıyor"
+                : "Hazır"}
+          </StatusBadge>
+        </View>
         {current ? (
           <>
             <Text style={styles.branch}>{current.branchName}</Text>
@@ -173,14 +193,16 @@ export function AttendanceScreen({ isActive }: { isActive: boolean }) {
               giriş
             </Text>
             {current.isUnscheduled ? (
-              <Text style={styles.warning}>
-                Plansız çalışma · Yönetici panelinde işaretlendi
-              </Text>
+              <View style={styles.badgeRow}>
+                <StatusBadge tone="warning">Plansız çalışma</StatusBadge>
+              </View>
             ) : null}
             {current.shiftBranchMismatch ? (
-              <Text style={styles.warning}>
-                Planlanan vardiya şubesiyle farklı
-              </Text>
+              <View style={styles.badgeRow}>
+                <StatusBadge tone="warning">
+                  Vardiya şubesiyle farklı
+                </StatusBadge>
+              </View>
             ) : null}
           </>
         ) : (
@@ -191,8 +213,8 @@ export function AttendanceScreen({ isActive }: { isActive: boolean }) {
       </View>
       {!current ? (
         <Action
-          label="QR ile giriş yap"
-          disabled={!isActive || pending}
+          label={presentation.primaryAction.label}
+          disabled={presentation.primaryAction.disabled || pending}
           onPress={() => {
             setScannerAction("check-in");
             setMessage(null);
@@ -201,8 +223,8 @@ export function AttendanceScreen({ isActive }: { isActive: boolean }) {
       ) : current.state === "WORKING" ? (
         <>
           <Action
-            label="Mola başlat"
-            disabled={!isActive || pending}
+            label={presentation.primaryAction.label}
+            disabled={presentation.primaryAction.disabled || pending}
             onPress={() => transition("/api/v1/attendance/break/start")}
             secondary
           />
@@ -214,8 +236,8 @@ export function AttendanceScreen({ isActive }: { isActive: boolean }) {
         </>
       ) : (
         <Action
-          label="Molayı bitir"
-          disabled={!isActive || pending}
+          label={presentation.primaryAction.label}
+          disabled={presentation.primaryAction.disabled || pending}
           onPress={() => transition("/api/v1/attendance/break/end")}
         />
       )}
@@ -255,9 +277,13 @@ function ScannerModal({
   onScan: (token: string) => void;
 }) {
   const [permission, requestPermission] = useCameraPermissions();
+  const unscheduledNotice = getAttendancePresentation("NOT_CHECKED_IN", true, {
+    unscheduledConfirmation: true,
+  }).notice;
   return (
     <Modal
-      animationType="slide"
+      accessibilityViewIsModal
+      animationType="fade"
       onRequestClose={onClose}
       visible={Boolean(action)}
     >
@@ -280,8 +306,7 @@ function ScannerModal({
               Bugün eşleşen vardiya bulunamadı
             </Text>
             <Text style={styles.permissionText}>
-              Yine de giriş yapabilirsiniz. Kayıt “plansız çalışma” olarak
-              işaretlenecek ve yönetici panelinde görünecek.
+              {unscheduledNotice} Yönetici panelinde inceleme için görünecek.
             </Text>
             <Action
               label="Plansız girişi onayla"
@@ -304,9 +329,13 @@ function ScannerModal({
             style={styles.cameraLoading}
           />
         ) : null}
-        <Pressable onPress={onClose} style={styles.close}>
+        <PressableSurface
+          accessibilityLabel="Tarayıcıyı kapat"
+          onPress={onClose}
+          style={styles.close}
+        >
           <Text style={styles.closeText}>Kapat</Text>
-        </Pressable>
+        </PressableSurface>
       </View>
     </Modal>
   );
@@ -324,7 +353,8 @@ function Action({
   secondary?: boolean;
 }) {
   return (
-    <Pressable
+    <PressableSurface
+      accessibilityLabel={label}
       disabled={disabled}
       onPress={onPress}
       style={[
@@ -335,7 +365,7 @@ function Action({
       <Text style={secondary ? ui.secondaryButtonText : ui.primaryButtonText}>
         {label}
       </Text>
-    </Pressable>
+    </PressableSurface>
   );
 }
 function messageFor(error: unknown) {
@@ -365,18 +395,26 @@ const styles = StyleSheet.create({
     marginTop: 18,
     padding: 24,
   },
-  stateLabel: { color: "#fff", fontSize: 24, fontWeight: "800" },
-  branch: { color: "#d1fae5", fontSize: 15, fontWeight: "700", marginTop: 14 },
-  time: { color: "#a7f3d0", fontSize: 13, marginTop: 4 },
-  warning: {
-    backgroundColor: "#fef3c7",
-    borderRadius: 10,
-    color: "#92400e",
-    fontSize: 12,
-    fontWeight: "700",
-    marginTop: 12,
-    padding: 10,
+  stateHeader: {
+    alignItems: "flex-start",
+    flexDirection: "row",
+    gap: 12,
+    justifyContent: "space-between",
   },
+  stateLabel: { color: "#fff", flex: 1, fontFamily: fonts.bold, fontSize: 24 },
+  branch: {
+    color: "#d1fae5",
+    fontFamily: fonts.semibold,
+    fontSize: 15,
+    marginTop: 14,
+  },
+  time: {
+    color: "#a7f3d0",
+    fontFamily: fonts.regular,
+    fontSize: 13,
+    marginTop: 4,
+  },
+  badgeRow: { marginTop: 12 },
   scanner: { backgroundColor: "#071a14", flex: 1, paddingTop: 64 },
   scannerTitle: {
     color: "#fff",
@@ -397,14 +435,19 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: 24,
   },
-  closeText: { color: palette.text, fontWeight: "800" },
+  closeText: { color: palette.text, fontFamily: fonts.bold },
   permission: {
     backgroundColor: "#fff",
     borderRadius: 20,
     margin: 20,
     padding: 22,
   },
-  permissionText: { color: palette.muted, fontSize: 15, lineHeight: 23 },
+  permissionText: {
+    color: palette.muted,
+    fontFamily: fonts.regular,
+    fontSize: 15,
+    lineHeight: 23,
+  },
   confirm: {
     backgroundColor: "#fff",
     borderRadius: 20,
@@ -412,7 +455,8 @@ const styles = StyleSheet.create({
     padding: 22,
   },
   confirmTitle: {
-    color: palette.text,
+    color: colors.ink,
+    fontFamily: fonts.bold,
     fontSize: 20,
     fontWeight: "800",
     marginBottom: 10,

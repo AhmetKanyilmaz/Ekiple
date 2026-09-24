@@ -11,7 +11,6 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -19,6 +18,9 @@ import {
 } from "react-native";
 
 import { supabase } from "../../lib/supabase";
+import { BrandMark } from "../../ui/BrandMark";
+import { PressableSurface } from "../../ui/PressableSurface";
+import { colors, fonts } from "../../ui/tokens";
 
 export function ActivationScreen({ onCancel }: { onCancel: () => void }) {
   const [permission, requestPermission] = useCameraPermissions();
@@ -117,12 +119,16 @@ export function ActivationScreen({ onCancel }: { onCancel: () => void }) {
       <View style={styles.screen}>
         <View style={styles.headerRow}>
           <View style={styles.headerCopy}>
-            <Text style={styles.eyebrow}>HESAP AKTİVASYONU</Text>
+            <BrandMark />
             <Text style={styles.title}>Yöneticinizin QR kodunu tarayın.</Text>
           </View>
-          <Pressable onPress={onCancel} style={styles.linkButton}>
+          <PressableSurface
+            accessibilityLabel="Aktivasyonu kapat"
+            onPress={onCancel}
+            style={styles.linkButton}
+          >
             <Text style={styles.linkText}>Geri</Text>
-          </Pressable>
+          </PressableSurface>
         </View>
 
         {!permission?.granted ? (
@@ -131,9 +137,13 @@ export function ActivationScreen({ onCancel }: { onCancel: () => void }) {
               Tek kullanımlık aktivasyon kodunu taramak için kamera izni
               gerekir.
             </Text>
-            <Pressable onPress={requestPermission} style={styles.primaryButton}>
+            <PressableSurface
+              accessibilityLabel="Kamera izni ver"
+              onPress={requestPermission}
+              style={styles.primaryButton}
+            >
               <Text style={styles.primaryButtonText}>Kameraya izin ver</Text>
-            </Pressable>
+            </PressableSurface>
           </View>
         ) : (
           <View style={styles.cameraFrame}>
@@ -155,7 +165,7 @@ export function ActivationScreen({ onCancel }: { onCancel: () => void }) {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       style={styles.formScreen}
     >
-      <Text style={styles.eyebrow}>QR DOĞRULANDI</Text>
+      <BrandMark />
       <Text style={styles.title}>Şifrenizi oluşturun.</Text>
       <Text style={styles.description}>
         Bu QR ilk başarılı aktivasyondan sonra tekrar kullanılamaz.
@@ -183,7 +193,8 @@ export function ActivationScreen({ onCancel }: { onCancel: () => void }) {
           value={confirmation}
         />
         {message ? <Text style={styles.error}>{message}</Text> : null}
-        <Pressable
+        <PressableSurface
+          accessibilityLabel="Hesabı aktifleştir"
           disabled={pending}
           onPress={activate}
           style={[styles.primaryButton, pending && styles.disabled]}
@@ -193,8 +204,9 @@ export function ActivationScreen({ onCancel }: { onCancel: () => void }) {
           ) : (
             <Text style={styles.primaryButtonText}>Hesabı aktifleştir</Text>
           )}
-        </Pressable>
-        <Pressable
+        </PressableSurface>
+        <PressableSurface
+          accessibilityLabel="Başka QR tara"
           disabled={pending}
           onPress={() => {
             setToken(null);
@@ -204,30 +216,30 @@ export function ActivationScreen({ onCancel }: { onCancel: () => void }) {
           style={styles.secondaryButton}
         >
           <Text style={styles.secondaryButtonText}>Başka QR tara</Text>
-        </Pressable>
+        </PressableSurface>
       </View>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { backgroundColor: "#f1f5f9", flex: 1, padding: 24, paddingTop: 64 },
+  screen: {
+    backgroundColor: colors.canvas,
+    flex: 1,
+    padding: 24,
+    paddingTop: 64,
+  },
   formScreen: {
-    backgroundColor: "#f1f5f9",
+    backgroundColor: colors.canvas,
     flex: 1,
     justifyContent: "center",
     paddingHorizontal: 24,
   },
   headerRow: { flexDirection: "row", gap: 16 },
   headerCopy: { flex: 1 },
-  eyebrow: {
-    color: "#047857",
-    fontSize: 12,
-    fontWeight: "800",
-    letterSpacing: 2,
-  },
   title: {
-    color: "#0f172a",
+    color: colors.ink,
+    fontFamily: fonts.bold,
     fontSize: 30,
     fontWeight: "700",
     letterSpacing: -0.8,
@@ -235,13 +247,14 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   description: {
-    color: "#475569",
+    color: colors.muted,
+    fontFamily: fonts.regular,
     fontSize: 15,
     lineHeight: 23,
     marginTop: 12,
   },
   linkButton: { paddingHorizontal: 8, paddingVertical: 6 },
-  linkText: { color: "#047857", fontSize: 14, fontWeight: "700" },
+  linkText: { color: colors.signal, fontFamily: fonts.semibold, fontSize: 14 },
   cameraFrame: {
     borderRadius: 28,
     flex: 1,
@@ -264,23 +277,29 @@ const styles = StyleSheet.create({
     width: 240,
   },
   permissionCard: {
-    backgroundColor: "#ffffff",
-    borderRadius: 24,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
     marginTop: 28,
     padding: 24,
   },
   formCard: {
-    backgroundColor: "#ffffff",
-    borderRadius: 24,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
     marginTop: 28,
     padding: 24,
   },
-  label: { color: "#334155", fontSize: 14, fontWeight: "600", marginBottom: 8 },
+  label: {
+    color: colors.ink,
+    fontFamily: fonts.semibold,
+    fontSize: 14,
+    marginBottom: 8,
+  },
   input: {
-    borderColor: "#cbd5e1",
-    borderRadius: 12,
+    borderColor: colors.line,
+    borderRadius: 10,
     borderWidth: 1,
-    color: "#0f172a",
+    color: colors.ink,
+    fontFamily: fonts.regular,
     fontSize: 16,
     height: 50,
     marginBottom: 18,
@@ -288,15 +307,19 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     alignItems: "center",
-    backgroundColor: "#12372a",
+    backgroundColor: colors.spruce,
     borderRadius: 12,
     height: 50,
     justifyContent: "center",
     marginTop: 20,
   },
-  primaryButtonText: { color: "#ffffff", fontSize: 15, fontWeight: "700" },
+  primaryButtonText: { color: "#ffffff", fontFamily: fonts.bold, fontSize: 15 },
   secondaryButton: { alignItems: "center", padding: 14 },
-  secondaryButtonText: { color: "#475569", fontSize: 14, fontWeight: "700" },
+  secondaryButtonText: {
+    color: colors.muted,
+    fontFamily: fonts.semibold,
+    fontSize: 14,
+  },
   error: {
     backgroundColor: "#fef2f2",
     borderRadius: 10,

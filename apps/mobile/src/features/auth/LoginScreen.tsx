@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -11,6 +10,10 @@ import {
 } from "react-native";
 
 import { supabase } from "../../lib/supabase";
+import { BrandMark } from "../../ui/BrandMark";
+import { Icon } from "../../ui/Icon";
+import { PressableSurface } from "../../ui/PressableSurface";
+import { colors, fonts } from "../../ui/tokens";
 import { ActivationScreen } from "./ActivationScreen";
 
 export function LoginScreen() {
@@ -45,7 +48,7 @@ export function LoginScreen() {
       style={styles.container}
     >
       <View style={styles.brandBlock}>
-        <Text style={styles.eyebrow}>ÇALIŞAN YÖNETİMİ</Text>
+        <BrandMark />
         <Text style={styles.title}>İş gününüz burada başlar.</Text>
         <Text style={styles.description}>
           Vardiyanızı ve çalışma durumunuzu güvenli hesabınızdan takip edin.
@@ -56,27 +59,33 @@ export function LoginScreen() {
         <Text style={styles.formTitle}>Giriş yap</Text>
 
         <Text style={styles.label}>E-posta adresi</Text>
-        <TextInput
-          autoCapitalize="none"
-          autoComplete="email"
-          editable={!isSubmitting}
-          keyboardType="email-address"
-          onChangeText={setEmail}
-          placeholder="ornek@isletme.com"
-          style={styles.input}
-          value={email}
-        />
+        <View style={styles.inputFrame}>
+          <Icon color={colors.muted} name="mail" size={19} />
+          <TextInput
+            autoCapitalize="none"
+            autoComplete="email"
+            editable={!isSubmitting}
+            keyboardType="email-address"
+            onChangeText={setEmail}
+            placeholder="ornek@isletme.com"
+            style={styles.input}
+            value={email}
+          />
+        </View>
 
         <Text style={styles.label}>Parola</Text>
-        <TextInput
-          autoCapitalize="none"
-          autoComplete="current-password"
-          editable={!isSubmitting}
-          onChangeText={setPassword}
-          secureTextEntry
-          style={styles.input}
-          value={password}
-        />
+        <View style={styles.inputFrame}>
+          <Icon color={colors.muted} name="lock-keyhole" size={19} />
+          <TextInput
+            autoCapitalize="none"
+            autoComplete="current-password"
+            editable={!isSubmitting}
+            onChangeText={setPassword}
+            secureTextEntry
+            style={styles.input}
+            value={password}
+          />
+        </View>
 
         {errorMessage ? (
           <Text accessibilityLiveRegion="polite" style={styles.errorMessage}>
@@ -84,7 +93,8 @@ export function LoginScreen() {
           </Text>
         ) : null}
 
-        <Pressable
+        <PressableSurface
+          accessibilityLabel="Giriş yap"
           disabled={isSubmitting || !email.trim() || password.length < 10}
           onPress={handleLogin}
           style={({ pressed }) => [
@@ -99,8 +109,9 @@ export function LoginScreen() {
           ) : (
             <Text style={styles.buttonText}>Giriş yap</Text>
           )}
-        </Pressable>
-        <Pressable
+        </PressableSurface>
+        <PressableSurface
+          accessibilityLabel="İlk giriş aktivasyonunu aç"
           disabled={isSubmitting}
           onPress={() => setShowActivation(true)}
           style={styles.activationButton}
@@ -108,7 +119,7 @@ export function LoginScreen() {
           <Text style={styles.activationButtonText}>
             İlk giriş için aktivasyon QR&apos;ı tara
           </Text>
-        </Pressable>
+        </PressableSurface>
       </View>
     </KeyboardAvoidingView>
   );
@@ -117,21 +128,16 @@ export function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f1f5f9",
+    backgroundColor: colors.canvas,
     justifyContent: "center",
     paddingHorizontal: 24,
   },
   brandBlock: {
     marginBottom: 32,
   },
-  eyebrow: {
-    color: "#0369a1",
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 2,
-  },
   title: {
-    color: "#0f172a",
+    color: colors.ink,
+    fontFamily: fonts.bold,
     fontSize: 34,
     fontWeight: "700",
     letterSpacing: -1,
@@ -139,40 +145,50 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   description: {
-    color: "#475569",
+    color: colors.muted,
+    fontFamily: fonts.regular,
     fontSize: 16,
     lineHeight: 24,
     marginTop: 12,
   },
   formCard: {
-    backgroundColor: "#ffffff",
-    borderColor: "#e2e8f0",
-    borderRadius: 24,
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
+    borderRadius: 16,
     borderWidth: 1,
     padding: 24,
   },
   formTitle: {
-    color: "#0f172a",
+    color: colors.ink,
+    fontFamily: fonts.bold,
     fontSize: 24,
     fontWeight: "700",
     marginBottom: 22,
   },
   label: {
-    color: "#334155",
+    color: colors.ink,
+    fontFamily: fonts.semibold,
     fontSize: 14,
     fontWeight: "600",
     marginBottom: 8,
   },
-  input: {
-    backgroundColor: "#ffffff",
-    borderColor: "#cbd5e1",
-    borderRadius: 12,
+  inputFrame: {
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
+    borderRadius: 10,
     borderWidth: 1,
-    color: "#0f172a",
-    fontSize: 16,
+    flexDirection: "row",
+    gap: 10,
     height: 50,
     marginBottom: 18,
     paddingHorizontal: 14,
+  },
+  input: {
+    color: colors.ink,
+    flex: 1,
+    fontFamily: fonts.regular,
+    fontSize: 16,
   },
   errorMessage: {
     backgroundColor: "#fef2f2",
@@ -185,13 +201,13 @@ const styles = StyleSheet.create({
   },
   button: {
     alignItems: "center",
-    backgroundColor: "#0f172a",
+    backgroundColor: colors.spruce,
     borderRadius: 12,
     height: 50,
     justifyContent: "center",
   },
   buttonPressed: {
-    backgroundColor: "#1e293b",
+    opacity: 0.85,
   },
   buttonDisabled: {
     opacity: 0.5,
@@ -199,7 +215,7 @@ const styles = StyleSheet.create({
   buttonText: {
     color: "#ffffff",
     fontSize: 15,
-    fontWeight: "700",
+    fontFamily: fonts.bold,
   },
   activationButton: {
     alignItems: "center",
@@ -207,8 +223,8 @@ const styles = StyleSheet.create({
     paddingTop: 18,
   },
   activationButtonText: {
-    color: "#047857",
+    color: colors.signal,
+    fontFamily: fonts.semibold,
     fontSize: 14,
-    fontWeight: "700",
   },
 });
