@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { LogOut } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
 
@@ -19,11 +20,12 @@ export function LogoutButton() {
 
   return (
     <button
-      className="h-10 rounded-xl border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+      className="mt-4 flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium text-emerald-50/70 motion-safe:transition-colors hover:bg-white/8 hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
       disabled={isSubmitting}
       onClick={handleLogout}
       type="button"
     >
+      <LogOut aria-hidden="true" size={18} strokeWidth={1.8} />
       {isSubmitting ? "Çıkış yapılıyor…" : "Çıkış yap"}
     </button>
   );

@@ -1,0 +1,108 @@
+"use client";
+
+import type { AuthorizationContext } from "@workforce/contracts";
+import { Menu, X } from "lucide-react";
+import { useEffect, useState } from "react";
+
+import { LogoutButton } from "@/app/dashboard/logout-button";
+import { BrandMark } from "@/components/brand/brand-mark";
+import { IconButton } from "@/components/ui/icon-button";
+
+import { DashboardNavigation } from "./dashboard-navigation";
+import { getDashboardNavigation } from "./navigation";
+
+const roleLabels = {
+  OWNER: "İşletme sahibi",
+  MANAGER: "Yönetici",
+  EMPLOYEE: "Çalışan",
+} as const;
+
+export function DashboardShell({
+  children,
+  context,
+}: {
+  children: React.ReactNode;
+  context: AuthorizationContext;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const items = getDashboardNavigation(context.membership.role);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [menuOpen]);
+
+  return (
+    <div className="min-h-screen bg-canvas text-ink lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
+      <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-line bg-white/95 px-4 backdrop-blur lg:hidden">
+        <div className="min-w-0">
+          <p
+            className="truncate text-sm font-semibold"
+            title={context.organization.name}
+          >
+            {context.organization.name}
+          </p>
+          <p className="text-xs text-slate-500">
+            {roleLabels[context.membership.role]}
+          </p>
+        </div>
+        <IconButton
+          label={menuOpen ? "Yönetim menüsünü kapat" : "Yönetim menüsünü aç"}
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          {menuOpen ? (
+            <X aria-hidden="true" size={20} />
+          ) : (
+            <Menu aria-hidden="true" size={20} />
+          )}
+        </IconButton>
+      </header>
+
+      <aside
+        className={`${menuOpen ? "flex" : "hidden"} fixed inset-x-3 top-[76px] z-40 max-h-[calc(100vh-88px)] flex-col overflow-y-auto rounded-xl bg-spruce p-3 shadow-2xl shadow-slate-950/20 lg:sticky lg:top-0 lg:flex lg:h-screen lg:max-h-none lg:rounded-none lg:p-4 lg:shadow-none`}
+      >
+        <div className="hidden px-2 py-2 lg:block">
+          <BrandMark />
+        </div>
+        <div className="mt-2 border-t border-white/10 pt-3 lg:mt-5 lg:pt-5">
+          <DashboardNavigation
+            items={items}
+            onNavigate={() => setMenuOpen(false)}
+          />
+        </div>
+        <div className="mt-auto border-t border-white/10 px-2 pt-4">
+          <p
+            className="truncate text-sm font-semibold text-white"
+            title={context.organization.name}
+          >
+            {context.organization.name}
+          </p>
+          <p className="mt-1 truncate text-xs text-emerald-50/55">
+            {context.profile.displayName ?? context.user.email}
+          </p>
+          <p className="mt-0.5 text-xs text-emerald-50/55">
+            {roleLabels[context.membership.role]}
+          </p>
+          <LogoutButton />
+        </div>
+      </aside>
+
+      {menuOpen ? (
+        <button
+          aria-label="Yönetim menüsünü kapat"
+          className="fixed inset-0 z-30 bg-slate-950/25 lg:hidden"
+          onClick={() => setMenuOpen(false)}
+          type="button"
+        />
+      ) : null}
+
+      <main className="page-enter min-w-0 px-4 py-6 sm:px-6 lg:px-8 lg:py-8 xl:px-10">
+        <div className="mx-auto w-full max-w-[1440px]">{children}</div>
+      </main>
+    </div>
+  );
+}
