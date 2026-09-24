@@ -3,6 +3,8 @@
 import type { Notification } from "@workforce/contracts";
 import { useRouter } from "next/navigation";
 
+import { PageHeader } from "@/components/ui/page-header";
+
 export function NotificationList({
   notifications,
 }: {
@@ -14,19 +16,20 @@ export function NotificationList({
     router.refresh();
   }
   return (
-    <div>
-      <p className="text-sm font-semibold text-emerald-700">HESAP AKIŞI</p>
-      <h1 className="mt-1 text-3xl font-semibold tracking-tight">
-        Bildirimler
-      </h1>
-      <p className="mt-2 text-sm text-slate-600">
-        Vardiya, devam ve talep durumlarındaki önemli değişiklikleri takip edin.
-      </p>
-      <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+    <div className="space-y-6">
+      <PageHeader
+        description="Vardiya, devam ve talep durumlarındaki önemli değişiklikleri takip edin."
+        title="Bildirimler"
+      />
+      <section
+        aria-label="Bildirim listesi"
+        className="surface-panel overflow-hidden"
+      >
         {notifications.length ? (
           notifications.map((item) => (
             <button
-              className={`block w-full border-b border-slate-100 p-5 text-left last:border-0 ${item.readAt ? "bg-white" : "bg-emerald-50/50"}`}
+              aria-label={`${item.title}, ${item.readAt ? "okundu" : "okunmadı"}`}
+              className={`block w-full border-b border-line p-5 text-left motion-safe:transition-colors last:border-0 hover:bg-slate-50 ${item.readAt ? "bg-white" : "bg-signal/5"}`}
               key={item.id}
               onClick={() => markRead(item.id)}
               type="button"
@@ -40,8 +43,8 @@ export function NotificationList({
                 </div>
                 {!item.readAt ? (
                   <span
-                    className="mt-1 size-2 shrink-0 rounded-full bg-emerald-600"
-                    aria-label="Okunmadı"
+                    aria-hidden="true"
+                    className="mt-1 size-2 shrink-0 rounded-full bg-signal"
                   />
                 ) : null}
               </div>
@@ -55,7 +58,7 @@ export function NotificationList({
             Henüz bildiriminiz yok.
           </p>
         )}
-      </div>
+      </section>
     </div>
   );
 }

@@ -8,6 +8,9 @@ import type {
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { PageHeader } from "@/components/ui/page-header";
+import { StatusBadge } from "@/components/ui/status-badge";
+
 const requestTypeLabels = {
   TIME_CORRECTION: "Saat düzeltme",
   MISSING_CHECKOUT: "Eksik çıkış",
@@ -67,15 +70,11 @@ export function CorrectionQueue({
   const reviewedRequests = requests.filter((item) => item.status !== "PENDING");
 
   return (
-    <div>
-      <p className="text-sm font-semibold text-emerald-700">İNCELEME KUYRUĞU</p>
-      <h1 className="mt-1 text-3xl font-semibold tracking-tight">
-        Düzeltme ve mazeret talepleri
-      </h1>
-      <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-        Çalışan taleplerini geçmiş değerleri koruyan denetim kaydıyla onaylayın
-        veya reddedin. Mazeret onayı sahte devam kaydı oluşturmaz.
-      </p>
+    <div className="space-y-6">
+      <PageHeader
+        description="Çalışan taleplerini geçmiş değerleri koruyan denetim kaydıyla onaylayın veya reddedin. Mazeret onayı sahte devam kaydı oluşturmaz."
+        title="Düzeltme ve mazeret talepleri"
+      />
       {message ? (
         <p
           className="mt-4 rounded-xl border border-slate-200 bg-white p-3 text-sm"
@@ -86,12 +85,12 @@ export function CorrectionQueue({
       ) : null}
 
       {pendingRequests.length ? (
-        <section className="mt-6 grid gap-4">
+        <section
+          aria-label="Bekleyen düzeltme talepleri"
+          className="surface-panel divide-y divide-line"
+        >
           {pendingRequests.map((item) => (
-            <article
-              className="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm"
-              key={item.id}
-            >
+            <article className="p-5" key={item.id}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="text-xs font-semibold tracking-wide text-amber-700 uppercase">
@@ -103,9 +102,7 @@ export function CorrectionQueue({
                     {new Date(item.createdAt).toLocaleString("tr-TR")}
                   </p>
                 </div>
-                <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
-                  Bekliyor
-                </span>
+                <StatusBadge tone="warning">Bekliyor</StatusBadge>
               </div>
               <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
                 {item.reason}
@@ -178,9 +175,9 @@ export function CorrectionQueue({
         />
       )}
 
-      <section className="mt-8">
+      <section>
         <h2 className="text-lg font-semibold">İncelenen talepler</h2>
-        <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div className="surface-panel mt-3 overflow-hidden">
           {reviewedRequests.length ? (
             reviewedRequests.map((item) => (
               <div
@@ -196,11 +193,11 @@ export function CorrectionQueue({
                     {item.reviewComment ?? "İnceleme notu yok"}
                   </p>
                 </div>
-                <span
-                  className={`rounded-full px-3 py-1 text-xs font-semibold ${item.status === "APPROVED" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}
+                <StatusBadge
+                  tone={item.status === "APPROVED" ? "success" : "danger"}
                 >
                   {statusLabels[item.status]}
-                </span>
+                </StatusBadge>
               </div>
             ))
           ) : (

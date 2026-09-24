@@ -6,6 +6,9 @@ import type {
   TimesheetSummary,
 } from "@workforce/contracts";
 
+import { MetricStrip, type MetricItem } from "@/components/ui/metric-strip";
+import { PageHeader } from "@/components/ui/page-header";
+
 const outcomes = {
   ATTENDED: "Katıldı",
   NO_SHOW: "Gelmedi",
@@ -55,29 +58,35 @@ export function ReportsView({
     excused: rows.filter((row) => row.outcome === "EXCUSED_ABSENCE").length,
     missing: rows.filter((row) => row.outcome === "MISSING_CHECKOUT").length,
   };
+  const metricItems: MetricItem[] = [
+    { label: "Katılım", value: metrics.attended, tone: "success" },
+    {
+      label: "Gelmedi",
+      value: metrics.noShow,
+      tone: metrics.noShow ? "danger" : "neutral",
+    },
+    { label: "Mazeretli", value: metrics.excused },
+    {
+      label: "Eksik çıkış",
+      value: metrics.missing,
+      tone: metrics.missing ? "warning" : "neutral",
+    },
+  ];
   return (
-    <div>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm font-semibold text-emerald-700">
-            OPERASYON RAPORLARI
-          </p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">
-            Devam raporları
-          </h1>
-          <p className="mt-2 max-w-3xl text-sm text-slate-600">
-            Gerçekleşen şube kaydı korunur; çalışan daha sonra başka şubeye
-            taşınsa bile geçmiş rapor değişmez.
-          </p>
-        </div>
-        <a
-          className="rounded-xl bg-[#12372a] px-5 py-3 text-center text-sm font-semibold text-white"
-          href={`/api/v1/reports/attendance/csv?${query}`}
-        >
-          CSV indir
-        </a>
-      </div>
-      <form className="mt-6 grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 md:grid-cols-3 lg:grid-cols-6">
+    <div className="space-y-6">
+      <PageHeader
+        action={
+          <a
+            className="primary-button"
+            href={`/api/v1/reports/attendance/csv?${query}`}
+          >
+            CSV indir
+          </a>
+        }
+        description="Gerçekleşen şube kaydı korunur; çalışan daha sonra başka şubeye taşınsa bile geçmiş rapor değişmez."
+        title="Devam raporları"
+      />
+      <form className="surface-panel grid gap-3 p-4 md:grid-cols-3 lg:grid-cols-6">
         <label>
           <span className="field-label">Başlangıç</span>
           <input
@@ -148,13 +157,10 @@ export function ReportsView({
           Uygula
         </button>
       </form>
-      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Metric label="Katılım" value={metrics.attended} />
-        <Metric label="Gelmedi" value={metrics.noShow} />
-        <Metric label="Mazeretli" value={metrics.excused} />
-        <Metric label="Eksik çıkış" value={metrics.missing} />
-      </div>
-      <section className="mt-7">
+      <section className="surface-panel overflow-hidden">
+        <MetricStrip items={metricItems} />
+      </section>
+      <section aria-label="Puantaj özeti">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-xl font-semibold">Aylık puantaj özeti</h2>
@@ -169,8 +175,8 @@ export function ReportsView({
             Puantaj CSV indir
           </a>
         </div>
-        <div className="mt-4 overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-          <table className="min-w-[1100px] text-sm">
+        <div className="surface-panel mt-4 overflow-x-auto">
+          <table aria-label="Puantaj özeti" className="min-w-[1100px] text-sm">
             <thead className="bg-slate-50 text-left text-xs text-slate-500 uppercase">
               <tr>
                 <th className="p-4">Çalışan</th>
@@ -195,11 +201,15 @@ export function ReportsView({
                       {summary.employeeNumber}
                     </p>
                   </td>
-                  <td className="p-4 font-semibold">
+                  <td className="tabular-nums p-4 font-semibold">
                     {duration(summary.workedSeconds)}
                   </td>
-                  <td className="p-4">{duration(summary.breakSeconds)}</td>
-                  <td className="p-4">{duration(summary.scheduledSeconds)}</td>
+                  <td className="tabular-nums p-4">
+                    {duration(summary.breakSeconds)}
+                  </td>
+                  <td className="tabular-nums p-4">
+                    {duration(summary.scheduledSeconds)}
+                  </td>
                   <td className="p-4 text-xs">
                     {summary.attendedDays} çalışılan · {summary.scheduledDays}{" "}
                     planlı · {summary.noShowDays} gelmedi
@@ -223,8 +233,8 @@ export function ReportsView({
           ) : null}
         </div>
       </section>
-      <div className="mt-5 overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-        <table className="min-w-full text-sm">
+      <div className="surface-panel overflow-x-auto">
+        <table aria-label="Devam kayıtları" className="min-w-full text-sm">
           <thead className="bg-slate-50 text-left text-xs text-slate-500 uppercase">
             <tr>
               <th className="p-4">Tarih / çalışan</th>
@@ -250,7 +260,7 @@ export function ReportsView({
                     {row.leaveType ? ` · ${leaveTypes[row.leaveType]}` : ""}
                   </span>
                 </td>
-                <td className="p-4 text-xs text-slate-600">
+                <td className="tabular-nums p-4 text-xs text-slate-600">
                   {clock(row.checkInAt)} – {clock(row.checkOutAt)}
                 </td>
                 <td className="p-4 text-xs text-slate-500">{flags(row)}</td>
@@ -283,14 +293,6 @@ function leaveSummary(summary: TimesheetSummary) {
   return values.length ? `${values.join(" · ")} gün` : "—";
 }
 
-function Metric({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4">
-      <p className="text-xs font-medium text-slate-500">{label}</p>
-      <p className="mt-1 text-2xl font-semibold">{value}</p>
-    </div>
-  );
-}
 function clock(value: string | null) {
   return value
     ? new Date(value).toLocaleTimeString("tr-TR", {

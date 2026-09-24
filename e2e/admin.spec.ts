@@ -124,9 +124,17 @@ test("owner can activate an employee and open core administration views", async 
     page.getByRole("region", { name: "QR giriş noktaları" }),
   ).toBeVisible();
 
+  await page.getByRole("link", { name: "İzin yönetimi" }).click();
+  await expect(
+    page.getByRole("region", { name: "İzin talepleri" }),
+  ).toBeVisible();
+
   await page.getByRole("link", { name: "Raporlar" }).click();
   await expect(
     page.getByRole("heading", { name: "Devam raporları" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Puantaj özeti" }),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "CSV indir", exact: true }),

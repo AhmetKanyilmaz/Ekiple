@@ -11,6 +11,9 @@ import type {
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { PageHeader } from "@/components/ui/page-header";
+import { StatusBadge } from "@/components/ui/status-badge";
+
 const leaveLabels: Record<LeaveType, string> = {
   ANNUAL: "Yıllık izin",
   SICK: "Hastalık izni",
@@ -146,15 +149,11 @@ export function LeaveManager({
   }
 
   return (
-    <div>
-      <p className="text-sm font-semibold text-emerald-700">İZİN YÖNETİMİ</p>
-      <h1 className="mt-1 text-3xl font-semibold tracking-tight">
-        İzin talepleri ve bakiyeler
-      </h1>
-      <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-        Yıllık, hastalık, ücretsiz ve mazeret izinlerini inceleyin. Onaylanan
-        izinler aylık puantajda devamsızlıktan ayrı gösterilir.
-      </p>
+    <div className="space-y-6">
+      <PageHeader
+        description="Yıllık, hastalık, ücretsiz ve mazeret izinlerini inceleyin. Onaylanan izinler aylık puantajda devamsızlıktan ayrı gösterilir."
+        title="İzin talepleri ve bakiyeler"
+      />
       {message ? (
         <p
           className="mt-4 rounded-xl border border-slate-200 bg-white p-3 text-sm"
@@ -176,7 +175,7 @@ export function LeaveManager({
       </div>
 
       {isOwner ? (
-        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
+        <section className="surface-panel p-5">
           <h2 className="font-semibold">Yıllık izin bakiyesi ekle / düzelt</h2>
           <p className="mt-1 text-xs text-slate-500">
             Eksi değer düşer, artı değer ekler. Her değişiklik ayrı ve silinemez
@@ -238,7 +237,7 @@ export function LeaveManager({
         </section>
       ) : null}
 
-      <section className="mt-7 grid gap-4">
+      <section aria-label="İzin talepleri" className="grid gap-4">
         <h2 className="text-lg font-semibold">Bekleyen talepler</h2>
         {waiting.length ? (
           waiting.map((item) => (
@@ -261,16 +260,13 @@ export function LeaveManager({
         )}
       </section>
 
-      <section className="mt-8">
+      <section>
         <h2 className="text-lg font-semibold">Geçmiş talepler</h2>
         <div className="mt-3 grid gap-3">
           {requests
             .filter((item) => item.status !== "PENDING")
             .map((item) => (
-              <article
-                className="rounded-2xl border border-slate-200 bg-white p-4"
-                key={item.id}
-              >
+              <article className="surface-panel p-4" key={item.id}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="font-medium">
@@ -281,9 +277,17 @@ export function LeaveManager({
                       {item.durationDays} gün
                     </p>
                   </div>
-                  <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold">
+                  <StatusBadge
+                    tone={
+                      item.status === "APPROVED"
+                        ? "success"
+                        : item.status === "REJECTED"
+                          ? "danger"
+                          : "warning"
+                    }
+                  >
                     {statusLabels[item.status]}
-                  </span>
+                  </StatusBadge>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   {item.documents.map((document) => (
@@ -331,7 +335,7 @@ type LeaveCardProps = {
 function LeaveCard(props: LeaveCardProps) {
   const { item, pending } = props;
   return (
-    <article className="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm">
+    <article className="surface-panel p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold text-amber-700 uppercase">
@@ -342,9 +346,7 @@ function LeaveCard(props: LeaveCardProps) {
             {dateRange(item)} · {item.durationDays} gün · {item.branchName}
           </p>
         </div>
-        <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
-          Bekliyor
-        </span>
+        <StatusBadge tone="warning">Bekliyor</StatusBadge>
       </div>
       <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
         {item.reason}
