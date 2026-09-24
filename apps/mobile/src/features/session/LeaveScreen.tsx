@@ -10,10 +10,13 @@ import * as DocumentPicker from "expo-document-picker";
 import { fetch as expoFetch } from "expo/fetch";
 import { File } from "expo-file-system";
 import { useEffect, useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
 
 import { apiRequest } from "../../lib/api";
 import { supabase } from "../../lib/supabase";
+import { PressableSurface } from "../../ui/PressableSurface";
+import { StatusBadge } from "../../ui/StatusBadge";
+import { toneForStatus } from "../../ui/status";
 import { palette, ui } from "./ui";
 
 const leaveLabels: Record<LeaveType, string> = {
@@ -158,7 +161,6 @@ export function LeaveScreen({ isActive }: { isActive: boolean }) {
 
   return (
     <View>
-      <Text style={ui.eyebrow}>İZİN TALEPLERİ</Text>
       <Text style={ui.title}>İzin ve rapor bildirimi</Text>
       <Text style={ui.description}>
         İzin tarihlerinizi gönderin; hastalık raporu veya destek belgesini
@@ -240,7 +242,8 @@ export function LeaveScreen({ isActive }: { isActive: boolean }) {
           style={[ui.input, { minHeight: 90, paddingTop: 12 }]}
           value={reason}
         />
-        <Pressable
+        <PressableSurface
+          accessibilityLabel="İzin talebini gönder"
           disabled={
             !isActive || pending === "submit" || reason.trim().length < 3
           }
@@ -252,7 +255,7 @@ export function LeaveScreen({ isActive }: { isActive: boolean }) {
           ]}
         >
           <Text style={ui.primaryButtonText}>İzin talebini gönder</Text>
-        </Pressable>
+        </PressableSurface>
       </View>
 
       <Text style={[ui.cardTitle, { marginTop: 24 }]}>Önceki izinler</Text>
@@ -260,15 +263,9 @@ export function LeaveScreen({ isActive }: { isActive: boolean }) {
         <View key={item.id} style={ui.card}>
           <View style={[ui.row, { justifyContent: "space-between" }]}>
             <Text style={ui.cardTitle}>{leaveLabels[item.leaveType]}</Text>
-            <Text
-              style={{
-                color: statusColor(item.status),
-                fontSize: 12,
-                fontWeight: "800",
-              }}
-            >
+            <StatusBadge tone={toneForStatus(item.status)}>
               {statusLabels[item.status]}
-            </Text>
+            </StatusBadge>
           </View>
           <Text style={ui.muted}>
             {item.startDate}
@@ -286,20 +283,22 @@ export function LeaveScreen({ isActive }: { isActive: boolean }) {
           ))}
           {item.status === "PENDING" ? (
             <View style={ui.row}>
-              <Pressable
+              <PressableSurface
+                accessibilityLabel="Belge ekle"
                 disabled={pending === `file:${item.id}`}
                 onPress={() => attachDocument(item.id)}
                 style={[ui.secondaryButton, { flex: 1 }]}
               >
                 <Text style={ui.secondaryButtonText}>Belge ekle</Text>
-              </Pressable>
-              <Pressable
+              </PressableSurface>
+              <PressableSurface
+                accessibilityLabel="İzin talebini geri çek"
                 disabled={pending === item.id}
                 onPress={() => cancel(item.id)}
                 style={[ui.secondaryButton, { flex: 1 }]}
               >
                 <Text style={ui.dangerButtonText}>Geri çek</Text>
-              </Pressable>
+              </PressableSurface>
             </View>
           ) : null}
         </View>
@@ -318,7 +317,8 @@ function Choice({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <PressableSurface
+      accessibilityLabel={label}
       onPress={onPress}
       style={{
         backgroundColor: active ? palette.green : "#f1f5f9",
@@ -335,12 +335,6 @@ function Choice({
       >
         {label}
       </Text>
-    </Pressable>
+    </PressableSurface>
   );
-}
-
-function statusColor(status: LeaveRequest["status"]) {
-  if (status === "APPROVED") return palette.emerald;
-  if (status === "REJECTED" || status === "CANCELLED") return palette.red;
-  return palette.amber;
 }

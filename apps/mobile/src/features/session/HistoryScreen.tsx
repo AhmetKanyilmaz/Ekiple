@@ -1,8 +1,12 @@
 import type { AttendanceSession } from "@workforce/contracts";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
 import { apiRequest } from "../../lib/api";
+import { EmptyState } from "../../ui/EmptyState";
+import { StatusBadge } from "../../ui/StatusBadge";
+import { toneForStatus } from "../../ui/status";
+import { colors, fonts } from "../../ui/tokens";
 import { palette, ui } from "./ui";
 
 export function HistoryScreen() {
@@ -20,7 +24,6 @@ export function HistoryScreen() {
   }, []);
   return (
     <View>
-      <Text style={ui.eyebrow}>GEÇMİŞ</Text>
       <Text style={ui.title}>Devam kayıtlarım</Text>
       <Text style={ui.description}>
         Gerçekleşen şube, giriş–çıkış ve mola bilgileri.
@@ -30,61 +33,96 @@ export function HistoryScreen() {
         <ActivityIndicator color={palette.emerald} style={{ marginTop: 40 }} />
       ) : sessions.length ? (
         sessions.map((session) => (
-          <View key={session.id} style={ui.card}>
-            <View
-              style={{ flexDirection: "row", justifyContent: "space-between" }}
-            >
-              <Text style={ui.cardTitle}>{session.branchName}</Text>
-              <Text
-                style={{
-                  color:
-                    session.state === "MISSING_CHECKOUT"
-                      ? palette.red
-                      : palette.emerald,
-                  fontSize: 12,
-                  fontWeight: "800",
-                }}
-              >
-                {session.state === "MISSING_CHECKOUT"
-                  ? "Eksik çıkış"
-                  : "Tamamlandı"}
+          <View key={session.id} style={styles.timelineRow}>
+            <View style={styles.timelineRail}>
+              <View style={styles.timelineDot} />
+              <View style={styles.timelineLine} />
+            </View>
+            <View style={styles.timelineContent}>
+              <View style={styles.header}>
+                <Text style={styles.branch}>{session.branchName}</Text>
+                <StatusBadge tone={toneForStatus(session.state)}>
+                  {session.state === "MISSING_CHECKOUT"
+                    ? "Eksik çıkış"
+                    : "Tamamlandı"}
+                </StatusBadge>
+              </View>
+              <Text style={styles.date}>
+                {new Date(session.checkInAt).toLocaleDateString("tr-TR", {
+                  day: "numeric",
+                  month: "long",
+                  year: "numeric",
+                })}
+              </Text>
+              <Text style={styles.time}>
+                {clock(session.checkInAt)} – {clock(session.checkOutAt)}
+              </Text>
+              <Text style={ui.muted}>
+                Mola: {Math.round(session.totalBreakSeconds / 60)} dk
+                {session.isUnscheduled ? " · Plansız çalışma" : ""}
+                {session.shiftBranchMismatch ? " · Şube uyumsuzluğu" : ""}
               </Text>
             </View>
-            <Text style={ui.muted}>
-              {new Date(session.checkInAt).toLocaleDateString("tr-TR", {
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-              })}
-            </Text>
-            <Text
-              style={{
-                color: palette.text,
-                fontSize: 16,
-                fontWeight: "700",
-                marginTop: 9,
-              }}
-            >
-              {clock(session.checkInAt)} – {clock(session.checkOutAt)}
-            </Text>
-            <Text style={ui.muted}>
-              Mola: {Math.round(session.totalBreakSeconds / 60)} dk
-              {session.isUnscheduled ? " · Plansız çalışma" : ""}
-              {session.shiftBranchMismatch ? " · Şube uyumsuzluğu" : ""}
-            </Text>
           </View>
         ))
       ) : (
-        <View style={ui.card}>
-          <Text style={ui.cardTitle}>Devam kaydı yok</Text>
-          <Text style={ui.muted}>
-            İlk girişinizden sonra geçmişiniz burada görünür.
-          </Text>
-        </View>
+        <EmptyState
+          description="İlk girişinizden sonra geçmişiniz burada görünür."
+          title="Devam kaydı yok"
+        />
       )}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  timelineRow: { flexDirection: "row", gap: 12, paddingTop: 18 },
+  timelineRail: { alignItems: "center", width: 12 },
+  timelineDot: {
+    backgroundColor: colors.signal,
+    borderRadius: 5,
+    height: 10,
+    marginTop: 5,
+    width: 10,
+  },
+  timelineLine: {
+    backgroundColor: colors.line,
+    flex: 1,
+    marginTop: 5,
+    width: 1,
+  },
+  timelineContent: {
+    borderBottomColor: colors.line,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    flex: 1,
+    paddingBottom: 18,
+  },
+  header: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 10,
+    justifyContent: "space-between",
+  },
+  branch: {
+    color: colors.ink,
+    flex: 1,
+    fontFamily: fonts.semibold,
+    fontSize: 16,
+  },
+  date: {
+    color: colors.muted,
+    fontFamily: fonts.regular,
+    fontSize: 12,
+    marginTop: 5,
+  },
+  time: {
+    color: colors.ink,
+    fontFamily: fonts.semibold,
+    fontSize: 16,
+    fontVariant: ["tabular-nums"],
+    marginTop: 9,
+  },
+});
 function clock(value: string | null) {
   return value
     ? new Date(value).toLocaleTimeString("tr-TR", {

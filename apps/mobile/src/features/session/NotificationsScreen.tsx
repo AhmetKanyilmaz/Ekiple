@@ -1,9 +1,12 @@
 import type { Notification } from "@workforce/contracts";
 import { useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { apiRequest } from "../../lib/api";
-import { palette, ui } from "./ui";
+import { EmptyState } from "../../ui/EmptyState";
+import { PressableSurface } from "../../ui/PressableSurface";
+import { colors } from "../../ui/tokens";
+import { ui } from "./ui";
 
 export function NotificationsScreen() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -36,7 +39,6 @@ export function NotificationsScreen() {
   }
   return (
     <View>
-      <Text style={ui.eyebrow}>BİLDİRİMLER</Text>
       <Text style={ui.title}>Güncellemeler</Text>
       <Text style={ui.description}>
         Vardiya, devam ve talep durumlarınızdaki değişiklikler.
@@ -44,21 +46,16 @@ export function NotificationsScreen() {
       {error ? <Text style={ui.error}>{error}</Text> : null}
       {notifications.length ? (
         notifications.map((item) => (
-          <Pressable
+          <PressableSurface
+            accessibilityLabel={`${item.title}, ${item.readAt ? "okundu" : "okunmadı"}`}
             key={item.id}
             onPress={() => markRead(item)}
-            style={[
-              ui.card,
-              !item.readAt && {
-                borderColor: "#6ee7b7",
-                backgroundColor: "#ecfdf5",
-              },
-            ]}
+            style={[styles.notification, !item.readAt ? styles.unread : null]}
           >
             <View style={{ flexDirection: "row", gap: 10 }}>
               <View
                 style={{
-                  backgroundColor: item.readAt ? "#cbd5e1" : palette.emerald,
+                  backgroundColor: item.readAt ? colors.line : colors.signal,
                   borderRadius: 5,
                   height: 10,
                   marginTop: 5,
@@ -73,14 +70,28 @@ export function NotificationsScreen() {
                 </Text>
               </View>
             </View>
-          </Pressable>
+          </PressableSurface>
         ))
       ) : (
-        <View style={ui.card}>
-          <Text style={ui.cardTitle}>Henüz bildirim yok</Text>
-          <Text style={ui.muted}>Önemli güncellemeler burada görünecek.</Text>
-        </View>
+        <EmptyState
+          description="Önemli güncellemeler burada görünecek."
+          title="Henüz bildirim yok"
+        />
       )}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  notification: {
+    backgroundColor: colors.surface,
+    borderBottomColor: colors.line,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 16,
+  },
+  unread: {
+    backgroundColor: colors.successSoft,
+    marginHorizontal: -8,
+    paddingHorizontal: 8,
+  },
+});

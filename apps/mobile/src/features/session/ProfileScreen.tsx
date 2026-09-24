@@ -3,16 +3,14 @@ import {
   type AuthorizationContext,
 } from "@workforce/contracts";
 import { useState } from "react";
-import {
-  Alert,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { supabase } from "../../lib/supabase";
+import { Icon } from "../../ui/Icon";
+import { InfoRow } from "../../ui/InfoRow";
+import { PressableSurface } from "../../ui/PressableSurface";
+import { StatusBadge } from "../../ui/StatusBadge";
+import { colors, fonts } from "../../ui/tokens";
 import { palette, ui } from "./ui";
 
 export function ProfileScreen({
@@ -80,7 +78,6 @@ export function ProfileScreen({
 
   return (
     <View>
-      <Text style={ui.eyebrow}>PROFİLİM</Text>
       <Text style={ui.title}>Hesap ve güvenlik</Text>
       <Text style={ui.description}>
         Kişisel bilgilerinizi görüntüleyin ve hesabınızı yönetin.
@@ -111,9 +108,12 @@ export function ProfileScreen({
             />
             <InfoRow
               label="Hesap durumu"
-              value={employee.status === "ACTIVE" ? "Aktif" : "Pasif"}
-              valueColor={
-                employee.status === "ACTIVE" ? palette.emerald : palette.red
+              value={
+                <StatusBadge
+                  tone={employee.status === "ACTIVE" ? "success" : "danger"}
+                >
+                  {employee.status === "ACTIVE" ? "Aktif" : "Pasif"}
+                </StatusBadge>
               }
             />
           </>
@@ -148,7 +148,8 @@ export function ProfileScreen({
             {message}
           </Text>
         ) : null}
-        <Pressable
+        <PressableSurface
+          accessibilityLabel="Parolayı güncelle"
           disabled={pending || !password || !confirmation}
           onPress={() => void changePassword()}
           style={[
@@ -159,33 +160,20 @@ export function ProfileScreen({
           <Text style={ui.primaryButtonText}>
             {pending ? "Güncelleniyor…" : "Parolayı güncelle"}
           </Text>
-        </Pressable>
+        </PressableSurface>
       </View>
 
-      <Pressable
+      <PressableSurface
+        accessibilityLabel="Çıkış yap"
         accessibilityRole="button"
         onPress={confirmSignOut}
         style={ui.secondaryButton}
       >
-        <Text style={ui.dangerButtonText}>Çıkış yap</Text>
-      </Pressable>
-    </View>
-  );
-}
-
-function InfoRow({
-  label,
-  value,
-  valueColor = palette.text,
-}: {
-  label: string;
-  value: string;
-  valueColor?: string;
-}) {
-  return (
-    <View style={styles.infoRow}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={[styles.infoValue, { color: valueColor }]}>{value}</Text>
+        <View style={styles.signOutContent}>
+          <Icon color={colors.danger} name="log-out" size={18} />
+          <Text style={ui.dangerButtonText}>Çıkış yap</Text>
+        </View>
+      </PressableSurface>
     </View>
   );
 }
@@ -207,17 +195,19 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     width: 56,
   },
-  largeAvatarText: { color: palette.green, fontSize: 22, fontWeight: "900" },
-  identityText: { flex: 1, marginLeft: 14 },
-  name: { color: "#fff", fontSize: 19, fontWeight: "800" },
-  role: { color: "#a7f3d0", fontSize: 13, fontWeight: "700", marginTop: 3 },
-  organization: { color: "#d1fae5", fontSize: 12, marginTop: 3 },
-  infoRow: {
-    borderBottomColor: palette.border,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 8,
-    paddingVertical: 12,
+  largeAvatarText: {
+    color: palette.green,
+    fontFamily: fonts.bold,
+    fontSize: 22,
   },
-  infoLabel: { color: palette.muted, fontSize: 12, fontWeight: "700" },
-  infoValue: { fontSize: 14, fontWeight: "700" },
+  identityText: { flex: 1, marginLeft: 14 },
+  name: { color: "#fff", fontFamily: fonts.bold, fontSize: 19 },
+  role: {
+    color: "#a7f3d0",
+    fontFamily: fonts.semibold,
+    fontSize: 13,
+    marginTop: 3,
+  },
+  organization: { color: "#d1fae5", fontSize: 12, marginTop: 3 },
+  signOutContent: { alignItems: "center", flexDirection: "row", gap: 8 },
 });

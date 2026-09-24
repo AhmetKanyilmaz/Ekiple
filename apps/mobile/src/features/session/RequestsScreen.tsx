@@ -7,6 +7,9 @@ import { useEffect, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 
 import { apiRequest } from "../../lib/api";
+import { PressableSurface } from "../../ui/PressableSurface";
+import { StatusBadge } from "../../ui/StatusBadge";
+import { toneForStatus } from "../../ui/status";
 import { LeaveScreen } from "./LeaveScreen";
 import { palette, ui } from "./ui";
 
@@ -16,9 +19,12 @@ export function RequestsScreen({ isActive }: { isActive: boolean }) {
   const [section, setSection] = useState<"LEAVE" | "CORRECTION">("LEAVE");
   return (
     <View>
-      <View style={[ui.row, { marginBottom: 18 }]}>
+      <View accessibilityRole="tablist" style={[ui.row, { marginBottom: 18 }]}>
         {(["LEAVE", "CORRECTION"] as const).map((value) => (
-          <Pressable
+          <PressableSurface
+            accessibilityLabel={value === "LEAVE" ? "İzin" : "Düzeltme"}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: section === value }}
             key={value}
             onPress={() => setSection(value)}
             style={{
@@ -40,7 +46,7 @@ export function RequestsScreen({ isActive }: { isActive: boolean }) {
             >
               {value === "LEAVE" ? "İzin" : "Düzeltme"}
             </Text>
-          </Pressable>
+          </PressableSurface>
         ))}
       </View>
       {section === "LEAVE" ? (
@@ -128,7 +134,6 @@ function CorrectionRequestsScreen({ isActive }: { isActive: boolean }) {
 
   return (
     <View>
-      <Text style={ui.eyebrow}>TALEPLER</Text>
       <Text style={ui.title}>Düzeltme ve mazeret</Text>
       <Text style={ui.description}>
         Eksik çıkış veya saat düzeltmesi isteyin; gelmediğiniz vardiya için
@@ -246,25 +251,15 @@ function CorrectionRequestsScreen({ isActive }: { isActive: boolean }) {
         <View key={item.id} style={ui.card}>
           <Text style={ui.cardTitle}>{kindLabel(item.requestType)}</Text>
           <Text style={ui.muted}>{item.reason}</Text>
-          <Text
-            style={{
-              color:
-                item.status === "APPROVED"
-                  ? palette.emerald
-                  : item.status === "REJECTED"
-                    ? palette.red
-                    : palette.amber,
-              fontSize: 12,
-              fontWeight: "800",
-              marginTop: 10,
-            }}
-          >
-            {item.status === "APPROVED"
-              ? "Onaylandı"
-              : item.status === "REJECTED"
-                ? "Reddedildi"
-                : "İncelemede"}
-          </Text>
+          <View style={{ marginTop: 10 }}>
+            <StatusBadge tone={toneForStatus(item.status)}>
+              {item.status === "APPROVED"
+                ? "Onaylandı"
+                : item.status === "REJECTED"
+                  ? "Reddedildi"
+                  : "İncelemede"}
+            </StatusBadge>
+          </View>
           {item.reviewComment ? (
             <Text style={ui.muted}>Yönetici notu: {item.reviewComment}</Text>
           ) : null}
