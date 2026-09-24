@@ -17,8 +17,11 @@ test("a new business owner can create an organization account", async ({
   await page.getByRole("button", { name: "Şirket hesabı oluştur" }).click();
 
   await page.waitForURL("**/dashboard", { timeout: 20_000 });
-  await expect(page.getByText(organizationName)).toBeVisible();
-  await expect(page.getByText("İşletme sahibi")).toBeVisible();
+  const desktopSidebar = page.locator("aside");
+  await expect(desktopSidebar.getByText(organizationName)).toBeVisible();
+  await expect(
+    desktopSidebar.getByText("İşletme sahibi", { exact: true }),
+  ).toBeVisible();
 
   const secondOrganization = await page.request.post(
     "/api/v1/organizations/bootstrap",
@@ -39,7 +42,9 @@ test("owner can activate an employee and open core administration views", async 
   await expect(
     page.getByRole("heading", { name: "Genel bakış" }),
   ).toBeVisible();
-  await expect(page.getByText("BUGÜN · CANLI OPERASYON")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Bugünün operasyonu" }),
+  ).toBeVisible();
 
   const suffix = Date.now().toString();
   const employeeName = "E2E Aktivasyon " + suffix;
@@ -114,7 +119,9 @@ test("owner can activate an employee and open core administration views", async 
   await expect(
     page.getByRole("heading", { name: "Devam raporları" }),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "CSV indir" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "CSV indir", exact: true }),
+  ).toBeVisible();
 });
 
 test("employee web session stays scoped to employee navigation", async ({
@@ -126,7 +133,9 @@ test("employee web session stays scoped to employee navigation", async ({
   await page.getByRole("button", { name: "Giriş yap" }).click();
   await page.waitForURL("**/dashboard", { timeout: 20_000 });
 
-  await expect(page.getByText("ÇALIŞAN HESABI")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Çalışan hesabı" }),
+  ).toBeVisible();
   await expect(page.getByRole("link", { name: "Şubeler" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Bildirimler" })).toBeVisible();
 });

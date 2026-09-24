@@ -1,4 +1,9 @@
 import Link from "next/link";
+import { ArrowUpRight, ClipboardCheck, TriangleAlert } from "lucide-react";
+
+import { MetricStrip, type MetricItem } from "@/components/ui/metric-strip";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatusBadge } from "@/components/ui/status-badge";
 
 import {
   loadAuthorizationContext,
@@ -85,52 +90,48 @@ export default async function DashboardPage() {
   const missing = sessions.data.filter(
     (item) => item.potential_missing_checkout,
   ).length;
+  const metrics: MetricItem[] = [
+    {
+      label: "Çalışıyor",
+      value: active.data.filter((item) => item.state === "WORKING").length,
+      tone: "success",
+    },
+    {
+      label: "Molada",
+      value: active.data.filter((item) => item.state === "ON_BREAK").length,
+    },
+    { label: "Geciken", value: delayed, tone: delayed ? "warning" : "neutral" },
+    {
+      label: "Plansız giriş",
+      value: unscheduled,
+      tone: unscheduled ? "warning" : "neutral",
+    },
+    {
+      label: "Şube uyumsuz",
+      value: mismatch,
+      tone: mismatch ? "warning" : "neutral",
+    },
+    {
+      label: "Eksik çıkış",
+      value: missing,
+      tone: missing ? "danger" : "neutral",
+    },
+  ];
 
   return (
-    <div>
-      <p className="text-sm font-semibold text-emerald-700">
-        BUGÜN · CANLI OPERASYON
-      </p>
-      <h1 className="mt-1 text-3xl font-semibold tracking-tight">
-        Genel bakış
-      </h1>
-      <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-        Vardiyasız girişlere izin verilir ve burada açıkça işaretlenir. Sayılar
-        yalnızca yetkili olduğunuz şubeleri kapsar.
-      </p>
-      <div className="mt-6 grid grid-cols-2 gap-3 xl:grid-cols-6">
-        <Metric
-          label="Çalışıyor"
-          tone="green"
-          value={active.data.filter((item) => item.state === "WORKING").length}
-        />
-        <Metric
-          label="Molada"
-          value={active.data.filter((item) => item.state === "ON_BREAK").length}
-        />
-        <Metric
-          label="Geciken"
-          tone={delayed ? "amber" : undefined}
-          value={delayed}
-        />
-        <Metric
-          label="Plansız giriş"
-          tone={unscheduled ? "amber" : undefined}
-          value={unscheduled}
-        />
-        <Metric
-          label="Şube uyumsuz"
-          tone={mismatch ? "amber" : undefined}
-          value={mismatch}
-        />
-        <Metric
-          label="Eksik çıkış"
-          tone={missing ? "red" : undefined}
-          value={missing}
-        />
-      </div>
-      <div className="mt-6 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5">
+    <div className="space-y-6">
+      <PageHeader
+        description="Yetkili olduğunuz şubelerdeki canlı durum ve istisnalar. Vardiyasız girişlere izin verilir ve burada açıkça işaretlenir."
+        title="Genel bakış"
+      />
+      <section
+        aria-label="Bugünün operasyonu"
+        className="surface-panel overflow-hidden"
+      >
+        <MetricStrip items={metrics} />
+      </section>
+      <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+        <section className="surface-panel p-5 sm:p-6">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="font-semibold">Şu anda iş yerinde</h2>
@@ -138,14 +139,14 @@ export default async function DashboardPage() {
                 Çalışıyor ve molada durumları
               </p>
             </div>
-            <span className="text-sm font-semibold text-emerald-700">
+            <span className="tabular-nums text-sm font-semibold text-signal">
               {active.data.length} kişi
             </span>
           </div>
           <div className="mt-4 space-y-2">
             {active.data.map((item) => (
               <div
-                className="flex items-center justify-between rounded-xl bg-slate-50 p-3"
+                className="flex items-center justify-between gap-3 border-b border-line py-3 last:border-b-0"
                 key={item.id}
               >
                 <div>
@@ -161,11 +162,11 @@ export default async function DashboardPage() {
                     giriş
                   </p>
                 </div>
-                <span
-                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${item.state === "ON_BREAK" ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"}`}
+                <StatusBadge
+                  tone={item.state === "ON_BREAK" ? "warning" : "success"}
                 >
                   {item.state === "ON_BREAK" ? "Molada" : "Çalışıyor"}
-                </span>
+                </StatusBadge>
               </div>
             ))}
             {!active.data.length ? (
@@ -175,19 +176,32 @@ export default async function DashboardPage() {
             ) : null}
           </div>
         </section>
-        <section className="rounded-2xl border border-slate-200 bg-white p-5">
-          <h2 className="font-semibold">İnceleme gerektirenler</h2>
+        <section className="surface-panel p-5 sm:p-6">
+          <div className="flex items-center gap-2">
+            <TriangleAlert
+              aria-hidden="true"
+              className="text-warning"
+              size={18}
+            />
+            <h2 className="font-semibold">İnceleme gerektirenler</h2>
+          </div>
           <p className="mt-1 text-sm text-slate-500">
             {pending.count ?? 0} bekleyen düzeltme veya mazeret talebi
           </p>
           <div className="mt-5 grid gap-2">
-            <QuickLink href="/dashboard/corrections" label="Talepleri incele" />
+            <QuickLink
+              href="/dashboard/corrections"
+              icon={<ClipboardCheck aria-hidden="true" size={17} />}
+              label="Talepleri incele"
+            />
             <QuickLink
               href="/dashboard/reports?outcome=UNSCHEDULED"
+              icon={<TriangleAlert aria-hidden="true" size={17} />}
               label="Plansız girişleri gör"
             />
             <QuickLink
               href="/dashboard/reports?outcome=MISSING_CHECKOUT"
+              icon={<TriangleAlert aria-hidden="true" size={17} />}
               label="Eksik çıkışları gör"
             />
           </div>
@@ -199,12 +213,12 @@ export default async function DashboardPage() {
 
 function EmployeeDashboard() {
   return (
-    <div>
-      <p className="text-sm font-semibold text-emerald-700">ÇALIŞAN HESABI</p>
-      <h1 className="mt-1 text-3xl font-semibold tracking-tight">
-        Genel bakış
-      </h1>
-      <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6">
+    <div className="space-y-6">
+      <PageHeader
+        description="Vardiya ve devam bilgilerinize mobil uygulamadan ulaşabilirsiniz."
+        title="Genel bakış"
+      />
+      <section aria-label="Çalışan hesabı" className="surface-panel p-6">
         <h2 className="font-semibold">Hesabınız hazır</h2>
         <p className="mt-2 text-sm text-slate-600">
           Vardiya, QR devam işlemleri, geçmiş ve düzeltme talepleri mobil
@@ -215,38 +229,23 @@ function EmployeeDashboard() {
   );
 }
 
-function Metric({
+function QuickLink({
+  href,
+  icon,
   label,
-  value,
-  tone,
 }: {
+  href: string;
+  icon: React.ReactNode;
   label: string;
-  value: number;
-  tone?: "green" | "amber" | "red";
 }) {
-  const color =
-    tone === "green"
-      ? "text-emerald-700"
-      : tone === "amber"
-        ? "text-amber-700"
-        : tone === "red"
-          ? "text-red-700"
-          : "text-slate-900";
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4">
-      <p className="text-xs font-medium text-slate-500">{label}</p>
-      <p className={`mt-1 text-2xl font-semibold ${color}`}>{value}</p>
-    </div>
-  );
-}
-
-function QuickLink({ href, label }: { href: string; label: string }) {
   return (
     <Link
-      className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50"
+      className="group flex items-center gap-3 rounded-lg border border-line px-3 py-3 text-sm font-semibold text-slate-700 motion-safe:transition-colors hover:border-signal/40 hover:bg-signal/5 hover:text-spruce"
       href={href}
     >
-      {label} →
+      <span className="text-slate-400 group-hover:text-signal">{icon}</span>
+      <span className="min-w-0 flex-1">{label}</span>
+      <ArrowUpRight aria-hidden="true" className="text-slate-400" size={16} />
     </Link>
   );
 }
