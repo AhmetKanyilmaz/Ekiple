@@ -77,7 +77,7 @@ export function OrganizationSetup({
         <span className="text-sm font-medium text-slate-800">Şirket adı</span>
         <input
           autoComplete="organization"
-          className="mt-2 h-12 w-full rounded-xl border border-slate-300 px-4 outline-none transition focus:border-emerald-700 focus:ring-4 focus:ring-emerald-100"
+          className="field-input mt-2"
           disabled={pending}
           maxLength={120}
           minLength={2}
@@ -97,7 +97,7 @@ export function OrganizationSetup({
       ) : null}
 
       <button
-        className="h-12 w-full rounded-xl bg-[#12372a] px-5 text-sm font-semibold text-white disabled:opacity-60"
+        className="primary-button w-full"
         disabled={pending}
         type="submit"
       >

@@ -59,14 +59,14 @@ export function LoginForm() {
   }
 
   return (
-    <form className="mt-8 space-y-5" method="post" onSubmit={handleSubmit}>
+    <form className="mt-7 space-y-5" method="post" onSubmit={handleSubmit}>
       <div>
         <label className="text-sm font-medium text-slate-800" htmlFor="email">
           E-posta adresi
         </label>
         <input
           autoComplete="email"
-          className="mt-2 h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-slate-950 outline-none transition focus:border-sky-600 focus:ring-4 focus:ring-sky-100"
+          className="field-input mt-2"
           id="email"
           name="email"
           placeholder="ornek@isletme.com"
@@ -84,7 +84,7 @@ export function LoginForm() {
         </label>
         <input
           autoComplete="current-password"
-          className="mt-2 h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-slate-950 outline-none transition focus:border-sky-600 focus:ring-4 focus:ring-sky-100"
+          className="field-input mt-2"
           id="password"
           minLength={10}
           name="password"
@@ -104,7 +104,7 @@ export function LoginForm() {
       ) : null}
 
       <button
-        className="h-12 w-full rounded-xl bg-slate-950 px-5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+        className="primary-button w-full"
         disabled={isSubmitting}
         type="submit"
       >

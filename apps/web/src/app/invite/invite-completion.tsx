@@ -55,7 +55,7 @@ export function InviteCompletion() {
       <PasswordField label="Yeni şifre" name="password" />
       <PasswordField label="Yeni şifre (tekrar)" name="confirmation" />
       <button
-        className="h-11 w-full rounded-xl bg-[#12372a] px-5 text-sm font-semibold text-white disabled:opacity-50"
+        className="primary-button w-full"
         disabled={!ready || pending}
         type="submit"
       >
@@ -78,7 +78,7 @@ function PasswordField({ label, name }: { label: string; name: string }) {
       </span>
       <input
         autoComplete="new-password"
-        className="h-11 w-full rounded-xl border border-slate-300 px-3 outline-none focus:border-emerald-600"
+        className="field-input"
         minLength={10}
         name={name}
         required

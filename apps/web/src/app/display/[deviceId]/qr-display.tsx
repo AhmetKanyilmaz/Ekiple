@@ -4,6 +4,8 @@ import type { ApiFailure, ApiSuccess } from "@workforce/contracts";
 import * as QRCode from "qrcode";
 import { useEffect, useRef, useState } from "react";
 
+import { BrandMark } from "@/components/brand/brand-mark";
+
 type Challenge = {
   token: string;
   expiresAt: string;
@@ -102,11 +104,9 @@ export function QrDisplay({ deviceId }: { deviceId: string }) {
   }, [challenge, status]);
 
   return (
-    <main className="grid min-h-screen place-items-center bg-[#f3f7f4] p-6 text-center text-slate-950">
-      <section className="w-full max-w-2xl rounded-[2rem] border border-emerald-100 bg-white p-8 shadow-xl sm:p-12">
-        <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-[#12372a] text-lg font-bold text-white">
-          ÇY
-        </div>
+    <main className="grid min-h-screen place-items-center bg-canvas p-4 text-center text-ink sm:p-6">
+      <section className="surface-panel w-full max-w-2xl p-6 sm:p-10">
+        <BrandMark tone="dark" />
         {challenge ? (
           <>
             <p className="mt-6 text-sm font-semibold tracking-[0.18em] text-emerald-700 uppercase">
@@ -118,13 +118,20 @@ export function QrDisplay({ deviceId }: { deviceId: string }) {
             <p className="mt-2 text-sm text-slate-500">
               İşe giriş veya çıkış için mobil uygulamadan okutun.
             </p>
-            <div className="mx-auto mt-7 w-fit rounded-3xl border border-slate-100 bg-white p-4 shadow-sm">
-              <canvas aria-label="Canlı devam QR kodu" ref={canvas} />
+            <div className="mx-auto mt-7 w-fit max-w-full rounded-xl border border-line bg-white p-3">
+              <canvas
+                aria-label="Canlı devam QR kodu"
+                className="h-auto max-w-full"
+                ref={canvas}
+              />
             </div>
-            <div className="mx-auto mt-6 h-2 max-w-sm overflow-hidden rounded-full bg-slate-100">
+            <div
+              aria-label={`${seconds} saniye sonra yenilenecek`}
+              className="mx-auto mt-6 h-2 max-w-sm overflow-hidden rounded-full bg-slate-100"
+            >
               <div
-                className="h-full bg-emerald-600 transition-[width] duration-500"
-                style={{ width: `${(seconds / 60) * 100}%` }}
+                className="h-full origin-left bg-signal motion-safe:transition-transform motion-safe:duration-500"
+                style={{ transform: `scaleX(${seconds / 60})` }}
               />
             </div>
             <p className="mt-2 text-sm font-medium text-slate-600">

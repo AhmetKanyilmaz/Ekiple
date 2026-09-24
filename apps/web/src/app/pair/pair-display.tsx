@@ -61,7 +61,7 @@ export function PairDisplay() {
         />
       </label>
       <button
-        className="h-11 w-full rounded-xl bg-[#12372a] text-sm font-semibold text-white disabled:opacity-50"
+        className="primary-button w-full"
         disabled={!token || pending}
         type="submit"
       >

@@ -50,3 +50,22 @@ test.describe("reduced motion", () => {
     expect(duration).toBe("0s");
   });
 });
+
+test("authentication surfaces fit a 320px viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/login");
+  await expect(
+    page.getByRole("heading", { name: "Hoş geldiniz" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Çalışan Yönetimi" }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+
+  await page.goto("/register");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+});

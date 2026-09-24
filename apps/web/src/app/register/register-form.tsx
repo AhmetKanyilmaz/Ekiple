@@ -144,7 +144,7 @@ export function RegisterForm({ confirmationError = false }) {
       ) : null}
 
       <button
-        className="h-12 w-full rounded-xl bg-slate-950 px-5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+        className="primary-button w-full"
         disabled={isSubmitting || isSuccess}
         type="submit"
       >
@@ -181,7 +181,7 @@ function TextField({
     <label className="block">
       <span className="text-sm font-medium text-slate-800">{label}</span>
       <input
-        className="mt-2 h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-slate-950 outline-none transition focus:border-emerald-700 focus:ring-4 focus:ring-emerald-100"
+        className="field-input mt-2"
         name={name}
         required
         type={type}
