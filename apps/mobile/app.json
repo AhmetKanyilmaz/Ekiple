@@ -1,35 +1,31 @@
 {
   "expo": {
-    "name": "Çalışan Yönetimi",
+    "name": "Ekiple",
     "slug": "calisan-yonetimi",
     "scheme": "calisan-yonetimi",
     "version": "0.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/ekiple.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
     },
     "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
-      },
+      "icon": "./assets/ekiple.png",
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/ekiple.png"
     },
     "plugins": [
       [
         "expo-camera",
         {
-          "cameraPermission": "Çalışan Yönetimi, iş yerine giriş ve çıkış QR kodlarını taramak için kameraya erişir."
+          "cameraPermission": "Ekiple, iş yerine giriş ve çıkış QR kodlarını taramak için kameraya erişir."
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-notifications"
     ]
   }
 }

@@ -10,6 +10,10 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { apiRequest } from "../../lib/api";
+import {
+  observeNotificationResponses,
+  type NotificationTarget,
+} from "../../lib/push-notifications";
 import { AppHeader } from "../../ui/AppHeader";
 import { BottomNavigation } from "../../ui/BottomNavigation";
 import { MotionView } from "../../ui/MotionView";
@@ -40,10 +44,34 @@ export function SessionScreen({ context }: { context: AuthorizationContext }) {
       .then((data) => setEmployee(data.employee))
       .catch(() => setEmployee(null));
   }, []);
+  useEffect(() => {
+    let disposed = false;
+    let stopObserving = () => {};
+    observeNotificationResponses((target) => {
+      if (!disposed) navigateFromNotification(target);
+    })
+      .then((cleanup) => {
+        if (disposed) cleanup();
+        else stopObserving = cleanup;
+      })
+      .catch(() => {
+        // Push is optional; in-app notifications remain available.
+      });
+    return () => {
+      disposed = true;
+      stopObserving();
+    };
+  }, []);
+
+  function navigateFromNotification(target: NotificationTarget) {
+    if (target === "shifts") setTab("shifts");
+    else if (target === "requests") setTab("requests");
+    else setTab("notifications");
+  }
   if (employee === undefined)
     return (
       <View style={styles.loading}>
-        <ActivityIndicator color={palette.emerald} size="large" />
+        <ActivityIndicator color={palette.accent} size="large" />
         <Text style={ui.muted}>Çalışan profili hazırlanıyor…</Text>
       </View>
     );
@@ -56,7 +84,9 @@ export function SessionScreen({ context }: { context: AuthorizationContext }) {
     if (tab === "shifts") return <ShiftsScreen />;
     if (tab === "history") return <HistoryScreen />;
     if (tab === "requests") return <RequestsScreen isActive={isActive} />;
-    if (tab === "notifications") return <NotificationsScreen />;
+    if (tab === "notifications") {
+      return <NotificationsScreen onNavigate={navigateFromNotification} />;
+    }
     return <ProfileScreen context={context} employee={profileEmployee} />;
   }
 
