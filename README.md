@@ -1,4 +1,4 @@
-# Çalışan Yönetimi
+# Ekiple
 
 Küçük işletmeler için açık kaynak, çok kiracılı (multi-tenant) iş gücü ve
 personel devam yönetimi platformu. Yönetim paneli Next.js, çalışan uygulaması
@@ -32,7 +32,7 @@ flowchart LR
   Display[Tarayıcı / tablet QR ekranı] --> Next
   Next -->|Kullanıcı JWT'si| DB[(Supabase PostgreSQL + RLS)]
   Next -->|Auth hesapları / sınırlı işler| Auth[Supabase Auth]
-  Jobs[15 dakikalık scheduler] -->|INTERNAL_JOB_SECRET| Next
+  Jobs[1 dakikalık bakım workerı] -->|INTERNAL_JOB_SECRET| Next
 ```
 
 Kritik kurallar Route Handler'da doğrulanır ve transaction/RPC sınırında tekrar
@@ -126,16 +126,22 @@ Bu hesapları veya parolayı yayınlanan bir ortama taşımayın.
 4. Çalışan mobil uygulamada QR'ı tarar. Vardiya yoksa ikinci onaydan sonra giriş
    kabul edilir ve yönetici panelinde “plansız” olarak işaretlenir.
 
-## Eksik çıkış görevi
+## Bakım görevleri
 
-Bir scheduler aşağıdaki endpoint'i 15 dakikada bir çağırmalıdır:
+Bir scheduler aşağıdaki komutu dakikada bir çalıştırmalıdır:
 
-```http
-POST /api/internal/jobs/missing-checkouts
-Authorization: Bearer <INTERNAL_JOB_SECRET>
+```bash
+pnpm jobs:run
 ```
 
-Görev idempotenttir. Planlı vardiya bitiminden 2 saat, plansız girişten 16 saat
+Bakım komutu vardiya hatırlatmalarını, giriş yapmayanları, eksik çıkışları ve
+opsiyonel telefon bildirimlerini işler. Self-host kurulumunda dakikada bir
+çalıştırılmalıdır. Windows Task Scheduler ve Docker worker örnekleri için
+[self-hosting kılavuzuna](docs/self-hosting.md#one-minute-maintenance-worker)
+bakın. Expo kimlik bilgileri yoksa uygulama içi bildirimler çalışmaya devam eder.
+
+Görevler idempotenttir. Eksik çıkış denetimi planlı vardiya bitiminden 2 saat,
+plansız girişten 16 saat
 sonra açık session'ı uyarı olarak işaretler; sahte çıkış zamanı üretmez.
 
 ## Test ve kalite

@@ -141,6 +141,27 @@ test("owner can activate an employee and open core administration views", async 
   ).toBeVisible();
 });
 
+test("owner can create a branch without leaving the form in a broken state", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.getByLabel("E-posta adresi").fill("owner@demo.local");
+  await page.getByLabel("Parola").fill("CalisanDemo!2026");
+  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await page.waitForURL("**/dashboard", { timeout: 20_000 });
+
+  const branchName = `E2E Şube ${Date.now()}`;
+  await page.getByRole("link", { name: "Şubeler" }).click();
+  await page.getByRole("button", { name: "Yeni şube" }).click();
+  await page.getByLabel("Şube adı").fill(branchName);
+  await page.getByRole("button", { name: "Şubeyi kaydet" }).click();
+
+  await expect(page.getByRole("status")).toHaveText(
+    "Şube başarıyla oluşturuldu.",
+  );
+  await expect(page.getByText(branchName, { exact: true })).toBeVisible();
+});
+
 test("employee web session stays scoped to employee navigation", async ({
   page,
 }) => {
@@ -155,4 +176,26 @@ test("employee web session stays scoped to employee navigation", async ({
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "Şubeler" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Bildirimler" })).toBeVisible();
+});
+
+test("Giriş beklenenler kuyruğu sahip ve yetkili şube yöneticisine görünür", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.getByLabel("E-posta adresi").fill("owner@demo.local");
+  await page.getByLabel("Parola").fill("CalisanDemo!2026");
+  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await page.waitForURL("**/dashboard", { timeout: 20_000 });
+  await expect(
+    page.getByRole("region", { name: "Giriş beklenenler" }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Çıkış yap" }).click();
+  await page.waitForURL("**/login", { timeout: 20_000 });
+  await page.getByLabel("E-posta adresi").fill("manager@demo.local");
+  await page.getByLabel("Parola").fill("CalisanDemo!2026");
+  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await page.waitForURL("**/dashboard", { timeout: 20_000 });
+  const queue = page.getByRole("region", { name: "Giriş beklenenler" });
+  await expect(queue).toBeVisible();
 });

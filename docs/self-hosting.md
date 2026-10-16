@@ -108,10 +108,69 @@ must remain powered, patched, connected, and protected by disk encryption.
 
 ## Backups and operations
 
+### One-minute maintenance worker
+
+Shift reminders, no-show detection, missing-checkout detection, and optional
+push delivery are run by the portable maintenance command:
+
+```powershell
+pnpm jobs:run
+```
+
+Set `INTERNAL_JOB_BASE_URL` to the public or container-reachable web origin and
+set `INTERNAL_JOB_SECRET` to the same server-only value used by Next.js. Generate
+that value outside the repository; for example:
+
+```powershell
+[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLower()
+```
+
+On Windows Task Scheduler, create a task under the service account, trigger it
+daily, repeat it every **1 minute** indefinitely, and use:
+
+```text
+Program: C:\Program Files\nodejs\corepack.cmd
+Arguments: pnpm jobs:run
+Start in: C:\path\to\ekiple
+```
+
+Configure “do not start a new instance” for overlapping runs and restart the
+task after failure. Store the two environment values in the service account's
+protected environment, not in the task arguments or repository.
+
+For Docker Compose, run the same application image as a dedicated worker. A
+minimal command override is:
+
+```yaml
+services:
+  maintenance-worker:
+    image: ekiple-web:local
+    restart: unless-stopped
+    env_file: .env.production
+    command:
+      - sh
+      - -c
+      - while true; do pnpm jobs:run; sleep 60; done
+```
+
+Use a Docker secret or protected host environment for `INTERNAL_JOB_SECRET` in
+production. The jobs are idempotent, but a single worker per installation keeps
+operations and logs easier to understand.
+
+### Optional phone push notifications
+
+In-app notifications work without Expo credentials. Phone push delivery is
+enabled only when the server has `EXPO_ACCESS_TOKEN` and the native mobile build
+has an Expo `extra.eas.projectId`. Android Expo Go does not support remote push;
+use a development/native Android build. iOS likewise requires a correctly
+signed native build and Apple push credentials. Permission is requested only
+after the employee taps **Telefon bildirimlerini aç**; denial does not disable
+the in-app notification list.
+
 - Schedule encrypted PostgreSQL backups to storage outside the business PC.
 - Perform and document a restore drill before treating the installation as live.
-- Start the database, web app, tunnel, and missing-checkout scheduler as managed
-  services after reboot.
+- Start the database, web app, tunnel, and one-minute maintenance worker as
+  managed services after reboot.
 - Monitor tunnel health, free disk space, backup age, and certificate/hostname
   availability.
 - Keep a recovery copy of secrets outside the repository and rotate any secret
