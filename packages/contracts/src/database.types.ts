@@ -920,6 +920,70 @@ export type Database = {
           },
         ];
       };
+      notification_push_deliveries: {
+        Row: {
+          attempt_count: number;
+          created_at: string;
+          id: string;
+          last_error: string | null;
+          next_attempt_at: string;
+          notification_id: string;
+          organization_id: string;
+          provider_ticket: string | null;
+          push_device_id: string;
+          status: Database["public"]["Enums"]["push_delivery_status"];
+          updated_at: string;
+        };
+        Insert: {
+          attempt_count?: number;
+          created_at?: string;
+          id?: string;
+          last_error?: string | null;
+          next_attempt_at?: string;
+          notification_id: string;
+          organization_id: string;
+          provider_ticket?: string | null;
+          push_device_id: string;
+          status?: Database["public"]["Enums"]["push_delivery_status"];
+          updated_at?: string;
+        };
+        Update: {
+          attempt_count?: number;
+          created_at?: string;
+          id?: string;
+          last_error?: string | null;
+          next_attempt_at?: string;
+          notification_id?: string;
+          organization_id?: string;
+          provider_ticket?: string | null;
+          push_device_id?: string;
+          status?: Database["public"]["Enums"]["push_delivery_status"];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "notification_push_deliveries_device_fkey";
+            columns: ["push_device_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "push_devices";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "notification_push_deliveries_notification_fkey";
+            columns: ["notification_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "notifications";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "notification_push_deliveries_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       notifications: {
         Row: {
           body: string;
@@ -1064,6 +1128,53 @@ export type Database = {
           updated_at?: string;
         };
         Relationships: [];
+      };
+      push_devices: {
+        Row: {
+          created_at: string;
+          device_label: string | null;
+          expo_push_token: string;
+          id: string;
+          last_seen_at: string;
+          organization_id: string;
+          platform: Database["public"]["Enums"]["push_device_platform"];
+          revoked_at: string | null;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          device_label?: string | null;
+          expo_push_token: string;
+          id?: string;
+          last_seen_at?: string;
+          organization_id: string;
+          platform: Database["public"]["Enums"]["push_device_platform"];
+          revoked_at?: string | null;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          device_label?: string | null;
+          expo_push_token?: string;
+          id?: string;
+          last_seen_at?: string;
+          organization_id?: string;
+          platform?: Database["public"]["Enums"]["push_device_platform"];
+          revoked_at?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "push_devices_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       qr_display_devices: {
         Row: {
@@ -1281,6 +1392,77 @@ export type Database = {
             columns: ["shift_template_id", "organization_id"];
             isOneToOne: false;
             referencedRelation: "shift_templates";
+            referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
+      shift_attendance_alerts: {
+        Row: {
+          branch_id: string;
+          created_at: string;
+          detected_at: string;
+          employee_id: string;
+          id: string;
+          organization_id: string;
+          resolution_reason: string | null;
+          resolved_at: string | null;
+          shift_assignment_id: string;
+          status: Database["public"]["Enums"]["shift_attendance_alert_status"];
+          updated_at: string;
+        };
+        Insert: {
+          branch_id: string;
+          created_at?: string;
+          detected_at: string;
+          employee_id: string;
+          id?: string;
+          organization_id: string;
+          resolution_reason?: string | null;
+          resolved_at?: string | null;
+          shift_assignment_id: string;
+          status?: Database["public"]["Enums"]["shift_attendance_alert_status"];
+          updated_at?: string;
+        };
+        Update: {
+          branch_id?: string;
+          created_at?: string;
+          detected_at?: string;
+          employee_id?: string;
+          id?: string;
+          organization_id?: string;
+          resolution_reason?: string | null;
+          resolved_at?: string | null;
+          shift_assignment_id?: string;
+          status?: Database["public"]["Enums"]["shift_attendance_alert_status"];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "shift_attendance_alerts_branch_tenant_fkey";
+            columns: ["branch_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "branches";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "shift_attendance_alerts_employee_tenant_fkey";
+            columns: ["employee_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "shift_attendance_alerts_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "shift_attendance_alerts_shift_tenant_fkey";
+            columns: ["shift_assignment_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "shift_assignments";
             referencedColumns: ["id", "organization_id"];
           },
         ];
@@ -1641,8 +1823,17 @@ export type Database = {
         | "LEAVE_SUBMITTED"
         | "LEAVE_APPROVED"
         | "LEAVE_REJECTED"
-        | "LEAVE_CANCELLED";
+        | "LEAVE_CANCELLED"
+        | "SHIFT_REMINDER"
+        | "NO_SHOW"
+        | "ANNOUNCEMENT"
+        | "DOCUMENT_EXPIRING";
+      push_delivery_status:
+        "PENDING" | "PROCESSING" | "DELIVERED" | "RETRY" | "FAILED";
+      push_device_platform: "IOS" | "ANDROID";
       shift_assignment_status: "SCHEDULED" | "CANCELLED";
+      shift_attendance_alert_status:
+        "NO_SHOW_PENDING" | "ARRIVED_LATE" | "RESOLVED";
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -1815,8 +2006,25 @@ export const Constants = {
         "LEAVE_APPROVED",
         "LEAVE_REJECTED",
         "LEAVE_CANCELLED",
+        "SHIFT_REMINDER",
+        "NO_SHOW",
+        "ANNOUNCEMENT",
+        "DOCUMENT_EXPIRING",
       ],
+      push_delivery_status: [
+        "PENDING",
+        "PROCESSING",
+        "DELIVERED",
+        "RETRY",
+        "FAILED",
+      ],
+      push_device_platform: ["IOS", "ANDROID"],
       shift_assignment_status: ["SCHEDULED", "CANCELLED"],
+      shift_attendance_alert_status: [
+        "NO_SHOW_PENDING",
+        "ARRIVED_LATE",
+        "RESOLVED",
+      ],
     },
   },
 } as const;
