@@ -138,8 +138,9 @@ Configure “do not start a new instance” for overlapping runs and restart the
 task after failure. Store the two environment values in the service account's
 protected environment, not in the task arguments or repository.
 
-For Docker Compose, run the same application image as a dedicated worker. A
-minimal command override is:
+For Docker Compose, run the same application image as a dedicated worker. The
+production image contains the dependency-free Node runner. Start each run on a
+wall-clock minute boundary so job execution time does not accumulate into gaps:
 
 ```yaml
 services:
@@ -150,7 +151,7 @@ services:
     command:
       - sh
       - -c
-      - while true; do pnpm jobs:run; sleep 60; done
+      - while true; do node scripts/run-maintenance-jobs.mjs; sleep $((60 - $(date +%s) % 60)); done
 ```
 
 Use a Docker secret or protected host environment for `INTERNAL_JOB_SECRET` in

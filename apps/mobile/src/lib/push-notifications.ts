@@ -1,4 +1,4 @@
-import type { RegisterPushDeviceInput } from "@workforce/contracts";
+import type { PushDevice, RegisterPushDeviceInput } from "@workforce/contracts";
 
 export type PushOptInResult = "enabled" | "denied" | "unavailable" | "failed";
 export type NotificationTarget =
@@ -14,9 +14,20 @@ export type PushNotificationDependencies = {
   isPhysicalDevice: boolean;
   platform: RegisterPushDeviceInput["platform"] | null;
   projectId: string | null;
-  registerDevice: (input: RegisterPushDeviceInput) => Promise<void>;
+  registerDevice: (
+    input: RegisterPushDeviceInput,
+  ) => Promise<Pick<PushDevice, "id">>;
   requestPermission: () => Promise<PermissionStatus>;
+  saveDeviceId: (deviceId: string) => void;
 };
+
+export type DisablePushDependencies = {
+  clearDeviceId: () => void;
+  loadDeviceId: () => string | null;
+  revokeDevice: (deviceId: string) => Promise<void>;
+};
+
+const PUSH_DEVICE_ID_KEY = "ekiple.push-device-id";
 
 export async function enablePushNotifications(
   suppliedDependencies?: PushNotificationDependencies,
@@ -47,12 +58,33 @@ export async function enablePushNotifications(
     const expoPushToken = await dependencies.getExpoPushToken(
       dependencies.projectId,
     );
-    await dependencies.registerDevice({
+    const device = await dependencies.registerDevice({
       expoPushToken,
       platform: dependencies.platform,
       deviceLabel: dependencies.deviceLabel,
     });
+    dependencies.saveDeviceId(device.id);
     return "enabled";
+  } catch {
+    return "failed";
+  }
+}
+
+export async function disablePushNotifications(
+  suppliedDependencies?: DisablePushDependencies,
+): Promise<"disabled" | "not_registered" | "failed"> {
+  let dependencies: DisablePushDependencies;
+  try {
+    dependencies = suppliedDependencies ?? (await loadDisableDependencies());
+  } catch {
+    return "failed";
+  }
+  const deviceId = dependencies.loadDeviceId();
+  if (!deviceId) return "not_registered";
+  try {
+    await dependencies.revokeDevice(deviceId);
+    dependencies.clearDeviceId();
+    return "disabled";
   } catch {
     return "failed";
   }
@@ -63,10 +95,16 @@ export function resolveNotificationTarget(
 ): NotificationTarget {
   if (!payload || typeof payload !== "object") return "notifications";
   const value = payload as Record<string, unknown>;
-  if (value.target === "shift" && typeof value.shiftAssignmentId === "string") {
+  if (
+    typeof value.shiftAssignmentId === "string" &&
+    (value.target === undefined || value.target === "shift")
+  ) {
     return "shifts";
   }
-  if (value.target === "leave" && typeof value.leaveRequestId === "string") {
+  if (
+    typeof value.leaveRequestId === "string" &&
+    (value.target === undefined || value.target === "leave")
+  ) {
     return "requests";
   }
   if (
@@ -139,16 +177,30 @@ async function loadExpoDependencies(): Promise<PushNotificationDependencies> {
     isPhysicalDevice: Device.isDevice,
     platform,
     projectId: typeof projectId === "string" ? projectId : null,
-    registerDevice: async (input) => {
-      await apiModule.apiRequest("/api/v1/push-devices", {
+    registerDevice: async (input) =>
+      apiModule.apiRequest<PushDevice>("/api/v1/push-devices", {
         method: "POST",
         body: JSON.stringify(input),
-      });
-    },
+      }),
     requestPermission: async () =>
       normalizePermissionStatus(
         (await Notifications.requestPermissionsAsync()).status,
       ),
+    saveDeviceId: (deviceId) =>
+      localStorage.setItem(PUSH_DEVICE_ID_KEY, deviceId),
+  };
+}
+
+async function loadDisableDependencies(): Promise<DisablePushDependencies> {
+  const apiModule = await import("./api");
+  return {
+    clearDeviceId: () => localStorage.removeItem(PUSH_DEVICE_ID_KEY),
+    loadDeviceId: () => localStorage.getItem(PUSH_DEVICE_ID_KEY),
+    revokeDevice: async (deviceId) => {
+      await apiModule.apiRequest(`/api/v1/push-devices/${deviceId}`, {
+        method: "DELETE",
+      });
+    },
   };
 }
 

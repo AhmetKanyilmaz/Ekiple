@@ -38,6 +38,7 @@ describe("deliverPendingPushNotifications", () => {
       .mockResolvedValueOnce({
         data: [
           {
+            claimToken: "e1000000-0000-4000-8000-000000000001",
             deliveryId: "d1000000-0000-4000-8000-000000000001",
             expoPushToken: "ExpoPushToken[abc_DEF-123]",
             title: "Vardiya hatırlatması",
@@ -69,10 +70,45 @@ describe("deliverPendingPushNotifications", () => {
     });
     expect(rpc).toHaveBeenLastCalledWith("record_push_delivery_result", {
       p_delivery_id: "d1000000-0000-4000-8000-000000000001",
+      p_claim_token: "e1000000-0000-4000-8000-000000000001",
       p_error_code: null,
       p_invalid_token: false,
       p_provider_ticket: "ticket-1",
       p_status: "DELIVERED",
     });
+  });
+
+  it("records the rest of a batch when one result write fails", async () => {
+    process.env.EXPO_ACCESS_TOKEN = "expo-access-token";
+    const claimed = [1, 2].map((value) => ({
+      claimToken: `e1000000-0000-4000-8000-00000000000${value}`,
+      deliveryId: `d1000000-0000-4000-8000-00000000000${value}`,
+      expoPushToken: `ExpoPushToken[token-${value}]`,
+      title: "Güncelleme",
+      body: "Yeni bildiriminiz var.",
+      payload: {},
+    }));
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({ data: claimed, error: null })
+      .mockResolvedValueOnce({ data: null, error: { code: "XX000" } })
+      .mockResolvedValueOnce({ data: null, error: null });
+    const client = { rpc } as unknown as SupabaseClient<Database>;
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: [
+            { status: "ok", id: "ticket-1" },
+            { status: "ok", id: "ticket-2" },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    await expect(
+      deliverPendingPushNotifications(client, fetchImpl),
+    ).rejects.toMatchObject({ code: "INTERNAL_ERROR" });
+    expect(rpc).toHaveBeenCalledTimes(3);
   });
 });

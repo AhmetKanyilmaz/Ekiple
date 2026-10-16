@@ -53,6 +53,8 @@ create table public.notification_push_deliveries (
   status public.push_delivery_status not null default 'PENDING',
   attempt_count integer not null default 0,
   next_attempt_at timestamptz not null default statement_timestamp(),
+  claim_token uuid,
+  claim_expires_at timestamptz,
   provider_ticket text,
   last_error text,
   created_at timestamptz not null default statement_timestamp(),
@@ -72,12 +74,16 @@ create table public.notification_push_deliveries (
   ),
   constraint notification_push_deliveries_error_length check (
     last_error is null or char_length(last_error) <= 1000
+  ),
+  constraint notification_push_deliveries_claim_state check (
+    (status = 'PROCESSING' and claim_token is not null and claim_expires_at is not null)
+    or (status <> 'PROCESSING' and claim_token is null and claim_expires_at is null)
   )
 );
 
 create index notification_push_deliveries_queue_idx
-on public.notification_push_deliveries (status, next_attempt_at)
-where status in ('PENDING', 'RETRY');
+on public.notification_push_deliveries (status, next_attempt_at, claim_expires_at)
+where status in ('PENDING', 'RETRY', 'PROCESSING');
 
 create table public.shift_attendance_alerts (
   id uuid primary key default gen_random_uuid(),
@@ -402,6 +408,7 @@ begin
       and employee.organization_id = shift.organization_id
       and employee.status = 'ACTIVE'
     where shift.status = 'SCHEDULED'
+      and shift.absence_excused_at is null
       and p_now > shift.planned_start_at
         + make_interval(mins => coalesce((shift.plan_snapshot ->> 'lateToleranceMinutes')::integer, 0))
       and not exists (
@@ -575,7 +582,20 @@ begin
   if found then
     if target_device.user_id <> target_user_id
       or target_device.organization_id <> target_organization_id then
-      raise exception using errcode = '42501', message = 'push token belongs to another user';
+      if target_device.revoked_at is null then
+        raise exception using errcode = '42501', message = 'push token belongs to another user';
+      end if;
+      update public.push_devices
+      set expo_push_token = 'revoked:' || target_device.id::text
+      where id = target_device.id;
+      insert into public.push_devices (
+        organization_id, user_id, platform, expo_push_token, device_label
+      ) values (
+        target_organization_id, target_user_id,
+        p_platform::public.push_device_platform, p_expo_push_token,
+        nullif(btrim(p_device_label), '')
+      ) returning id into target_device.id;
+      return target_device.id;
     end if;
     update public.push_devices
     set platform = p_platform::public.push_device_platform,
@@ -607,6 +627,13 @@ begin
   if not found then
     raise exception using errcode = 'P0002', message = 'push device not found';
   end if;
+  update public.notification_push_deliveries
+  set status = 'FAILED',
+      last_error = 'DEVICE_REVOKED',
+      claim_token = null,
+      claim_expires_at = null
+  where push_device_id = p_device_id
+    and status in ('PENDING', 'RETRY', 'PROCESSING');
 end;
 $$;
 
@@ -632,28 +659,74 @@ begin
     on membership.organization_id = notification.organization_id
     and membership.user_id = notification.recipient_user_id
     and membership.status = 'ACTIVE'
+  where notification.created_at >= device.created_at
+    and notification.read_at is null
   on conflict (notification_id, push_device_id) do nothing;
+
+  update public.notification_push_deliveries delivery
+  set status = 'FAILED',
+      last_error = case
+        when device.revoked_at is not null then 'DEVICE_REVOKED'
+        when notification.read_at is not null then 'NOTIFICATION_READ'
+        when notification.notification_type = 'SHIFT_REMINDER' then 'REMINDER_EXPIRED'
+        else 'MEMBERSHIP_INACTIVE'
+      end,
+      claim_token = null,
+      claim_expires_at = null
+  from public.push_devices device, public.notifications notification
+  where delivery.push_device_id = device.id
+    and delivery.notification_id = notification.id
+    and delivery.status in ('PENDING', 'RETRY', 'PROCESSING')
+    and (
+      device.revoked_at is not null
+      or notification.read_at is not null
+      or not exists (
+        select 1 from public.organization_memberships membership
+        where membership.organization_id = delivery.organization_id
+          and membership.user_id = device.user_id
+          and membership.status = 'ACTIVE'
+      )
+      or (
+        notification.notification_type = 'SHIFT_REMINDER'
+        and not exists (
+          select 1 from public.shift_assignments shift
+          where shift.id::text = notification.payload ->> 'shiftAssignmentId'
+            and shift.organization_id = notification.organization_id
+            and shift.status = 'SCHEDULED'
+            and shift.planned_start_at > statement_timestamp()
+        )
+      )
+    );
 
   with claimable as (
     select delivery.id
     from public.notification_push_deliveries delivery
-    where delivery.status in ('PENDING', 'RETRY')
-      and delivery.next_attempt_at <= statement_timestamp()
-    order by delivery.next_attempt_at, delivery.created_at
+    where (
+        delivery.status in ('PENDING', 'RETRY')
+        and delivery.next_attempt_at <= statement_timestamp()
+      ) or (
+        delivery.status = 'PROCESSING'
+        and delivery.claim_expires_at <= statement_timestamp()
+      )
+    order by coalesce(delivery.claim_expires_at, delivery.next_attempt_at), delivery.created_at
     for update skip locked
     limit p_limit
   ), claimed as (
     update public.notification_push_deliveries delivery
     set status = 'PROCESSING',
-        attempt_count = delivery.attempt_count + 1
+        attempt_count = delivery.attempt_count + 1,
+        claim_token = gen_random_uuid(),
+        claim_expires_at = statement_timestamp() + interval '2 minutes'
     from claimable
     where delivery.id = claimable.id
-    returning delivery.id, delivery.notification_id, delivery.push_device_id
+    returning delivery.id, delivery.notification_id, delivery.push_device_id,
+      delivery.claim_token
   )
   select coalesce(
     jsonb_agg(
       jsonb_build_object(
         'deliveryId', claimed.id,
+        'claimToken', claimed.claim_token,
         'expoPushToken', device.expo_push_token,
         'title', notification.title,
         'body', notification.body,
@@ -672,6 +745,7 @@ $$;
 
 create or replace function public.record_push_delivery_result(
   p_delivery_id uuid,
+  p_claim_token uuid,
   p_status text,
   p_provider_ticket text,
   p_error_code text,
@@ -689,25 +763,53 @@ begin
   from public.notification_push_deliveries
   where id = p_delivery_id
   for update;
-  if target_delivery.id is null or target_delivery.status <> 'PROCESSING' then
+  if target_delivery.id is null
+    or target_delivery.status <> 'PROCESSING'
+    or target_delivery.claim_token is distinct from p_claim_token then
     raise exception using errcode = '23514', message = 'delivery is not processing';
   end if;
 
   update public.notification_push_deliveries
-  set status = p_status::public.push_delivery_status,
+  set status = case
+        when p_status = 'RETRY' and target_delivery.attempt_count >= 10
+          then 'FAILED'::public.push_delivery_status
+        else p_status::public.push_delivery_status
+      end,
       provider_ticket = left(p_provider_ticket, 500),
-      last_error = left(p_error_code, 1000),
+      last_error = left(
+        case
+          when p_status = 'RETRY' and target_delivery.attempt_count >= 10
+            then coalesce(p_error_code || ':', '') || 'MAX_RETRIES'
+          else p_error_code
+        end,
+        1000
+      ),
       next_attempt_at = case
-        when p_status = 'RETRY' then statement_timestamp()
-          + make_interval(secs => least(3600, 30 * power(2, greatest(target_delivery.attempt_count - 1, 0))::integer))
+        when p_status = 'RETRY' and target_delivery.attempt_count < 10
+          then statement_timestamp() + make_interval(
+            secs => least(
+              3600::numeric,
+              30::numeric * power(2::numeric, least(greatest(target_delivery.attempt_count - 1, 0), 7))
+            )::integer
+          )
         else next_attempt_at
-      end
+      end,
+      claim_token = null,
+      claim_expires_at = null
   where id = p_delivery_id;
 
   if p_invalid_token then
     update public.push_devices
     set revoked_at = coalesce(revoked_at, statement_timestamp())
     where id = target_delivery.push_device_id;
+    update public.notification_push_deliveries
+    set status = 'FAILED',
+        last_error = 'DEVICE_REVOKED',
+        claim_token = null,
+        claim_expires_at = null
+    where push_device_id = target_delivery.push_device_id
+      and id <> p_delivery_id
+      and status in ('PENDING', 'RETRY', 'PROCESSING');
   end if;
 end;
 $$;
@@ -715,8 +817,8 @@ $$;
 revoke all on function public.register_push_device(text, text, text) from public, anon;
 revoke all on function public.revoke_push_device(uuid) from public, anon;
 revoke all on function public.claim_push_deliveries(integer) from public, anon, authenticated;
-revoke all on function public.record_push_delivery_result(uuid, text, text, text, boolean) from public, anon, authenticated;
+revoke all on function public.record_push_delivery_result(uuid, uuid, text, text, text, boolean) from public, anon, authenticated;
 grant execute on function public.register_push_device(text, text, text) to authenticated;
 grant execute on function public.revoke_push_device(uuid) to authenticated;
 grant execute on function public.claim_push_deliveries(integer) to service_role;
-grant execute on function public.record_push_delivery_result(uuid, text, text, text, boolean) to service_role;
+grant execute on function public.record_push_delivery_result(uuid, uuid, text, text, text, boolean) to service_role;

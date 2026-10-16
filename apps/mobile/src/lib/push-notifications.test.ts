@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 
 import {
+  disablePushNotifications,
   enablePushNotifications,
   resolveNotificationTarget,
   type PushNotificationDependencies,
@@ -17,17 +18,19 @@ function dependencies(
     isPhysicalDevice: true,
     platform: "IOS",
     projectId: "4ce18338-f8ef-4387-a227-33c5d8e83b63",
-    registerDevice: vi.fn().mockResolvedValue(undefined),
+    registerDevice: vi.fn().mockResolvedValue({ id: "device-1" }),
     requestPermission: vi.fn().mockResolvedValue("granted"),
+    saveDeviceId: vi.fn(),
     ...overrides,
   };
 }
 
 describe("enablePushNotifications", () => {
   test("registers a physical device after the user grants permission", async () => {
-    const registerDevice = vi.fn().mockResolvedValue(undefined);
+    const registerDevice = vi.fn().mockResolvedValue({ id: "device-1" });
+    const saveDeviceId = vi.fn();
     const result = await enablePushNotifications(
-      dependencies({ registerDevice }),
+      dependencies({ registerDevice, saveDeviceId }),
     );
 
     expect(result).toBe("enabled");
@@ -36,6 +39,7 @@ describe("enablePushNotifications", () => {
       expoPushToken: "ExpoPushToken[test_token]",
       platform: "IOS",
     });
+    expect(saveDeviceId).toHaveBeenCalledWith("device-1");
   });
 
   test("returns denied without requesting a token when permission is denied", async () => {
@@ -82,6 +86,36 @@ describe("enablePushNotifications", () => {
   });
 });
 
+describe("disablePushNotifications", () => {
+  test("revokes the saved registration before clearing it during logout", async () => {
+    const revokeDevice = vi.fn().mockResolvedValue(undefined);
+    const clearDeviceId = vi.fn();
+
+    await expect(
+      disablePushNotifications({
+        clearDeviceId,
+        loadDeviceId: () => "device-1",
+        revokeDevice,
+      }),
+    ).resolves.toBe("disabled");
+    expect(revokeDevice).toHaveBeenCalledWith("device-1");
+    expect(clearDeviceId).toHaveBeenCalledOnce();
+  });
+
+  test("keeps the saved registration when server revocation fails", async () => {
+    const clearDeviceId = vi.fn();
+
+    await expect(
+      disablePushNotifications({
+        clearDeviceId,
+        loadDeviceId: () => "device-1",
+        revokeDevice: vi.fn().mockRejectedValue(new Error("offline")),
+      }),
+    ).resolves.toBe("failed");
+    expect(clearDeviceId).not.toHaveBeenCalled();
+  });
+});
+
 describe("resolveNotificationTarget", () => {
   test.each([
     [{ target: "shift", shiftAssignmentId: "shift-1" }, "shifts"],
@@ -100,5 +134,14 @@ describe("resolveNotificationTarget", () => {
       resolveNotificationTarget({ target: "payroll", secret: "hidden" }),
     ).toBe("notifications");
     expect(resolveNotificationTarget(null)).toBe("notifications");
+  });
+
+  test("routes existing production payloads that predate the target field", () => {
+    expect(resolveNotificationTarget({ shiftAssignmentId: "shift-1" })).toBe(
+      "shifts",
+    );
+    expect(resolveNotificationTarget({ leaveRequestId: "leave-1" })).toBe(
+      "requests",
+    );
   });
 });

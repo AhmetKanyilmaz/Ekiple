@@ -3,8 +3,10 @@ import { StyleSheet } from "react-native";
 import { colors, fonts } from "../../ui/tokens";
 
 export const palette = {
-  green: colors.spruce,
-  emerald: colors.signal,
+  primary: colors.brand,
+  accent: colors.accent,
+  green: colors.brand,
+  emerald: colors.accent,
   background: colors.canvas,
   card: colors.surface,
   border: colors.line,
@@ -18,7 +20,7 @@ export const ui = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.background },
   content: { padding: 20, paddingBottom: 32 },
   eyebrow: {
-    color: palette.emerald,
+    color: palette.accent,
     fontFamily: fonts.bold,
     fontSize: 12,
     fontWeight: "800",
@@ -75,7 +77,7 @@ export const ui = StyleSheet.create({
   },
   primaryButton: {
     alignItems: "center",
-    backgroundColor: palette.green,
+    backgroundColor: palette.primary,
     borderRadius: 13,
     justifyContent: "center",
     marginTop: 14,

@@ -6,6 +6,7 @@ import { ApiProblem } from "../api/problem";
 import { sendExpoPushBatch, type ExpoPushMessage } from "./expo-push";
 
 const claimedDeliverySchema = z.object({
+  claimToken: z.string().uuid(),
   deliveryId: z.string().uuid(),
   expoPushToken: z.string(),
   title: z.string(),
@@ -38,18 +39,29 @@ export async function deliverPendingPushNotifications(
   const batch = await sendExpoPushBatch(messages, fetchImpl);
   if (batch.status === "DISABLED") return emptyResult("DISABLED" as const);
 
-  for (const outcome of batch.outcomes) {
-    const { error: recordError } = await supabase.rpc(
-      "record_push_delivery_result",
-      {
-        p_delivery_id: outcome.deliveryId,
-        p_status: outcome.status,
-        p_provider_ticket: outcome.providerTicket ?? null,
-        p_error_code: outcome.errorCode ?? null,
-        p_invalid_token: outcome.invalidToken ?? false,
-      },
-    );
-    if (recordError) throw new ApiProblem("INTERNAL_ERROR", 500);
+  const claimsByDeliveryId = new Map(
+    claimed.data.map((delivery) => [delivery.deliveryId, delivery.claimToken]),
+  );
+  const recordResults = await Promise.allSettled(
+    batch.outcomes.map(async (outcome) => {
+      const claimToken = claimsByDeliveryId.get(outcome.deliveryId);
+      if (!claimToken) throw new ApiProblem("INTERNAL_ERROR", 500);
+      const { error: recordError } = await supabase.rpc(
+        "record_push_delivery_result",
+        {
+          p_claim_token: claimToken,
+          p_delivery_id: outcome.deliveryId,
+          p_status: outcome.status,
+          p_provider_ticket: outcome.providerTicket ?? null,
+          p_error_code: outcome.errorCode ?? null,
+          p_invalid_token: outcome.invalidToken ?? false,
+        },
+      );
+      if (recordError) throw new ApiProblem("INTERNAL_ERROR", 500);
+    }),
+  );
+  if (recordResults.some((result) => result.status === "rejected")) {
+    throw new ApiProblem("INTERNAL_ERROR", 500);
   }
 
   return {

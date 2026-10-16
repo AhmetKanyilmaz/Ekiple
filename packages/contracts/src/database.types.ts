@@ -923,6 +923,8 @@ export type Database = {
       notification_push_deliveries: {
         Row: {
           attempt_count: number;
+          claim_expires_at: string | null;
+          claim_token: string | null;
           created_at: string;
           id: string;
           last_error: string | null;
@@ -936,6 +938,8 @@ export type Database = {
         };
         Insert: {
           attempt_count?: number;
+          claim_expires_at?: string | null;
+          claim_token?: string | null;
           created_at?: string;
           id?: string;
           last_error?: string | null;
@@ -949,6 +953,8 @@ export type Database = {
         };
         Update: {
           attempt_count?: number;
+          claim_expires_at?: string | null;
+          claim_token?: string | null;
           created_at?: string;
           id?: string;
           last_error?: string | null;
@@ -1711,6 +1717,7 @@ export type Database = {
       };
       record_push_delivery_result: {
         Args: {
+          p_claim_token: string;
           p_delivery_id: string;
           p_error_code: string | null;
           p_invalid_token: boolean;

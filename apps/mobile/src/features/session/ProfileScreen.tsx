@@ -3,12 +3,14 @@ import {
   type AuthorizationContext,
 } from "@workforce/contracts";
 import { useState } from "react";
-import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, StyleSheet, Text, View } from "react-native";
 
 import { supabase } from "../../lib/supabase";
+import { disablePushNotifications } from "../../lib/push-notifications";
 import { Icon } from "../../ui/Icon";
 import { InfoRow } from "../../ui/InfoRow";
 import { PressableSurface } from "../../ui/PressableSurface";
+import { PasswordInput } from "../../ui/PasswordInput";
 import { StatusBadge } from "../../ui/StatusBadge";
 import { colors, fonts } from "../../ui/tokens";
 import { palette, ui } from "./ui";
@@ -62,9 +64,26 @@ export function ProfileScreen({
       {
         text: "Çıkış yap",
         style: "destructive",
-        onPress: () => void supabase.auth.signOut(),
+        onPress: () => void signOutSafely(),
       },
     ]);
+  }
+
+  async function signOutSafely() {
+    setPending(true);
+    const pushResult = await disablePushNotifications();
+    if (pushResult === "failed") {
+      setPending(false);
+      setMessage(
+        "Güvenli çıkış için telefon bildirim kaydı kaldırılamadı. Bağlantınızı kontrol edip tekrar deneyin.",
+      );
+      return;
+    }
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      setPending(false);
+      setMessage("Çıkış yapılamadı. Biraz sonra tekrar deneyin.");
+    }
   }
 
   const displayName =
@@ -125,24 +144,24 @@ export function ProfileScreen({
         <Text style={ui.muted}>
           Yeni parolanız büyük-küçük harf, rakam ve sembol içermelidir.
         </Text>
-        <TextInput
+        <PasswordInput
           accessibilityLabel="Yeni parola"
           autoCapitalize="none"
           autoComplete="new-password"
           onChangeText={setPassword}
           placeholder="Yeni parola"
-          secureTextEntry
-          style={[ui.input, { marginTop: 14 }]}
+          containerStyle={{ marginTop: 14 }}
+          editable={!pending}
           value={password}
         />
-        <TextInput
+        <PasswordInput
           accessibilityLabel="Yeni parola tekrarı"
           autoCapitalize="none"
           autoComplete="new-password"
           onChangeText={setConfirmation}
           placeholder="Yeni parola (tekrar)"
-          secureTextEntry
-          style={[ui.input, { marginTop: 10 }]}
+          containerStyle={{ marginTop: 10 }}
+          editable={!pending}
           value={confirmation}
         />
         {message ? (
@@ -183,7 +202,9 @@ export function ProfileScreen({
 const styles = StyleSheet.create({
   identityCard: {
     alignItems: "center",
-    backgroundColor: palette.green,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
     borderRadius: 22,
     flexDirection: "row",
     marginTop: 18,
@@ -191,25 +212,25 @@ const styles = StyleSheet.create({
   },
   largeAvatar: {
     alignItems: "center",
-    backgroundColor: "#d1fae5",
+    backgroundColor: "#dbeafe",
     borderRadius: 28,
     height: 56,
     justifyContent: "center",
     width: 56,
   },
   largeAvatarText: {
-    color: palette.green,
+    color: palette.primary,
     fontFamily: fonts.bold,
     fontSize: 22,
   },
   identityText: { flex: 1, marginLeft: 14 },
-  name: { color: "#fff", fontFamily: fonts.bold, fontSize: 19 },
+  name: { color: colors.ink, fontFamily: fonts.bold, fontSize: 19 },
   role: {
-    color: "#a7f3d0",
+    color: colors.accent,
     fontFamily: fonts.semibold,
     fontSize: 13,
     marginTop: 3,
   },
-  organization: { color: "#d1fae5", fontSize: 12, marginTop: 3 },
+  organization: { color: colors.muted, fontSize: 12, marginTop: 3 },
   signOutContent: { alignItems: "center", flexDirection: "row", gap: 8 },
 });

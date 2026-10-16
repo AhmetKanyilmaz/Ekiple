@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(16);
 
 insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at)
 select
@@ -9,7 +9,7 @@ select
   'shift-monitor-' || value || '@test.invalid',
   '{}'::jsonb,
   statement_timestamp()
-from generate_series(1, 9) value;
+from generate_series(1, 10) value;
 
 insert into public.organizations (id, name, created_by) values
   ('b2000000-0000-4000-8000-000000000001', 'Shift Monitor Org', 'b1000000-0000-4000-8000-000000000001');
@@ -23,7 +23,7 @@ select
        when value = 2 then 'MANAGER'::public.membership_role
        else 'EMPLOYEE'::public.membership_role end,
   'ACTIVE', statement_timestamp()
-from generate_series(1, 9) value;
+from generate_series(1, 10) value;
 
 insert into public.branches (id, organization_id, name, created_by) values
   ('b4000000-0000-4000-8000-000000000001', 'b2000000-0000-4000-8000-000000000001', 'Monitor Branch', 'b1000000-0000-4000-8000-000000000001');
@@ -49,7 +49,7 @@ select
   case when value = 9 then 'INACTIVE'::public.employee_status else 'ACTIVE'::public.employee_status end,
   case when value = 9 then '2026-10-15 12:00:00+03'::timestamptz else null end,
   'b1000000-0000-4000-8000-000000000001'
-from generate_series(3, 9) value;
+from generate_series(3, 10) value;
 
 insert into public.employee_branch_assignments (
   organization_id, employee_id, branch_id, assignment_type, start_date, created_by
@@ -59,20 +59,21 @@ select
   ('b5000000-0000-4000-8000-' || lpad(value::text, 12, '0'))::uuid,
   'b4000000-0000-4000-8000-000000000001', 'PRIMARY', '2026-01-01',
   'b1000000-0000-4000-8000-000000000001'
-from generate_series(3, 9) value;
+from generate_series(3, 10) value;
 
 insert into public.shift_assignments (
   id, organization_id, employee_id, branch_id, planned_local_date,
   planned_start_at, planned_end_at, plan_snapshot, status, cancelled_at,
-  cancelled_by, created_by
+  cancelled_by, absence_excused_at, absence_excused_by, created_by
 ) values
-  ('b6000000-0000-4000-8000-000000000003', 'b2000000-0000-4000-8000-000000000001', 'b5000000-0000-4000-8000-000000000003', 'b4000000-0000-4000-8000-000000000001', '2026-10-16', '2026-10-16 10:00:00+03', '2026-10-16 18:00:00+03', '{"name":"Reminder","lateToleranceMinutes":5}'::jsonb, 'SCHEDULED', null, null, 'b1000000-0000-4000-8000-000000000001'),
-  ('b6000000-0000-4000-8000-000000000004', 'b2000000-0000-4000-8000-000000000001', 'b5000000-0000-4000-8000-000000000004', 'b4000000-0000-4000-8000-000000000001', '2026-10-16', '2026-10-16 08:50:00+03', '2026-10-16 17:00:00+03', '{"name":"Late","lateToleranceMinutes":5}'::jsonb, 'SCHEDULED', null, null, 'b1000000-0000-4000-8000-000000000001'),
-  ('b6000000-0000-4000-8000-000000000005', 'b2000000-0000-4000-8000-000000000001', 'b5000000-0000-4000-8000-000000000005', 'b4000000-0000-4000-8000-000000000001', '2026-10-16', '2026-10-16 08:40:00+03', '2026-10-16 17:00:00+03', '{"name":"Cancel","lateToleranceMinutes":5}'::jsonb, 'SCHEDULED', null, null, 'b1000000-0000-4000-8000-000000000001'),
-  ('b6000000-0000-4000-8000-000000000006', 'b2000000-0000-4000-8000-000000000001', 'b5000000-0000-4000-8000-000000000006', 'b4000000-0000-4000-8000-000000000001', '2026-10-16', '2026-10-16 08:30:00+03', '2026-10-16 17:00:00+03', '{"name":"Leave","lateToleranceMinutes":5}'::jsonb, 'SCHEDULED', null, null, 'b1000000-0000-4000-8000-000000000001'),
-  ('b6000000-0000-4000-8000-000000000007', 'b2000000-0000-4000-8000-000000000001', 'b5000000-0000-4000-8000-000000000007', 'b4000000-0000-4000-8000-000000000001', '2026-10-16', '2026-10-16 10:01:00+03', '2026-10-16 18:00:00+03', '{"name":"Future","lateToleranceMinutes":5}'::jsonb, 'SCHEDULED', null, null, 'b1000000-0000-4000-8000-000000000001'),
-  ('b6000000-0000-4000-8000-000000000008', 'b2000000-0000-4000-8000-000000000001', 'b5000000-0000-4000-8000-000000000008', 'b4000000-0000-4000-8000-000000000001', '2026-10-16', '2026-10-16 10:00:00+03', '2026-10-16 18:00:00+03', '{"name":"Cancelled","lateToleranceMinutes":5}'::jsonb, 'CANCELLED', '2026-10-16 08:00:00+03', 'b1000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000001'),
-  ('b6000000-0000-4000-8000-000000000009', 'b2000000-0000-4000-8000-000000000001', 'b5000000-0000-4000-8000-000000000009', 'b4000000-0000-4000-8000-000000000001', '2026-10-16', '2026-10-16 10:00:00+03', '2026-10-16 18:00:00+03', '{"name":"Inactive","lateToleranceMinutes":5}'::jsonb, 'SCHEDULED', null, null, 'b1000000-0000-4000-8000-000000000001');
+  ('b6000000-0000-4000-8000-000000000003', 'b2000000-0000-4000-8000-000000000001', 'b5000000-0000-4000-8000-000000000003', 'b4000000-0000-4000-8000-000000000001', '2026-10-16', '2026-10-16 10:00:00+03', '2026-10-16 18:00:00+03', '{"name":"Reminder","lateToleranceMinutes":5}'::jsonb, 'SCHEDULED', null, null, null, null, 'b1000000-0000-4000-8000-000000000001'),
+  ('b6000000-0000-4000-8000-000000000004', 'b2000000-0000-4000-8000-000000000001', 'b5000000-0000-4000-8000-000000000004', 'b4000000-0000-4000-8000-000000000001', '2026-10-16', '2026-10-16 08:50:00+03', '2026-10-16 17:00:00+03', '{"name":"Late","lateToleranceMinutes":5}'::jsonb, 'SCHEDULED', null, null, null, null, 'b1000000-0000-4000-8000-000000000001'),
+  ('b6000000-0000-4000-8000-000000000005', 'b2000000-0000-4000-8000-000000000001', 'b5000000-0000-4000-8000-000000000005', 'b4000000-0000-4000-8000-000000000001', '2026-10-16', '2026-10-16 08:40:00+03', '2026-10-16 17:00:00+03', '{"name":"Cancel","lateToleranceMinutes":5}'::jsonb, 'SCHEDULED', null, null, null, null, 'b1000000-0000-4000-8000-000000000001'),
+  ('b6000000-0000-4000-8000-000000000006', 'b2000000-0000-4000-8000-000000000001', 'b5000000-0000-4000-8000-000000000006', 'b4000000-0000-4000-8000-000000000001', '2026-10-16', '2026-10-16 08:30:00+03', '2026-10-16 17:00:00+03', '{"name":"Leave","lateToleranceMinutes":5}'::jsonb, 'SCHEDULED', null, null, null, null, 'b1000000-0000-4000-8000-000000000001'),
+  ('b6000000-0000-4000-8000-000000000007', 'b2000000-0000-4000-8000-000000000001', 'b5000000-0000-4000-8000-000000000007', 'b4000000-0000-4000-8000-000000000001', '2026-10-16', '2026-10-16 10:01:00+03', '2026-10-16 18:00:00+03', '{"name":"Future","lateToleranceMinutes":5}'::jsonb, 'SCHEDULED', null, null, null, null, 'b1000000-0000-4000-8000-000000000001'),
+  ('b6000000-0000-4000-8000-000000000008', 'b2000000-0000-4000-8000-000000000001', 'b5000000-0000-4000-8000-000000000008', 'b4000000-0000-4000-8000-000000000001', '2026-10-16', '2026-10-16 10:00:00+03', '2026-10-16 18:00:00+03', '{"name":"Cancelled","lateToleranceMinutes":5}'::jsonb, 'CANCELLED', '2026-10-16 08:00:00+03', 'b1000000-0000-4000-8000-000000000001', null, null, 'b1000000-0000-4000-8000-000000000001'),
+  ('b6000000-0000-4000-8000-000000000009', 'b2000000-0000-4000-8000-000000000001', 'b5000000-0000-4000-8000-000000000009', 'b4000000-0000-4000-8000-000000000001', '2026-10-16', '2026-10-16 10:00:00+03', '2026-10-16 18:00:00+03', '{"name":"Inactive","lateToleranceMinutes":5}'::jsonb, 'SCHEDULED', null, null, null, null, 'b1000000-0000-4000-8000-000000000001'),
+  ('b6000000-0000-4000-8000-000000000010', 'b2000000-0000-4000-8000-000000000001', 'b5000000-0000-4000-8000-000000000010', 'b4000000-0000-4000-8000-000000000001', '2026-10-16', '2026-10-16 08:20:00+03', '2026-10-16 17:00:00+03', '{"name":"Excused","lateToleranceMinutes":5}'::jsonb, 'SCHEDULED', null, null, '2026-10-15 12:00:00+03', 'b1000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000001');
 
 insert into public.leave_requests (
   organization_id, employee_id, branch_id, leave_type, start_date, end_date,
@@ -160,6 +161,11 @@ select is(
   (select count(*) from public.shift_attendance_alerts where employee_id = 'b5000000-0000-4000-8000-000000000006'),
   0::bigint,
   'approved leave prevents an alert'
+);
+select is(
+  (select count(*) from public.shift_attendance_alerts where employee_id = 'b5000000-0000-4000-8000-000000000010'),
+  0::bigint,
+  'an absence excused before detection prevents an alert'
 );
 select is(
   (select count(*) from public.notifications where recipient_user_id = 'b1000000-0000-4000-8000-000000000009' and notification_type = 'SHIFT_REMINDER'),
