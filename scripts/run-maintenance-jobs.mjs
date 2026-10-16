@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 export const DEFAULT_JOB_PATHS = [
   "/api/internal/jobs/missing-checkouts",
   "/api/internal/jobs/shift-monitor",
+  "/api/internal/jobs/push-delivery",
 ];
 
 export async function runMaintenanceJobs({

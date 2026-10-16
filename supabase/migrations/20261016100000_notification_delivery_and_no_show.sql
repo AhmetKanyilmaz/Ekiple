@@ -540,3 +540,183 @@ for each row execute function private.resolve_shift_alert_on_shift_change();
 create trigger leave_requests_resolve_shift_alert
 after insert or update of status on public.leave_requests
 for each row execute function private.resolve_shift_alert_on_leave_approval();
+
+create or replace function public.register_push_device(
+  p_expo_push_token text,
+  p_platform text,
+  p_device_label text
+)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  target_user_id uuid := (select auth.uid());
+  target_organization_id uuid;
+  target_device public.push_devices%rowtype;
+begin
+  if p_platform not in ('IOS', 'ANDROID')
+    or p_expo_push_token !~ '^(Exponent|Expo)PushToken\[[A-Za-z0-9_-]+\]$'
+    or char_length(p_expo_push_token) > 255
+    or (p_device_label is not null and char_length(btrim(p_device_label)) not between 1 and 120) then
+    raise exception using errcode = '22023', message = 'invalid push device';
+  end if;
+
+  select membership.organization_id into target_organization_id
+  from public.organization_memberships membership
+  where membership.user_id = target_user_id
+    and membership.status = 'ACTIVE';
+  if target_organization_id is null then
+    raise exception using errcode = '42501', message = 'active membership required';
+  end if;
+
+  select * into target_device
+  from public.push_devices device
+  where device.expo_push_token = p_expo_push_token
+  for update;
+
+  if found then
+    if target_device.user_id <> target_user_id
+      or target_device.organization_id <> target_organization_id then
+      raise exception using errcode = '42501', message = 'push token belongs to another user';
+    end if;
+    update public.push_devices
+    set platform = p_platform::public.push_device_platform,
+        device_label = nullif(btrim(p_device_label), ''),
+        last_seen_at = statement_timestamp(),
+        revoked_at = null
+    where id = target_device.id;
+    return target_device.id;
+  end if;
+
+  insert into public.push_devices (
+    organization_id, user_id, platform, expo_push_token, device_label
+  ) values (
+    target_organization_id, target_user_id,
+    p_platform::public.push_device_platform, p_expo_push_token,
+    nullif(btrim(p_device_label), '')
+  ) returning id into target_device.id;
+  return target_device.id;
+end;
+$$;
+
+create or replace function public.revoke_push_device(p_device_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  update public.push_devices
+  set revoked_at = coalesce(revoked_at, statement_timestamp())
+  where id = p_device_id
+    and user_id = (select auth.uid());
+  if not found then
+    raise exception using errcode = 'P0002', message = 'push device not found';
+  end if;
+end;
+$$;
+
+create or replace function public.claim_push_deliveries(p_limit integer default 50)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  result jsonb;
+begin
+  if p_limit not between 1 and 100 then
+    raise exception using errcode = '22023', message = 'invalid delivery claim limit';
+  end if;
+
+  insert into public.notification_push_deliveries (
+    organization_id, notification_id, push_device_id
+  )
+  select notification.organization_id, notification.id, device.id
+  from public.notifications notification
+  join public.push_devices device
+    on device.organization_id = notification.organization_id
+    and device.user_id = notification.recipient_user_id
+    and device.revoked_at is null
+  join public.organization_memberships membership
+    on membership.organization_id = notification.organization_id
+    and membership.user_id = notification.recipient_user_id
+    and membership.status = 'ACTIVE'
+  on conflict (notification_id, push_device_id) do nothing;
+
+  with claimable as (
+    select delivery.id
+    from public.notification_push_deliveries delivery
+    where delivery.status in ('PENDING', 'RETRY')
+      and delivery.next_attempt_at <= statement_timestamp()
+    order by delivery.next_attempt_at, delivery.created_at
+    for update skip locked
+    limit p_limit
+  ), claimed as (
+    update public.notification_push_deliveries delivery
+    set status = 'PROCESSING',
+        attempt_count = delivery.attempt_count + 1
+    from claimable
+    where delivery.id = claimable.id
+    returning delivery.id, delivery.notification_id, delivery.push_device_id
+  )
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'deliveryId', claimed.id,
+        'expoPushToken', device.expo_push_token,
+        'title', notification.title,
+        'body', notification.body,
+        'payload', notification.payload
+      ) order by claimed.id
+    ),
+    '[]'::jsonb
+  ) into result
+  from claimed
+  join public.notifications notification on notification.id = claimed.notification_id
+  join public.push_devices device on device.id = claimed.push_device_id;
+
+  return result;
+end;
+$$;
+
+create or replace function public.record_push_delivery_result(
+  p_delivery_id uuid,
+  p_status text,
+  p_provider_ticket text,
+  p_error_code text,
+  p_invalid_token boolean
+)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  target_delivery public.notification_push_deliveries%rowtype;
+begin
+  if p_status not in ('DELIVERED', 'RETRY', 'FAILED') then
+    raise exception using errcode = '22023', message = 'invalid delivery result';
+  end if;
+
+  select * into target_delivery
+  from public.notification_push_deliveries
+  where id = p_delivery_id
+  for update;
+  if target_delivery.id is null or target_delivery.status <> 'PROCESSING' then
+    raise exception using errcode = '23514', message = 'delivery is not processing';
+  end if;
+
+  update public.notification_push_deliveries
+  set status = p_status::public.push_delivery_status,
+      provider_ticket = left(p_provider_ticket, 500),
+      last_error = left(p_error_code, 1000),
+      next_attempt_at = case
+        when p_status = 'RETRY' then statement_timestamp()
+          + make_interval(secs => least(3600, 30 * power(2, greatest(target_delivery.attempt_count - 1, 0))::integer))
+        else next_attempt_at
+      end
+  where id = p_delivery_id;
+
+  if p_invalid_token then
+    update public.push_devices
+    set revoked_at = coalesce(revoked_at, statement_timestamp())
+    where id = target_delivery.push_device_id;
+  end if;
+end;
+$$;
+
+revoke all on function public.register_push_device(text, text, text) from public, anon;
+revoke all on function public.revoke_push_device(uuid) from public, anon;
+revoke all on function public.claim_push_deliveries(integer) from public, anon, authenticated;
+revoke all on function public.record_push_delivery_result(uuid, text, text, text, boolean) from public, anon, authenticated;
+grant execute on function public.register_push_device(text, text, text) to authenticated;
+grant execute on function public.revoke_push_device(uuid) to authenticated;
+grant execute on function public.claim_push_deliveries(integer) to service_role;
+grant execute on function public.record_push_delivery_result(uuid, text, text, text, boolean) to service_role;

@@ -1607,6 +1607,10 @@ export type Database = {
         Args: { p_key_hash: string; p_limit: number; p_window_seconds: number };
         Returns: boolean;
       };
+      claim_push_deliveries: {
+        Args: { p_limit?: number };
+        Returns: Json;
+      };
       configure_qr_entry_point: {
         Args: {
           p_entry_point_id: string;
@@ -1705,6 +1709,16 @@ export type Database = {
         Args: { p_notification_id: string };
         Returns: undefined;
       };
+      record_push_delivery_result: {
+        Args: {
+          p_delivery_id: string;
+          p_error_code: string | null;
+          p_invalid_token: boolean;
+          p_provider_ticket: string | null;
+          p_status: string;
+        };
+        Returns: undefined;
+      };
       register_leave_document: {
         Args: {
           p_file_name: string;
@@ -1712,6 +1726,14 @@ export type Database = {
           p_mime_type: string;
           p_size_bytes: number;
           p_storage_path: string;
+        };
+        Returns: string;
+      };
+      register_push_device: {
+        Args: {
+          p_device_label: string | null;
+          p_expo_push_token: string;
+          p_platform: string;
         };
         Returns: string;
       };
@@ -1745,6 +1767,10 @@ export type Database = {
       run_shift_monitor: {
         Args: { p_now?: string };
         Returns: Json;
+      };
+      revoke_push_device: {
+        Args: { p_device_id: string };
+        Returns: undefined;
       };
       revoke_qr_display: { Args: { p_device_id: string }; Returns: undefined };
       set_employee_active: {

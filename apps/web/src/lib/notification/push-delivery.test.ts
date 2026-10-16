@@ -1,0 +1,78 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { Database } from "@workforce/contracts";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import { deliverPendingPushNotifications } from "./push-delivery";
+
+const originalAccessToken = process.env.EXPO_ACCESS_TOKEN;
+
+afterEach(() => {
+  if (originalAccessToken === undefined) delete process.env.EXPO_ACCESS_TOKEN;
+  else process.env.EXPO_ACCESS_TOKEN = originalAccessToken;
+  vi.restoreAllMocks();
+});
+
+describe("deliverPendingPushNotifications", () => {
+  it("does not claim work when push is disabled", async () => {
+    delete process.env.EXPO_ACCESS_TOKEN;
+    const rpc = vi.fn();
+    const client = { rpc } as unknown as SupabaseClient<Database>;
+
+    await expect(
+      deliverPendingPushNotifications(client, vi.fn<typeof fetch>()),
+    ).resolves.toEqual({
+      status: "DISABLED",
+      claimed: 0,
+      delivered: 0,
+      retry: 0,
+      failed: 0,
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("delivers a claimed notification and records its provider ticket", async () => {
+    process.env.EXPO_ACCESS_TOKEN = "expo-access-token";
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: [
+          {
+            deliveryId: "d1000000-0000-4000-8000-000000000001",
+            expoPushToken: "ExpoPushToken[abc_DEF-123]",
+            title: "Vardiya hatırlatması",
+            body: "Vardiyanız yaklaşıyor.",
+            payload: { target: "shift", shiftAssignmentId: "shift-1" },
+          },
+        ],
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: null, error: null });
+    const client = { rpc } as unknown as SupabaseClient<Database>;
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify({ data: [{ status: "ok", id: "ticket-1" }] }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      );
+
+    await expect(
+      deliverPendingPushNotifications(client, fetchImpl),
+    ).resolves.toEqual({
+      status: "COMPLETED",
+      claimed: 1,
+      delivered: 1,
+      retry: 0,
+      failed: 0,
+    });
+    expect(rpc).toHaveBeenLastCalledWith("record_push_delivery_result", {
+      p_delivery_id: "d1000000-0000-4000-8000-000000000001",
+      p_error_code: null,
+      p_invalid_token: false,
+      p_provider_ticket: "ticket-1",
+      p_status: "DELIVERED",
+    });
+  });
+});
