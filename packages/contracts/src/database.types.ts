@@ -1542,6 +1542,130 @@ export type Database = {
           },
         ];
       };
+      timesheet_periods: {
+        Row: {
+          branch_id: string;
+          closed_at: string | null;
+          closed_by: string | null;
+          created_at: string;
+          created_by: string;
+          current_version: number;
+          id: string;
+          organization_id: string;
+          period_month: string;
+          reopen_reason: string | null;
+          reopened_at: string | null;
+          reopened_by: string | null;
+          status: Database["public"]["Enums"]["timesheet_period_status"];
+          updated_at: string;
+        };
+        Insert: {
+          branch_id: string;
+          closed_at?: string | null;
+          closed_by?: string | null;
+          created_at?: string;
+          created_by: string;
+          current_version?: number;
+          id?: string;
+          organization_id: string;
+          period_month: string;
+          reopen_reason?: string | null;
+          reopened_at?: string | null;
+          reopened_by?: string | null;
+          status?: Database["public"]["Enums"]["timesheet_period_status"];
+          updated_at?: string;
+        };
+        Update: {
+          branch_id?: string;
+          closed_at?: string | null;
+          closed_by?: string | null;
+          created_at?: string;
+          created_by?: string;
+          current_version?: number;
+          id?: string;
+          organization_id?: string;
+          period_month?: string;
+          reopen_reason?: string | null;
+          reopened_at?: string | null;
+          reopened_by?: string | null;
+          status?: Database["public"]["Enums"]["timesheet_period_status"];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "timesheet_periods_branch_tenant_fkey";
+            columns: ["branch_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "branches";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "timesheet_periods_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      timesheet_snapshots: {
+        Row: {
+          content_hash: string;
+          created_at: string;
+          created_by: string;
+          employee_id: string;
+          id: string;
+          organization_id: string;
+          period_id: string;
+          summary: Json;
+          version: number;
+        };
+        Insert: {
+          content_hash: string;
+          created_at?: string;
+          created_by: string;
+          employee_id: string;
+          id?: string;
+          organization_id: string;
+          period_id: string;
+          summary: Json;
+          version: number;
+        };
+        Update: {
+          content_hash?: string;
+          created_at?: string;
+          created_by?: string;
+          employee_id?: string;
+          id?: string;
+          organization_id?: string;
+          period_id?: string;
+          summary?: Json;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "timesheet_snapshots_employee_tenant_fkey";
+            columns: ["employee_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "timesheet_snapshots_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "timesheet_snapshots_period_tenant_fkey";
+            columns: ["period_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "timesheet_periods";
+            referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -1871,6 +1995,7 @@ export type Database = {
       shift_assignment_status: "SCHEDULED" | "CANCELLED";
       shift_attendance_alert_status:
         "NO_SHOW_PENDING" | "ARRIVED_LATE" | "RESOLVED";
+      timesheet_period_status: "OPEN" | "CLOSED";
     };
     CompositeTypes: {
       [_ in never]: never;
