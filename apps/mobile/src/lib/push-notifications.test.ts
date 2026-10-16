@@ -26,7 +26,9 @@ function dependencies(
 describe("enablePushNotifications", () => {
   test("registers a physical device after the user grants permission", async () => {
     const registerDevice = vi.fn().mockResolvedValue(undefined);
-    const result = await enablePushNotifications(dependencies({ registerDevice }));
+    const result = await enablePushNotifications(
+      dependencies({ registerDevice }),
+    );
 
     expect(result).toBe("enabled");
     expect(registerDevice).toHaveBeenCalledWith({
@@ -50,7 +52,9 @@ describe("enablePushNotifications", () => {
   });
 
   test("returns unavailable when the Expo project ID is absent", async () => {
-    const result = await enablePushNotifications(dependencies({ projectId: null }));
+    const result = await enablePushNotifications(
+      dependencies({ projectId: null }),
+    );
 
     expect(result).toBe("unavailable");
   });
@@ -68,7 +72,9 @@ describe("enablePushNotifications", () => {
   test("returns failed when authenticated device registration cannot reach the API", async () => {
     const result = await enablePushNotifications(
       dependencies({
-        registerDevice: vi.fn().mockRejectedValue(new Error("network unavailable")),
+        registerDevice: vi
+          .fn()
+          .mockRejectedValue(new Error("network unavailable")),
       }),
     );
 
@@ -80,16 +86,19 @@ describe("resolveNotificationTarget", () => {
   test.each([
     [{ target: "shift", shiftAssignmentId: "shift-1" }, "shifts"],
     [{ target: "leave", leaveRequestId: "leave-1" }, "requests"],
-    [{ target: "announcement", announcementId: "announcement-1" }, "announcements"],
+    [
+      { target: "announcement", announcementId: "announcement-1" },
+      "announcements",
+    ],
     [{ target: "document", documentId: "document-1" }, "documents"],
   ] as const)("routes %o payloads to %s", (payload, expected) => {
     expect(resolveNotificationTarget(payload)).toBe(expected);
   });
 
   test("routes an unknown or malformed target back to the notification list", () => {
-    expect(resolveNotificationTarget({ target: "payroll", secret: "hidden" })).toBe(
-      "notifications",
-    );
+    expect(
+      resolveNotificationTarget({ target: "payroll", secret: "hidden" }),
+    ).toBe("notifications");
     expect(resolveNotificationTarget(null)).toBe("notifications");
   });
 });

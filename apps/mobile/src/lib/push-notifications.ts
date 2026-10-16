@@ -2,11 +2,7 @@ import type { RegisterPushDeviceInput } from "@workforce/contracts";
 
 export type PushOptInResult = "enabled" | "denied" | "unavailable" | "failed";
 export type NotificationTarget =
-  | "shifts"
-  | "requests"
-  | "announcements"
-  | "documents"
-  | "notifications";
+  "shifts" | "requests" | "announcements" | "documents" | "notifications";
 
 type PermissionStatus = "granted" | "denied" | "undetermined";
 
@@ -62,7 +58,9 @@ export async function enablePushNotifications(
   }
 }
 
-export function resolveNotificationTarget(payload: unknown): NotificationTarget {
+export function resolveNotificationTarget(
+  payload: unknown,
+): NotificationTarget {
   if (!payload || typeof payload !== "object") return "notifications";
   const value = payload as Record<string, unknown>;
   if (value.target === "shift" && typeof value.shiftAssignmentId === "string") {
@@ -71,7 +69,10 @@ export function resolveNotificationTarget(payload: unknown): NotificationTarget 
   if (value.target === "leave" && typeof value.leaveRequestId === "string") {
     return "requests";
   }
-  if (value.target === "announcement" && typeof value.announcementId === "string") {
+  if (
+    value.target === "announcement" &&
+    typeof value.announcementId === "string"
+  ) {
     return "announcements";
   }
   if (value.target === "document" && typeof value.documentId === "string") {
@@ -87,12 +88,16 @@ export async function observeNotificationResponses(
   const initialResponse = Notifications.getLastNotificationResponse();
   if (initialResponse) {
     onTarget(
-      resolveNotificationTarget(initialResponse.notification.request.content.data),
+      resolveNotificationTarget(
+        initialResponse.notification.request.content.data,
+      ),
     );
   }
   const subscription = Notifications.addNotificationResponseReceivedListener(
     (response) => {
-      onTarget(resolveNotificationTarget(response.notification.request.content.data));
+      onTarget(
+        resolveNotificationTarget(response.notification.request.content.data),
+      );
     },
   );
   return () => subscription.remove();
@@ -119,12 +124,18 @@ async function loadExpoDependencies(): Promise<PushNotificationDependencies> {
   return {
     deviceLabel: Device.deviceName,
     getExpoPushToken: async (explicitProjectId) =>
-      (await Notifications.getExpoPushTokenAsync({ projectId: explicitProjectId }))
-        .data,
+      (
+        await Notifications.getExpoPushTokenAsync({
+          projectId: explicitProjectId,
+        })
+      ).data,
     getPermissionStatus: async () =>
-      normalizePermissionStatus((await Notifications.getPermissionsAsync()).status),
+      normalizePermissionStatus(
+        (await Notifications.getPermissionsAsync()).status,
+      ),
     isAndroidExpoGo:
-      ReactNative.Platform.OS === "android" && Constants.appOwnership === "expo",
+      ReactNative.Platform.OS === "android" &&
+      Constants.appOwnership === "expo",
     isPhysicalDevice: Device.isDevice,
     platform,
     projectId: typeof projectId === "string" ? projectId : null,
@@ -135,7 +146,9 @@ async function loadExpoDependencies(): Promise<PushNotificationDependencies> {
       });
     },
     requestPermission: async () =>
-      normalizePermissionStatus((await Notifications.requestPermissionsAsync()).status),
+      normalizePermissionStatus(
+        (await Notifications.requestPermissionsAsync()).status,
+      ),
   };
 }
 
