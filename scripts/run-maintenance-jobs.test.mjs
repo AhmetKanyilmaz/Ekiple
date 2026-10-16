@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { runMaintenanceJobs } from "./run-maintenance-jobs.mjs";
+import {
+  DEFAULT_JOB_PATHS,
+  runMaintenanceJobs,
+} from "./run-maintenance-jobs.mjs";
+
+test("runs every implemented maintenance endpoint", () => {
+  assert.deepEqual(DEFAULT_JOB_PATHS, [
+    "/api/internal/jobs/missing-checkouts",
+    "/api/internal/jobs/shift-monitor",
+  ]);
+});
 
 test("calls configured jobs sequentially with the bearer secret", async () => {
   const calls = [];

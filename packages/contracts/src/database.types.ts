@@ -1742,6 +1742,10 @@ export type Database = {
         };
         Returns: undefined;
       };
+      run_shift_monitor: {
+        Args: { p_now?: string };
+        Returns: Json;
+      };
       revoke_qr_display: { Args: { p_device_id: string }; Returns: undefined };
       set_employee_active: {
         Args: { p_employee_id: string; p_is_active: boolean };

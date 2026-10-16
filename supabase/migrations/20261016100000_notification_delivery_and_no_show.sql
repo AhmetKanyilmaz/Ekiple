@@ -299,3 +299,244 @@ grant update (
 ) on table public.push_devices to authenticated;
 grant delete on table public.push_devices to authenticated;
 grant select on table public.shift_attendance_alerts to authenticated;
+
+create or replace function public.run_shift_monitor(
+  p_now timestamptz default statement_timestamp()
+)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  target_local_date date := (p_now at time zone 'Europe/Istanbul')::date;
+  resolved_count integer := 0;
+  reminder_count integer := 0;
+  no_show_count integer := 0;
+  new_alert_ids uuid[] := array[]::uuid[];
+begin
+  with resolved as (
+    update public.shift_attendance_alerts alert
+    set status = case
+          when exists (
+            select 1 from public.attendance_sessions session
+            where session.shift_assignment_id = alert.shift_assignment_id
+          ) then 'ARRIVED_LATE'::public.shift_attendance_alert_status
+          else 'RESOLVED'::public.shift_attendance_alert_status
+        end,
+        resolved_at = p_now,
+        resolution_reason = case
+          when exists (
+            select 1 from public.attendance_sessions session
+            where session.shift_assignment_id = alert.shift_assignment_id
+          ) then 'EMPLOYEE_CHECKED_IN'
+          else 'SHIFT_CANCELLED_OR_EXCUSED'
+        end
+    from public.shift_assignments shift
+    where alert.shift_assignment_id = shift.id
+      and alert.status = 'NO_SHOW_PENDING'
+      and (
+        exists (
+          select 1 from public.attendance_sessions session
+          where session.shift_assignment_id = alert.shift_assignment_id
+        )
+        or shift.status = 'CANCELLED'
+        or shift.absence_excused_at is not null
+        or exists (
+          select 1 from public.leave_requests leave_request
+          where leave_request.organization_id = alert.organization_id
+            and leave_request.employee_id = alert.employee_id
+            and leave_request.status = 'APPROVED'
+            and shift.planned_local_date between leave_request.start_date and leave_request.end_date
+        )
+      )
+    returning alert.id
+  )
+  select count(*)::integer into resolved_count from resolved;
+
+  with inserted as (
+    insert into public.notifications (
+      organization_id, recipient_user_id, notification_type, title, body,
+      payload, deduplication_key
+    )
+    select
+      shift.organization_id,
+      membership.user_id,
+      'SHIFT_REMINDER'::public.notification_type,
+      'Vardiya hatırlatması',
+      'Vardiyanız 60 dakika sonra başlayacak.',
+      jsonb_build_object(
+        'target', 'shift',
+        'shiftAssignmentId', shift.id,
+        'branchId', shift.branch_id
+      ),
+      'shift-reminder:' || shift.id::text
+    from public.shift_assignments shift
+    join public.employees employee
+      on employee.id = shift.employee_id
+      and employee.organization_id = shift.organization_id
+      and employee.status = 'ACTIVE'
+    join public.organization_memberships membership
+      on membership.id = employee.membership_id
+      and membership.organization_id = shift.organization_id
+      and membership.status = 'ACTIVE'
+    where shift.status = 'SCHEDULED'
+      and shift.planned_start_at > p_now + interval '59 minutes'
+      and shift.planned_start_at <= p_now + interval '60 minutes'
+    on conflict (organization_id, recipient_user_id, deduplication_key) do nothing
+    returning id
+  )
+  select count(*)::integer into reminder_count from inserted;
+
+  with inserted as (
+    insert into public.shift_attendance_alerts (
+      organization_id, shift_assignment_id, employee_id, branch_id, status,
+      detected_at
+    )
+    select
+      shift.organization_id,
+      shift.id,
+      shift.employee_id,
+      shift.branch_id,
+      'NO_SHOW_PENDING',
+      p_now
+    from public.shift_assignments shift
+    join public.employees employee
+      on employee.id = shift.employee_id
+      and employee.organization_id = shift.organization_id
+      and employee.status = 'ACTIVE'
+    where shift.status = 'SCHEDULED'
+      and p_now > shift.planned_start_at
+        + make_interval(mins => coalesce((shift.plan_snapshot ->> 'lateToleranceMinutes')::integer, 0))
+      and not exists (
+        select 1 from public.attendance_sessions session
+        where session.shift_assignment_id = shift.id
+      )
+      and not exists (
+        select 1 from public.leave_requests leave_request
+        where leave_request.organization_id = shift.organization_id
+          and leave_request.employee_id = shift.employee_id
+          and leave_request.status = 'APPROVED'
+          and shift.planned_local_date between leave_request.start_date and leave_request.end_date
+      )
+    on conflict (shift_assignment_id) do nothing
+    returning id
+  )
+  select
+    coalesce(array_agg(id), array[]::uuid[]),
+    count(*)::integer
+  into new_alert_ids, no_show_count
+  from inserted;
+
+  insert into public.notifications (
+    organization_id, recipient_user_id, notification_type, title, body,
+    payload, deduplication_key
+  )
+  select
+    alert.organization_id,
+    membership.user_id,
+    'NO_SHOW'::public.notification_type,
+    'Giriş beklenen çalışan',
+    'Planlanan vardiya başlangıcı geçti ancak giriş kaydı oluşmadı.',
+    jsonb_build_object(
+      'target', 'no-show',
+      'alertId', alert.id,
+      'shiftAssignmentId', alert.shift_assignment_id,
+      'branchId', alert.branch_id
+    ),
+    'no-show:' || alert.shift_assignment_id::text
+  from public.shift_attendance_alerts alert
+  join public.organization_memberships membership
+    on membership.organization_id = alert.organization_id
+    and membership.status = 'ACTIVE'
+  where alert.id = any(new_alert_ids)
+    and (
+      membership.role = 'OWNER'
+      or (
+        membership.role = 'MANAGER'
+        and exists (
+          select 1 from public.manager_branch_assignments assignment
+          where assignment.organization_id = alert.organization_id
+            and assignment.manager_membership_id = membership.id
+            and assignment.branch_id = alert.branch_id
+            and assignment.start_date <= target_local_date
+            and (assignment.end_date is null or assignment.end_date >= target_local_date)
+        )
+      )
+    )
+  on conflict (organization_id, recipient_user_id, deduplication_key) do nothing;
+
+  return jsonb_build_object(
+    'remindersCreated', reminder_count,
+    'noShowsCreated', no_show_count,
+    'alertsResolved', resolved_count
+  );
+end;
+$$;
+
+revoke all on function public.run_shift_monitor(timestamptz) from public, anon, authenticated;
+grant execute on function public.run_shift_monitor(timestamptz) to service_role;
+
+create or replace function private.resolve_shift_alert_on_attendance()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.shift_assignment_id is not null then
+    update public.shift_attendance_alerts
+    set status = 'ARRIVED_LATE',
+        resolved_at = new.check_in_at,
+        resolution_reason = 'EMPLOYEE_CHECKED_IN'
+    where shift_assignment_id = new.shift_assignment_id
+      and status = 'NO_SHOW_PENDING';
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function private.resolve_shift_alert_on_shift_change()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.status = 'CANCELLED' or new.absence_excused_at is not null then
+    update public.shift_attendance_alerts
+    set status = 'RESOLVED',
+        resolved_at = statement_timestamp(),
+        resolution_reason = case
+          when new.status = 'CANCELLED' then 'SHIFT_CANCELLED'
+          else 'ABSENCE_EXCUSED'
+        end
+    where shift_assignment_id = new.id
+      and status = 'NO_SHOW_PENDING';
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function private.resolve_shift_alert_on_leave_approval()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.status = 'APPROVED' and (tg_op = 'INSERT' or old.status is distinct from new.status) then
+    update public.shift_attendance_alerts alert
+    set status = 'RESOLVED',
+        resolved_at = statement_timestamp(),
+        resolution_reason = 'APPROVED_LEAVE'
+    from public.shift_assignments shift
+    where alert.shift_assignment_id = shift.id
+      and alert.organization_id = new.organization_id
+      and alert.employee_id = new.employee_id
+      and alert.status = 'NO_SHOW_PENDING'
+      and shift.planned_local_date between new.start_date and new.end_date;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function private.resolve_shift_alert_on_attendance() from public;
+revoke all on function private.resolve_shift_alert_on_shift_change() from public;
+revoke all on function private.resolve_shift_alert_on_leave_approval() from public;
+
+create trigger attendance_sessions_resolve_shift_alert
+after insert on public.attendance_sessions
+for each row execute function private.resolve_shift_alert_on_attendance();
+
+create trigger shift_assignments_resolve_shift_alert
+after update of status, absence_excused_at on public.shift_assignments
+for each row execute function private.resolve_shift_alert_on_shift_change();
+
+create trigger leave_requests_resolve_shift_alert
+after insert or update of status on public.leave_requests
+for each row execute function private.resolve_shift_alert_on_leave_approval();
