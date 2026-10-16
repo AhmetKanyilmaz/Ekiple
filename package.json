@@ -13,6 +13,8 @@
     "dev:mobile": "pnpm --filter @workforce/mobile dev",
     "dev:mobile:lan": "node scripts/start-mobile-lan.mjs",
     "tunnel:start": "node scripts/start-cloudflare-tunnel.mjs",
+    "jobs:run": "node scripts/run-maintenance-jobs.mjs",
+    "jobs:test": "node --test scripts/run-maintenance-jobs.test.mjs",
     "supabase:start": "supabase start",
     "supabase:stop": "supabase stop",
     "supabase:status": "supabase status",
