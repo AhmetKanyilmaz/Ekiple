@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(38);
 
 insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values
   ('c1000000-0000-4000-8000-000000000001', 'owner-timesheet@test.invalid', '{}'::jsonb, statement_timestamp()),
@@ -33,6 +33,9 @@ insert into public.manager_branch_assignments (organization_id, manager_membersh
 insert into public.employees (id, organization_id, membership_id, full_name, employee_number, employment_start_date, created_by) values
   ('c5000000-0000-4000-8000-000000000001', 'c2000000-0000-4000-8000-000000000001', 'c3000000-0000-4000-8000-000000000004', 'Timesheet Employee', 'TS-001', '2026-01-01', 'c1000000-0000-4000-8000-000000000001');
 
+insert into public.employee_branch_assignments (organization_id, employee_id, branch_id, assignment_type, start_date, created_by) values
+  ('c2000000-0000-4000-8000-000000000001', 'c5000000-0000-4000-8000-000000000001', 'c4000000-0000-4000-8000-000000000001', 'PRIMARY', '2026-01-01', 'c1000000-0000-4000-8000-000000000001');
+
 select has_table('public', 'timesheet_periods', 'timesheet periods table exists');
 select has_table('public', 'timesheet_snapshots', 'timesheet snapshots table exists');
 select enum_has_labels('public', 'timesheet_period_status', array['OPEN', 'CLOSED'], 'period status is explicit');
@@ -49,6 +52,52 @@ insert into public.timesheet_snapshots (
   'c2000000-0000-4000-8000-000000000001', 'c6000000-0000-4000-8000-000000000001', 1,
   'c5000000-0000-4000-8000-000000000001', '{"workedSeconds":28800}'::jsonb, repeat('a', 64),
   'c1000000-0000-4000-8000-000000000001'
+);
+
+insert into public.attendance_sessions (
+  id, organization_id, employee_id, branch_id, state, check_in_at, check_out_at,
+  total_break_seconds, net_work_seconds, is_unscheduled
+) values
+  ('c7000000-0000-4000-8000-000000000001', 'c2000000-0000-4000-8000-000000000001', 'c5000000-0000-4000-8000-000000000001', 'c4000000-0000-4000-8000-000000000001', 'CHECKED_OUT', '2026-09-30 23:30:00+03', '2026-10-01 07:30:00+03', 1800, 27000, true),
+  ('c7000000-0000-4000-8000-000000000002', 'c2000000-0000-4000-8000-000000000001', 'c5000000-0000-4000-8000-000000000001', 'c4000000-0000-4000-8000-000000000001', 'MISSING_CHECKOUT', '2026-11-10 09:00:00+03', null, 0, null, true);
+
+insert into public.shift_assignments (
+  id, organization_id, employee_id, branch_id, planned_local_date,
+  planned_start_at, planned_end_at, plan_snapshot, created_by
+) values (
+  'c7100000-0000-4000-8000-000000000001', 'c2000000-0000-4000-8000-000000000001',
+  'c5000000-0000-4000-8000-000000000001', 'c4000000-0000-4000-8000-000000000001',
+  '2026-09-15', '2026-09-15 09:00:00+03', '2026-09-15 17:00:00+03',
+  '{"name":"Day","expectedBreakMinutes":30,"lateToleranceMinutes":5,"earlyDepartureToleranceMinutes":5}'::jsonb,
+  'c1000000-0000-4000-8000-000000000001'
+);
+
+insert into public.correction_requests (
+  organization_id, employee_id, request_type, attendance_session_id,
+  requested_check_out_at, reason, submitted_by
+) values (
+  'c2000000-0000-4000-8000-000000000001', 'c5000000-0000-4000-8000-000000000001',
+  'MISSING_CHECKOUT', 'c7000000-0000-4000-8000-000000000002',
+  '2026-11-10 17:00:00+03', 'Çıkış saatim eksik', 'c1000000-0000-4000-8000-000000000004'
+);
+
+insert into public.leave_requests (
+  organization_id, employee_id, branch_id, leave_type, start_date, end_date,
+  reason, submitted_by
+) values (
+  'c2000000-0000-4000-8000-000000000001', 'c5000000-0000-4000-8000-000000000001',
+  'c4000000-0000-4000-8000-000000000001', 'ANNUAL', '2026-11-20', '2026-11-20',
+  'Aile ziyareti', 'c1000000-0000-4000-8000-000000000004'
+);
+
+insert into public.leave_requests (
+  organization_id, employee_id, branch_id, leave_type, start_date, end_date,
+  reason, status, submitted_by, reviewed_by, reviewed_at
+) values (
+  'c2000000-0000-4000-8000-000000000001', 'c5000000-0000-4000-8000-000000000001',
+  'c4000000-0000-4000-8000-000000000001', 'ANNUAL', '2026-09-20', '2026-09-20',
+  'Onaylı yıllık izin', 'APPROVED', 'c1000000-0000-4000-8000-000000000004',
+  'c1000000-0000-4000-8000-000000000001', '2026-09-01 09:00:00+03'
 );
 
 set local role authenticated;
@@ -106,6 +155,106 @@ select is(
   (select count(*) from public.audit_logs where resource_type = 'timesheet_periods'),
   2::bigint,
   'period writes are audited'
+);
+
+set local role authenticated;
+set local request.jwt.claim.sub = 'c1000000-0000-4000-8000-000000000001';
+select is(
+  jsonb_array_length(public.preview_timesheet_closure('c4000000-0000-4000-8000-000000000001', '2026-11-01') -> 'blockers'),
+  3,
+  'preview lists all three blocker categories'
+);
+select ok(
+  public.preview_timesheet_closure('c4000000-0000-4000-8000-000000000001', '2026-11-01') -> 'blockers' @> '[{"type":"MISSING_CHECKOUT","count":1}]'::jsonb,
+  'missing checkout blocks closure'
+);
+select ok(
+  public.preview_timesheet_closure('c4000000-0000-4000-8000-000000000001', '2026-11-01') -> 'blockers' @> '[{"type":"PENDING_CORRECTION","count":1}]'::jsonb,
+  'pending correction blocks closure'
+);
+select ok(
+  public.preview_timesheet_closure('c4000000-0000-4000-8000-000000000001', '2026-11-01') -> 'blockers' @> '[{"type":"PENDING_LEAVE","count":1}]'::jsonb,
+  'pending leave blocks closure'
+);
+select throws_ok(
+  $$select public.close_timesheet_period('c4000000-0000-4000-8000-000000000001', '2026-11-01')$$,
+  'P0001', 'TIMESHEET_BLOCKED', 'blocked period cannot close'
+);
+
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = 'c1000000-0000-4000-8000-000000000003';
+select throws_ok(
+  $$select public.close_timesheet_period('c4000000-0000-4000-8000-000000000001', '2026-09-01')$$,
+  '42501', null, 'unassigned manager cannot close period'
+);
+
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = 'c1000000-0000-4000-8000-000000000002';
+select lives_ok(
+  $$select public.close_timesheet_period('c4000000-0000-4000-8000-000000000001', '2026-09-01')$$,
+  'assigned manager can close a clean period with a no-show'
+);
+select is(
+  (select status::text from public.timesheet_periods where branch_id = 'c4000000-0000-4000-8000-000000000001' and period_month = '2026-09-01'),
+  'CLOSED', 'close transitions the period'
+);
+select is(
+  (select current_version from public.timesheet_periods where branch_id = 'c4000000-0000-4000-8000-000000000001' and period_month = '2026-09-01'),
+  1, 'first close creates version one'
+);
+select is(
+  (select count(*) from public.timesheet_snapshots snapshot join public.timesheet_periods period on period.id = snapshot.period_id where period.period_month = '2026-09-01'),
+  1::bigint, 'close freezes one employee summary'
+);
+select matches(
+  (select content_hash from public.timesheet_snapshots snapshot join public.timesheet_periods period on period.id = snapshot.period_id where period.period_month = '2026-09-01'),
+  '^[a-f0-9]{64}$', 'snapshot has a sha-256 hash'
+);
+select is(
+  (select (summary ->> 'workedSeconds')::integer from public.timesheet_snapshots snapshot join public.timesheet_periods period on period.id = snapshot.period_id where period.period_month = '2026-09-01'),
+  27000, 'overnight attendance belongs to its Istanbul local work date'
+);
+select is(
+  (select (summary -> 'leaveDays' ->> 'annual')::numeric from public.timesheet_snapshots snapshot join public.timesheet_periods period on period.id = snapshot.period_id where period.period_month = '2026-09-01'),
+  1::numeric, 'snapshot uses the live report leave-day calculation'
+);
+select lives_ok(
+  $$select public.close_timesheet_period('c4000000-0000-4000-8000-000000000001', '2026-09-01')$$,
+  'repeated close is idempotent'
+);
+select is(
+  (select current_version from public.timesheet_periods where branch_id = 'c4000000-0000-4000-8000-000000000001' and period_month = '2026-09-01'),
+  1, 'idempotent close does not create another version'
+);
+select throws_ok(
+  $$select public.reopen_timesheet_period((select id from public.timesheet_periods where branch_id = 'c4000000-0000-4000-8000-000000000001' and period_month = '2026-09-01'), 'Bordro düzeltmesi gerekiyor')$$,
+  '42501', null, 'manager cannot reopen a period'
+);
+
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = 'c1000000-0000-4000-8000-000000000001';
+select lives_ok(
+  $$select public.reopen_timesheet_period((select id from public.timesheet_periods where branch_id = 'c4000000-0000-4000-8000-000000000001' and period_month = '2026-09-01'), 'Bordro düzeltmesi gerekiyor')$$,
+  'owner can reopen with a reason'
+);
+select is(
+  (select status::text from public.timesheet_periods where branch_id = 'c4000000-0000-4000-8000-000000000001' and period_month = '2026-09-01'),
+  'OPEN', 'reopen transitions the period while retaining history'
+);
+select lives_ok(
+  $$select public.close_timesheet_period('c4000000-0000-4000-8000-000000000001', '2026-09-01')$$,
+  'owner can close the reopened period'
+);
+select is(
+  (select current_version from public.timesheet_periods where branch_id = 'c4000000-0000-4000-8000-000000000001' and period_month = '2026-09-01'),
+  2, 're-close creates the next version'
+);
+select is(
+  (select count(*) from public.timesheet_snapshots snapshot join public.timesheet_periods period on period.id = snapshot.period_id where period.period_month = '2026-09-01'),
+  2::bigint, 'old and new snapshot versions are retained'
 );
 
 select * from finish();

@@ -1741,6 +1741,10 @@ export type Database = {
         Args: { p_limit?: number };
         Returns: Json;
       };
+      close_timesheet_period: {
+        Args: { p_branch_id: string; p_period_month: string };
+        Returns: string;
+      };
       configure_qr_entry_point: {
         Args: {
           p_entry_point_id: string;
@@ -1827,6 +1831,10 @@ export type Database = {
         };
         Returns: string;
       };
+      preview_timesheet_closure: {
+        Args: { p_branch_id: string; p_period_month: string };
+        Returns: Json;
+      };
       link_employee_invitation: {
         Args: {
           p_employee_id: string;
@@ -1867,6 +1875,10 @@ export type Database = {
           p_platform: string;
         };
         Returns: string;
+      };
+      reopen_timesheet_period: {
+        Args: { p_period_id: string; p_reason: string };
+        Returns: undefined;
       };
       resolve_attendance_qr_context: {
         Args: { p_entry_point_id: string };
