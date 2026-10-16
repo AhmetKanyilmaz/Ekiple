@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(38);
+select plan(48);
 
 insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values
   ('c1000000-0000-4000-8000-000000000001', 'owner-timesheet@test.invalid', '{}'::jsonb, statement_timestamp()),
@@ -255,6 +255,56 @@ select is(
 select is(
   (select count(*) from public.timesheet_snapshots snapshot join public.timesheet_periods period on period.id = snapshot.period_id where period.period_month = '2026-09-01'),
   2::bigint, 'old and new snapshot versions are retained'
+);
+
+reset role;
+select throws_ok(
+  $$insert into public.attendance_sessions (organization_id, employee_id, branch_id, state, check_in_at, check_out_at, net_work_seconds, is_unscheduled)
+    values ('c2000000-0000-4000-8000-000000000001', 'c5000000-0000-4000-8000-000000000001', 'c4000000-0000-4000-8000-000000000001', 'CHECKED_OUT', '2026-09-05 09:00:00+03', '2026-09-05 17:00:00+03', 28800, true)$$,
+  'P0001', 'PERIOD_CLOSED', 'attendance cannot be inserted into a closed period'
+);
+select throws_ok(
+  $$update public.attendance_sessions set net_work_seconds = 26000 where id = 'c7000000-0000-4000-8000-000000000001'$$,
+  'P0001', 'PERIOD_CLOSED', 'attendance cannot be changed in a closed period'
+);
+select throws_ok(
+  $$insert into public.shift_assignments (organization_id, employee_id, branch_id, planned_local_date, planned_start_at, planned_end_at, plan_snapshot, created_by)
+    values ('c2000000-0000-4000-8000-000000000001', 'c5000000-0000-4000-8000-000000000001', 'c4000000-0000-4000-8000-000000000001', '2026-09-05', '2026-09-05 09:00:00+03', '2026-09-05 17:00:00+03', '{"name":"Late add"}'::jsonb, 'c1000000-0000-4000-8000-000000000001')$$,
+  'P0001', 'PERIOD_CLOSED', 'shift cannot be inserted into a closed period'
+);
+select throws_ok(
+  $$update public.shift_assignments set status = 'CANCELLED', cancelled_at = statement_timestamp(), cancelled_by = 'c1000000-0000-4000-8000-000000000001' where id = 'c7100000-0000-4000-8000-000000000001'$$,
+  'P0001', 'PERIOD_CLOSED', 'shift cannot be cancelled in a closed period'
+);
+select throws_ok(
+  $$insert into public.correction_requests (organization_id, employee_id, request_type, attendance_session_id, requested_check_out_at, reason, submitted_by)
+    values ('c2000000-0000-4000-8000-000000000001', 'c5000000-0000-4000-8000-000000000001', 'TIME_CORRECTION', 'c7000000-0000-4000-8000-000000000001', '2026-10-01 08:00:00+03', 'Saat düzeltmesi', 'c1000000-0000-4000-8000-000000000004')$$,
+  'P0001', 'PERIOD_CLOSED', 'correction cannot target a closed period'
+);
+select throws_ok(
+  $$update public.leave_requests set status = 'CANCELLED', cancelled_by = 'c1000000-0000-4000-8000-000000000001', cancelled_at = statement_timestamp(), cancellation_reason = 'Plan değişti' where start_date = '2026-09-20'$$,
+  'P0001', 'PERIOD_CLOSED', 'approved leave cannot be cancelled in a closed period'
+);
+select throws_ok(
+  $$update public.employee_branch_assignments set end_date = '2026-09-10', ended_by = 'c1000000-0000-4000-8000-000000000001' where employee_id = 'c5000000-0000-4000-8000-000000000001'$$,
+  'P0001', 'PERIOD_CLOSED', 'branch assignment history cannot be changed across a closed period'
+);
+set local role authenticated;
+set local request.jwt.claim.sub = 'c1000000-0000-4000-8000-000000000001';
+select lives_ok(
+  $$select public.reopen_timesheet_period((select id from public.timesheet_periods where branch_id = 'c4000000-0000-4000-8000-000000000001' and period_month = '2026-09-01'), 'Yeni düzeltme gerekli')$$,
+  'owner can reopen before a correction'
+);
+reset role;
+select lives_ok(
+  $$update public.attendance_sessions set net_work_seconds = 26000 where id = 'c7000000-0000-4000-8000-000000000001'$$,
+  'attendance changes are allowed after reopen'
+);
+set local role authenticated;
+set local request.jwt.claim.sub = 'c1000000-0000-4000-8000-000000000001';
+select lives_ok(
+  $$select public.close_timesheet_period('c4000000-0000-4000-8000-000000000001', '2026-09-01')$$,
+  'period can be closed again after the correction'
 );
 
 select * from finish();

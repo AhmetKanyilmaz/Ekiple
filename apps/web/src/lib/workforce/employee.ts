@@ -5,7 +5,7 @@ import type {
 } from "@workforce/contracts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { ApiProblem } from "@/lib/api/problem";
+import { ApiProblem } from "../api/problem";
 
 type AssignmentRow =
   Database["public"]["Tables"]["employee_branch_assignments"]["Row"];
@@ -144,7 +144,12 @@ function mapAssignment(
   };
 }
 
-export function mapWorkforceCommandError(error: { code?: string }) {
+export function mapWorkforceCommandError(error: {
+  code?: string;
+  message?: string;
+}) {
+  if (error.code === "P0001" && error.message?.includes("PERIOD_CLOSED"))
+    return new ApiProblem("PERIOD_CLOSED", 409);
   if (error.code === "23505" || error.code === "23P01") {
     return new ApiProblem("CONFLICT", 409);
   }

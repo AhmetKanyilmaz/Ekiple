@@ -381,3 +381,168 @@ revoke all on function public.reopen_timesheet_period(uuid, text) from public;
 grant execute on function public.preview_timesheet_closure(uuid, date) to authenticated;
 grant execute on function public.close_timesheet_period(uuid, date) to authenticated;
 grant execute on function public.reopen_timesheet_period(uuid, text) to authenticated;
+
+create or replace function private.assert_timesheet_period_open(
+  p_organization_id uuid,
+  p_branch_id uuid,
+  p_local_date date
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (
+    select 1 from public.timesheet_periods period
+    where period.organization_id = p_organization_id
+      and period.branch_id = p_branch_id
+      and period.period_month = date_trunc('month', p_local_date)::date
+      and period.status = 'CLOSED'
+  ) then
+    raise exception using errcode = 'P0001', message = 'PERIOD_CLOSED';
+  end if;
+end;
+$$;
+
+create or replace function private.assert_timesheet_range_open(
+  p_organization_id uuid,
+  p_branch_id uuid,
+  p_start_date date,
+  p_end_date date
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (
+    select 1 from public.timesheet_periods period
+    where period.organization_id = p_organization_id
+      and period.branch_id = p_branch_id
+      and period.status = 'CLOSED'
+      and daterange(period.period_month, (period.period_month + interval '1 month')::date, '[)')
+        && daterange(p_start_date, p_end_date + 1, '[)')
+  ) then
+    raise exception using errcode = 'P0001', message = 'PERIOD_CLOSED';
+  end if;
+end;
+$$;
+
+create or replace function private.guard_attendance_timesheet_period()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'UPDATE' then
+    perform private.assert_timesheet_period_open(old.organization_id, old.branch_id, (old.check_in_at at time zone 'Europe/Istanbul')::date);
+  end if;
+  perform private.assert_timesheet_period_open(new.organization_id, new.branch_id, (new.check_in_at at time zone 'Europe/Istanbul')::date);
+  return new;
+end;
+$$;
+
+create or replace function private.guard_shift_timesheet_period()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'UPDATE' then
+    perform private.assert_timesheet_period_open(old.organization_id, old.branch_id, old.planned_local_date);
+  end if;
+  perform private.assert_timesheet_period_open(new.organization_id, new.branch_id, new.planned_local_date);
+  return new;
+end;
+$$;
+
+create or replace function private.guard_leave_timesheet_period()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'UPDATE' then
+    perform private.assert_timesheet_range_open(old.organization_id, old.branch_id, old.start_date, old.end_date);
+  end if;
+  perform private.assert_timesheet_range_open(new.organization_id, new.branch_id, new.start_date, new.end_date);
+  return new;
+end;
+$$;
+
+create or replace function private.guard_correction_timesheet_period()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  target_branch_id uuid;
+  target_date date;
+begin
+  if new.attendance_session_id is not null then
+    select session.branch_id, (session.check_in_at at time zone 'Europe/Istanbul')::date
+      into target_branch_id, target_date
+    from public.attendance_sessions session
+    where session.id = new.attendance_session_id
+      and session.organization_id = new.organization_id;
+  else
+    select shift.branch_id, shift.planned_local_date into target_branch_id, target_date
+    from public.shift_assignments shift
+    where shift.id = new.shift_assignment_id
+      and shift.organization_id = new.organization_id;
+  end if;
+  if target_branch_id is not null then
+    perform private.assert_timesheet_period_open(new.organization_id, target_branch_id, target_date);
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function private.guard_assignment_timesheet_period()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'UPDATE' then
+    perform private.assert_timesheet_range_open(old.organization_id, old.branch_id, old.start_date, coalesce(old.end_date, '9999-12-30'::date));
+  end if;
+  perform private.assert_timesheet_range_open(new.organization_id, new.branch_id, new.start_date, coalesce(new.end_date, '9999-12-30'::date));
+  return new;
+end;
+$$;
+
+revoke all on function private.assert_timesheet_period_open(uuid, uuid, date) from public;
+revoke all on function private.assert_timesheet_range_open(uuid, uuid, date, date) from public;
+revoke all on function private.guard_attendance_timesheet_period() from public;
+revoke all on function private.guard_shift_timesheet_period() from public;
+revoke all on function private.guard_leave_timesheet_period() from public;
+revoke all on function private.guard_correction_timesheet_period() from public;
+revoke all on function private.guard_assignment_timesheet_period() from public;
+
+create trigger attendance_sessions_guard_closed_period
+before insert or update on public.attendance_sessions
+for each row execute function private.guard_attendance_timesheet_period();
+
+create trigger shift_assignments_guard_closed_period
+before insert or update on public.shift_assignments
+for each row execute function private.guard_shift_timesheet_period();
+
+create trigger leave_requests_guard_closed_period
+before insert or update on public.leave_requests
+for each row execute function private.guard_leave_timesheet_period();
+
+create trigger correction_requests_guard_closed_period
+before insert or update on public.correction_requests
+for each row execute function private.guard_correction_timesheet_period();
+
+create trigger employee_branch_assignments_guard_closed_period
+before insert or update on public.employee_branch_assignments
+for each row execute function private.guard_assignment_timesheet_period();

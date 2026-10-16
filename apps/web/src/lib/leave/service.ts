@@ -5,7 +5,7 @@ import type {
 } from "@workforce/contracts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { ApiProblem } from "@/lib/api/problem";
+import { ApiProblem } from "../api/problem";
 
 export async function listLeaveRequests(
   supabase: SupabaseClient<Database>,
@@ -101,7 +101,9 @@ export async function listLeaveBalances(
   return [...totals.values()];
 }
 
-export function mapLeaveError(error: { code?: string }) {
+export function mapLeaveError(error: { code?: string; message?: string }) {
+  if (error.code === "P0001" && error.message?.includes("PERIOD_CLOSED"))
+    return new ApiProblem("PERIOD_CLOSED", 409);
   if (error.code === "42501") return new ApiProblem("FORBIDDEN", 403);
   if (error.code === "P0002") return new ApiProblem("NOT_FOUND", 404);
   if (["22023", "23514", "23505", "23P01"].includes(error.code ?? ""))
