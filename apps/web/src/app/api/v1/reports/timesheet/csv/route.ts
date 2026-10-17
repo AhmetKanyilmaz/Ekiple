@@ -5,7 +5,7 @@ import { resolveRequestId } from "@/lib/api/request-id";
 import { handleRouteError } from "@/lib/api/response";
 import { loadAuthorizationRequest } from "@/lib/auth/authorization-context";
 import { requireRole } from "@/lib/auth/role";
-import { buildTimesheetSummary } from "@/lib/report/service";
+import { buildTimesheetReport } from "@/lib/report/service";
 import { timesheetToCsv } from "@/lib/report/timesheet-csv";
 
 export const dynamic = "force-dynamic";
@@ -25,15 +25,18 @@ export async function GET(request: Request) {
     const { supabase, authorizationContext } =
       await loadAuthorizationRequest(request);
     requireRole(authorizationContext.membership.role, ["OWNER", "MANAGER"]);
-    const csv = timesheetToCsv(
-      await buildTimesheetSummary(supabase, parsed.data),
-    );
+    const report = await buildTimesheetReport(supabase, parsed.data);
+    const csv = timesheetToCsv(report.rows);
     return new Response(csv, {
       headers: {
         "content-type": "text/csv; charset=utf-8",
         "content-disposition": `attachment; filename="puantaj-${parsed.data.from}-${parsed.data.to}.csv"`,
         "cache-control": "private, no-store",
         "x-request-id": requestId,
+        "x-timesheet-source": report.source,
+        ...(report.period
+          ? { "x-timesheet-version": String(report.period.version) }
+          : {}),
       },
     });
   } catch (error) {

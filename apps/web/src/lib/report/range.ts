@@ -1,4 +1,4 @@
-import { ApiProblem } from "@/lib/api/problem";
+import { ApiProblem } from "../api/problem";
 
 export function validateReportRange(from: string, to: string) {
   const start = new Date(`${from}T00:00:00Z`);

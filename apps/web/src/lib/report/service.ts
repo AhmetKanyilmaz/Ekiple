@@ -1,13 +1,15 @@
-import type {
+import {
+  timesheetSummarySchema,
+  type TimesheetReport,
   Database,
-  LeaveType,
-  ReportQuery,
-  ReportRow,
-  TimesheetSummary,
+  type LeaveType,
+  type ReportQuery,
+  type ReportRow,
+  type TimesheetSummary,
 } from "@workforce/contracts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { ApiProblem } from "@/lib/api/problem";
+import { ApiProblem } from "../api/problem";
 
 import { istanbulDayBounds, validateReportRange } from "./range";
 
@@ -183,7 +185,77 @@ function shiftToAbsenceRow(
   };
 }
 
+type TimesheetReportDependencies = {
+  buildLive: typeof buildLiveTimesheetSummary;
+};
+
+export async function buildTimesheetReport(
+  supabase: SupabaseClient<Database>,
+  query: Pick<ReportQuery, "from" | "to" | "branchId" | "employeeId">,
+  dependencies: TimesheetReportDependencies = {
+    buildLive: buildLiveTimesheetSummary,
+  },
+): Promise<TimesheetReport> {
+  validateReportRange(query.from, query.to);
+  if (!query.branchId || !isFullCalendarMonth(query.from, query.to)) {
+    return {
+      source: "LIVE",
+      period: null,
+      rows: await dependencies.buildLive(supabase, query),
+    };
+  }
+
+  const period = await supabase
+    .from("timesheet_periods")
+    .select("id, current_version, closed_at")
+    .eq("branch_id", query.branchId)
+    .eq("period_month", query.from)
+    .eq("status", "CLOSED")
+    .maybeSingle();
+  if (period.error) throw new ApiProblem("INTERNAL_ERROR", 500);
+  if (!period.data?.closed_at) {
+    return {
+      source: "LIVE",
+      period: null,
+      rows: await dependencies.buildLive(supabase, query),
+    };
+  }
+
+  const snapshots = await supabase
+    .from("timesheet_snapshots")
+    .select("employee_id, summary")
+    .eq("period_id", period.data.id)
+    .eq("version", period.data.current_version);
+  if (snapshots.error) throw new ApiProblem("INTERNAL_ERROR", 500);
+  const rows = snapshots.data
+    .filter(
+      (item) => !query.employeeId || item.employee_id === query.employeeId,
+    )
+    .map((item) => {
+      const parsed = timesheetSummarySchema.safeParse(item.summary);
+      if (!parsed.success) throw new ApiProblem("INTERNAL_ERROR", 500);
+      return parsed.data;
+    })
+    .sort((a, b) => a.employeeName.localeCompare(b.employeeName, "tr"));
+  return {
+    source: "SNAPSHOT",
+    period: {
+      id: period.data.id,
+      version: period.data.current_version,
+      closedAt: period.data.closed_at,
+    },
+    rows,
+  };
+}
+
 export async function buildTimesheetSummary(
+  supabase: SupabaseClient<Database>,
+  query: Pick<ReportQuery, "from" | "to" | "branchId" | "employeeId">,
+): Promise<TimesheetSummary[]> {
+  return (await buildTimesheetReport(supabase, query)).rows;
+}
+
+async function buildLiveTimesheetSummary(
   supabase: SupabaseClient<Database>,
   query: Pick<ReportQuery, "from" | "to" | "branchId" | "employeeId">,
 ): Promise<TimesheetSummary[]> {
@@ -339,6 +411,13 @@ export async function buildTimesheetSummary(
       } satisfies TimesheetSummary;
     })
     .sort((a, b) => a.employeeName.localeCompare(b.employeeName, "tr"));
+}
+
+function isFullCalendarMonth(from: string, to: string) {
+  if (!from.endsWith("-01")) return false;
+  const [year, month] = from.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+  return to === lastDay;
 }
 
 function leaveForDate(leaves: Leave[], employeeId: string, date: string) {

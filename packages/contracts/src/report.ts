@@ -76,6 +76,19 @@ export const timesheetSummarySchema = z.object({
   annualLeaveBalanceDays: z.number(),
 });
 
+export const timesheetReportSchema = z.object({
+  source: z.enum(["LIVE", "SNAPSHOT"]),
+  period: z
+    .object({
+      id: z.string().uuid(),
+      version: z.number().int().positive(),
+      closedAt: z.string().datetime(),
+    })
+    .nullable(),
+  rows: z.array(timesheetSummarySchema),
+});
+
 export type ReportRow = z.infer<typeof reportRowSchema>;
 export type ReportQuery = z.infer<typeof reportQuerySchema>;
 export type TimesheetSummary = z.infer<typeof timesheetSummarySchema>;
+export type TimesheetReport = z.infer<typeof timesheetReportSchema>;
