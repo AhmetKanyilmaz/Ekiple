@@ -586,6 +586,118 @@ export type Database = {
           },
         ];
       };
+      employee_import_batches: {
+        Row: {
+          content_hash: string;
+          created_at: string;
+          created_by: string;
+          id: string;
+          imported_assignments: number;
+          imported_employees: number;
+          organization_id: string;
+          total_rows: number;
+        };
+        Insert: {
+          content_hash: string;
+          created_at?: string;
+          created_by: string;
+          id?: string;
+          imported_assignments: number;
+          imported_employees: number;
+          organization_id: string;
+          total_rows: number;
+        };
+        Update: {
+          content_hash?: string;
+          created_at?: string;
+          created_by?: string;
+          id?: string;
+          imported_assignments?: number;
+          imported_employees?: number;
+          organization_id?: string;
+          total_rows?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "employee_import_batches_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      employee_import_rows: {
+        Row: {
+          assignment_id: string;
+          assignment_start_date: string;
+          assignment_type: Database["public"]["Enums"]["branch_assignment_type"];
+          batch_id: string;
+          branch_id: string;
+          created_at: string;
+          employee_id: string;
+          employee_number: string;
+          id: string;
+          organization_id: string;
+          row_number: number;
+        };
+        Insert: {
+          assignment_id: string;
+          assignment_start_date: string;
+          assignment_type: Database["public"]["Enums"]["branch_assignment_type"];
+          batch_id: string;
+          branch_id: string;
+          created_at?: string;
+          employee_id: string;
+          employee_number: string;
+          id?: string;
+          organization_id: string;
+          row_number: number;
+        };
+        Update: {
+          assignment_id?: string;
+          assignment_start_date?: string;
+          assignment_type?: Database["public"]["Enums"]["branch_assignment_type"];
+          batch_id?: string;
+          branch_id?: string;
+          created_at?: string;
+          employee_id?: string;
+          employee_number?: string;
+          id?: string;
+          organization_id?: string;
+          row_number?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "employee_import_rows_assignment_fkey";
+            columns: ["assignment_id"];
+            isOneToOne: false;
+            referencedRelation: "employee_branch_assignments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "employee_import_rows_batch_fkey";
+            columns: ["batch_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "employee_import_batches";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "employee_import_rows_branch_fkey";
+            columns: ["branch_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "branches";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "employee_import_rows_employee_fkey";
+            columns: ["employee_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
       employee_private_details: {
         Row: {
           created_at: string;
@@ -1743,6 +1855,10 @@ export type Database = {
       };
       close_timesheet_period: {
         Args: { p_branch_id: string; p_period_month: string };
+        Returns: string;
+      };
+      commit_employee_import: {
+        Args: { p_content_hash: string; p_rows: Json };
         Returns: string;
       };
       configure_qr_entry_point: {
