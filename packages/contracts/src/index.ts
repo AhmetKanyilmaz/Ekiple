@@ -2,6 +2,7 @@
 export * from "./api";
 export * from "./attendance";
 export * from "./correction";
+export * from "./employee-import";
 export * from "./auth";
 export * from "./leave";
 export * from "./notification";
