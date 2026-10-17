@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(43);
+select plan(45);
 
 insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values
   ('a1100000-0000-4000-8000-000000000001', 'owner-announcement@test.invalid', '{}'::jsonb, statement_timestamp()),
@@ -88,6 +88,10 @@ select has_function(
 select has_function(
   'public', 'mark_announcement_read', array['uuid'],
   'recipient-scoped read RPC exists'
+);
+select has_function(
+  'public', 'list_managed_announcements', array['uuid'],
+  'management reporting aggregate RPC exists'
 );
 
 insert into public.announcements (
@@ -176,6 +180,10 @@ select lives_ok(
 select is(
   (select count(*) from public.announcement_recipients where announcement_id = current_setting('app.organization_announcement')::uuid),
   1::bigint, 'organization publication freezes only active employees'
+);
+select is(
+  (select recipient_count from public.list_managed_announcements(current_setting('app.organization_announcement')::uuid)),
+  1::bigint, 'management reporting counts recipients in the database'
 );
 select is(
   (select count(*) from public.announcement_recipients where announcement_id = current_setting('app.organization_announcement')::uuid and notification_id is not null),

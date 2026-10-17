@@ -21,6 +21,15 @@ type AnnouncementRow = {
   announcement_recipients: { read_at: string | null }[];
 };
 
+type ManagedAnnouncementRow = Omit<
+  AnnouncementRow,
+  "announcement_branches" | "announcement_recipients"
+> & {
+  branch_ids: string[];
+  recipient_count: number;
+  read_count: number;
+};
+
 const announcementSelection = `
   id,
   title,
@@ -48,7 +57,6 @@ export function assertAnnouncementPublisher(
 
 export function mapAnnouncementRow(
   row: AnnouncementRow,
-  includeCounts: boolean,
   now = new Date(),
 ): Announcement {
   const status = row.withdrawn_at
@@ -71,15 +79,33 @@ export function mapAnnouncementRow(
     withdrawnAt: row.withdrawn_at,
     withdrawalReason: row.withdrawal_reason,
     status,
-    ...(!includeCounts ? { readAt: recipients[0]?.read_at ?? null } : {}),
-    ...(includeCounts
-      ? {
-          recipientCount: recipients.length,
-          readCount: recipients.filter(
-            (recipient) => recipient.read_at !== null,
-          ).length,
-        }
-      : {}),
+    readAt: recipients[0]?.read_at ?? null,
+  };
+}
+
+export function mapManagedAnnouncementRow(
+  row: ManagedAnnouncementRow,
+  now = new Date(),
+): Announcement {
+  const status = row.withdrawn_at
+    ? "WITHDRAWN"
+    : row.expires_at && new Date(row.expires_at).getTime() <= now.getTime()
+      ? "EXPIRED"
+      : "CURRENT";
+
+  return {
+    id: row.id,
+    title: row.title,
+    body: row.body,
+    targetType: row.target_type,
+    branchIds: row.branch_ids ?? [],
+    publishedAt: row.published_at,
+    expiresAt: row.expires_at,
+    withdrawnAt: row.withdrawn_at,
+    withdrawalReason: row.withdrawal_reason,
+    status,
+    recipientCount: Number(row.recipient_count),
+    readCount: Number(row.read_count),
   };
 }
 
@@ -89,7 +115,7 @@ export function projectEmployeeAnnouncementFeed(
   now = new Date(),
 ) {
   return rows
-    .map((row) => mapAnnouncementRow(row, false, now))
+    .map((row) => mapAnnouncementRow(row, now))
     .filter((announcement) => history || announcement.status === "CURRENT")
     .sort((left, right) => {
       const unreadDifference =
@@ -155,6 +181,16 @@ export async function listAnnouncements(
   role: MembershipRole,
   options: { history?: boolean } = {},
 ) {
+  if (role === "OWNER" || role === "MANAGER") {
+    const { data, error } = await supabase.rpc("list_managed_announcements", {
+      p_announcement_id: null,
+    });
+    if (error) throw mapAnnouncementError(error);
+    return (data as ManagedAnnouncementRow[]).map((row) =>
+      mapManagedAnnouncementRow(row),
+    );
+  }
+
   const { data, error } = await supabase
     .from("announcements")
     .select(announcementSelection)
@@ -162,11 +198,7 @@ export async function listAnnouncements(
   if (error) throw mapAnnouncementError(error);
 
   const rows = data as unknown as AnnouncementRow[];
-  const includeCounts = role === "OWNER" || role === "MANAGER";
-  if (!includeCounts) {
-    return projectEmployeeAnnouncementFeed(rows, options.history ?? false);
-  }
-  return rows.map((row) => mapAnnouncementRow(row, true));
+  return projectEmployeeAnnouncementFeed(rows, options.history ?? false);
 }
 
 export async function getAnnouncement(
@@ -174,6 +206,16 @@ export async function getAnnouncement(
   announcementId: string,
   role: MembershipRole,
 ) {
+  if (role === "OWNER" || role === "MANAGER") {
+    const { data, error } = await supabase.rpc("list_managed_announcements", {
+      p_announcement_id: announcementId,
+    });
+    if (error) throw mapAnnouncementError(error);
+    const row = (data as ManagedAnnouncementRow[])[0];
+    if (!row) throw new ApiProblem("NOT_FOUND", 404);
+    return mapManagedAnnouncementRow(row);
+  }
+
   const { data, error } = await supabase
     .from("announcements")
     .select(announcementSelection)
@@ -182,8 +224,5 @@ export async function getAnnouncement(
   if (error) throw mapAnnouncementError(error);
   if (!data) throw new ApiProblem("NOT_FOUND", 404);
 
-  return mapAnnouncementRow(
-    data as unknown as AnnouncementRow,
-    role === "OWNER" || role === "MANAGER",
-  );
+  return mapAnnouncementRow(data as unknown as AnnouncementRow);
 }

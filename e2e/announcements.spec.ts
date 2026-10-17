@@ -65,3 +65,26 @@ test("manager sees only authorized branch targeting and cannot withdraw", async 
     announcement.getByRole("button", { name: "Geri çek" }),
   ).toHaveCount(0);
 });
+
+test("publication network failure keeps the draft and unlocks retry", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.getByLabel("E-posta adresi").fill("owner@demo.local");
+  await page.getByLabel("Parola").fill("CalisanDemo!2026");
+  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await page.waitForURL("**/dashboard", { timeout: 20_000 });
+  await page.getByRole("link", { name: "Duyurular" }).click();
+
+  await page.route("**/api/v1/announcements", (route) => route.abort());
+  await page.getByLabel("Duyuru başlığı").fill("Korunan taslak");
+  await page.getByLabel("Duyuru metni").fill("Ağ hatasında kaybolmamalı.");
+  await page.getByRole("button", { name: "Yayını gözden geçir" }).click();
+  await page.getByRole("button", { name: "Şimdi yayınla" }).click();
+
+  await expect(page.getByRole("status")).toContainText("bağlantı");
+  await expect(page.getByLabel("Duyuru başlığı")).toHaveValue("Korunan taslak");
+  await expect(
+    page.getByRole("button", { name: "Şimdi yayınla" }),
+  ).toBeEnabled();
+});

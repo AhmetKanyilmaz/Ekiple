@@ -13,6 +13,7 @@ import {
   publishAnnouncement,
 } from "@/lib/announcement/service";
 import { loadAuthorizationRequest } from "@/lib/auth/authorization-context";
+import { enforceRateLimit } from "@/lib/qr/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -40,9 +41,10 @@ export async function POST(request: Request) {
   const requestId = resolveRequestId(request.headers);
   try {
     const input = await parseJsonBody(request, createAnnouncementSchema);
-    const { supabase, authorizationContext } =
+    const { supabase, user, authorizationContext } =
       await loadAuthorizationRequest(request);
     assertAnnouncementPublisher(authorizationContext.membership.role, input);
+    await enforceRateLimit(supabase, `announcement-publish:${user.id}`, 5, 60);
     const id = await publishAnnouncement(supabase, input);
     return successResponse({ id }, requestId, 201);
   } catch (error) {

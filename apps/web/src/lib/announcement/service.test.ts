@@ -6,7 +6,8 @@ import { ApiProblem } from "../api/problem";
 import {
   assertAnnouncementPublisher,
   mapAnnouncementError,
-  mapAnnouncementRow,
+  mapManagedAnnouncementRow,
+  listAnnouncements,
   projectEmployeeAnnouncementFeed,
   publishAnnouncement,
   markAnnouncementRead,
@@ -64,9 +65,9 @@ describe("announcement service", () => {
     ).toThrow(ApiProblem);
   });
 
-  it("maps database rows and includes management read counts", () => {
+  it("maps aggregate management counts without depending on embedded recipient rows", () => {
     expect(
-      mapAnnouncementRow(
+      mapManagedAnnouncementRow(
         {
           id: announcementId,
           title: "Duyuru",
@@ -76,13 +77,10 @@ describe("announcement service", () => {
           expires_at: null,
           withdrawn_at: null,
           withdrawal_reason: null,
-          announcement_branches: [{ branch_id: branchId }],
-          announcement_recipients: [
-            { read_at: null },
-            { read_at: "2026-10-17T10:00:00.000Z" },
-          ],
+          branch_ids: [branchId],
+          recipient_count: 1501,
+          read_count: 1200,
         },
-        true,
         new Date("2026-10-17T11:00:00.000Z"),
       ),
     ).toMatchObject({
@@ -90,8 +88,39 @@ describe("announcement service", () => {
       targetType: "BRANCHES",
       branchIds: [branchId],
       status: "CURRENT",
-      recipientCount: 2,
-      readCount: 1,
+      recipientCount: 1501,
+      readCount: 1200,
+    });
+  });
+
+  it("loads management reporting through the aggregate RPC", async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: [
+        {
+          id: announcementId,
+          title: "Duyuru",
+          body: "Duyuru metni",
+          target_type: "ORGANIZATION",
+          published_at: "2026-10-17T09:00:00.000Z",
+          expires_at: null,
+          withdrawn_at: null,
+          withdrawal_reason: null,
+          branch_ids: [],
+          recipient_count: 1501,
+          read_count: 1200,
+        },
+      ],
+      error: null,
+    });
+
+    await expect(
+      listAnnouncements(
+        { rpc } as unknown as SupabaseClient<Database>,
+        "OWNER",
+      ),
+    ).resolves.toMatchObject([{ recipientCount: 1501, readCount: 1200 }]);
+    expect(rpc).toHaveBeenCalledWith("list_managed_announcements", {
+      p_announcement_id: null,
     });
   });
 

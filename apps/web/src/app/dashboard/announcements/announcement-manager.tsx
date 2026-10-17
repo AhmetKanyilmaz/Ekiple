@@ -83,51 +83,65 @@ export function AnnouncementManager({
             branchIds,
             expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
           };
-    const response = await fetch("/api/v1/announcements", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(input),
-    });
-    const result = (await response.json()) as
-      ApiSuccess<{ id: string }> | ApiFailure;
-    setPending(false);
-    if (!response.ok) {
+    try {
+      const response = await fetch("/api/v1/announcements", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(input),
+      });
+      const result = (await response.json()) as
+        ApiSuccess<{ id: string }> | ApiFailure;
+      if (!response.ok) {
+        setMessage(
+          "error" in result && result.error.code === "FORBIDDEN"
+            ? "Seçtiğiniz şubelerden biri için yayın yetkiniz yok."
+            : "Duyuru yayınlanamadı. Alanları kontrol edip tekrar deneyin.",
+        );
+        return;
+      }
+      setTitle("");
+      setBody("");
+      setBranchIds([]);
+      setExpiresAt("");
+      setReviewing(false);
+      setMessage("Duyuru yayınlandı ve alıcıları sabitlendi.");
+      router.refresh();
+    } catch {
       setMessage(
-        "error" in result && result.error.code === "FORBIDDEN"
-          ? "Seçtiğiniz şubelerden biri için yayın yetkiniz yok."
-          : "Duyuru yayınlanamadı. Alanları kontrol edip tekrar deneyin.",
+        "Sunucuyla bağlantı kurulamadı. Taslağınız korundu; tekrar deneyin.",
       );
-      return;
+    } finally {
+      setPending(false);
     }
-    setTitle("");
-    setBody("");
-    setBranchIds([]);
-    setExpiresAt("");
-    setReviewing(false);
-    setMessage("Duyuru yayınlandı ve alıcıları sabitlendi.");
-    router.refresh();
   }
 
   async function withdraw(announcementId: string) {
     setPending(true);
     setMessage(null);
-    const response = await fetch(
-      `/api/v1/announcements/${announcementId}/withdraw`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ reason: withdrawReason }),
-      },
-    );
-    setPending(false);
-    if (!response.ok) {
-      setMessage("Duyuru geri çekilemedi. Gerekçe en az 10 karakter olmalı.");
-      return;
+    try {
+      const response = await fetch(
+        `/api/v1/announcements/${announcementId}/withdraw`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ reason: withdrawReason }),
+        },
+      );
+      if (!response.ok) {
+        setMessage("Duyuru geri çekilemedi. Gerekçe en az 10 karakter olmalı.");
+        return;
+      }
+      setWithdrawId(null);
+      setWithdrawReason("");
+      setMessage("Duyuru geri çekildi; geçmiş kaydı korunuyor.");
+      router.refresh();
+    } catch {
+      setMessage(
+        "Sunucuyla bağlantı kurulamadı. Gerekçeniz korundu; tekrar deneyin.",
+      );
+    } finally {
+      setPending(false);
     }
-    setWithdrawId(null);
-    setWithdrawReason("");
-    setMessage("Duyuru geri çekildi; geçmiş kaydı korunuyor.");
-    router.refresh();
   }
 
   return (

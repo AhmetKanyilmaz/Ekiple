@@ -2119,6 +2119,22 @@ export type Database = {
         Args: { p_announcement_id: string };
         Returns: string;
       };
+      list_managed_announcements: {
+        Args: { p_announcement_id?: string | null };
+        Returns: {
+          body: string;
+          branch_ids: string[];
+          expires_at: string | null;
+          id: string;
+          published_at: string;
+          read_count: number;
+          recipient_count: number;
+          target_type: Database["public"]["Enums"]["announcement_target_type"];
+          title: string;
+          withdrawal_reason: string | null;
+          withdrawn_at: string | null;
+        }[];
+      };
       record_push_delivery_result: {
         Args: {
           p_claim_token: string;

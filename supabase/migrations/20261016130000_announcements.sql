@@ -432,6 +432,80 @@ begin
 end;
 $$;
 
+create or replace function public.list_managed_announcements(
+  p_announcement_id uuid default null
+)
+returns table (
+  id uuid,
+  title text,
+  body text,
+  target_type public.announcement_target_type,
+  published_at timestamptz,
+  expires_at timestamptz,
+  withdrawn_at timestamptz,
+  withdrawal_reason text,
+  branch_ids uuid[],
+  recipient_count bigint,
+  read_count bigint
+)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  caller_membership public.organization_memberships%rowtype;
+begin
+  select membership.*
+  into caller_membership
+  from public.organization_memberships membership
+  join public.organizations organization on organization.id = membership.organization_id
+  where membership.user_id = (select auth.uid())
+    and membership.status = 'ACTIVE'
+    and organization.is_active;
+
+  if not found or caller_membership.role not in ('OWNER', 'MANAGER') then
+    raise exception using errcode = '42501', message = 'not authorized to report announcements';
+  end if;
+
+  return query
+  select
+    announcement.id,
+    announcement.title,
+    announcement.body,
+    announcement.target_type,
+    announcement.published_at,
+    announcement.expires_at,
+    announcement.withdrawn_at,
+    announcement.withdrawal_reason,
+    coalesce((
+      select array_agg(target.branch_id order by target.branch_id)
+      from public.announcement_branches target
+      where target.announcement_id = announcement.id
+    ), array[]::uuid[]),
+    (select count(*) from public.announcement_recipients recipient where recipient.announcement_id = announcement.id),
+    (select count(*) from public.announcement_recipients recipient where recipient.announcement_id = announcement.id and recipient.read_at is not null)
+  from public.announcements announcement
+  where announcement.organization_id = caller_membership.organization_id
+    and (p_announcement_id is null or announcement.id = p_announcement_id)
+    and (
+      caller_membership.role = 'OWNER'
+      or (
+        announcement.target_type = 'BRANCHES'
+        and exists (
+          select 1 from public.announcement_branches target
+          where target.announcement_id = announcement.id
+        )
+        and not exists (
+          select 1 from public.announcement_branches target
+          where target.announcement_id = announcement.id
+            and not private.has_manager_branch_scope(announcement.organization_id, target.branch_id)
+        )
+      )
+    )
+  order by announcement.published_at desc;
+end;
+$$;
+
 create or replace function public.mark_announcement_read(
   p_announcement_id uuid
 )
@@ -474,6 +548,8 @@ $$;
 revoke all on function public.publish_announcement(text, text, public.announcement_target_type, uuid[], timestamptz) from public;
 revoke all on function public.withdraw_announcement(uuid, text) from public;
 revoke all on function public.mark_announcement_read(uuid) from public;
+revoke all on function public.list_managed_announcements(uuid) from public;
 grant execute on function public.publish_announcement(text, text, public.announcement_target_type, uuid[], timestamptz) to authenticated;
 grant execute on function public.withdraw_announcement(uuid, text) to authenticated;
 grant execute on function public.mark_announcement_read(uuid) to authenticated;
+grant execute on function public.list_managed_announcements(uuid) to authenticated;
