@@ -4,6 +4,7 @@ export * from "./announcement";
 export * from "./attendance";
 export * from "./correction";
 export * from "./employee-import";
+export * from "./employee-document";
 export * from "./auth";
 export * from "./leave";
 export * from "./notification";

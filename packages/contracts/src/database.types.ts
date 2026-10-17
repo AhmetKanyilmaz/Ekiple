@@ -610,6 +610,116 @@ export type Database = {
           },
         ];
       };
+      document_types: {
+        Row: {
+          created_at: string;
+          created_by: string;
+          id: string;
+          name: string;
+          organization_id: string;
+          reminder_days: number[];
+          requires_expiry: boolean;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          created_by: string;
+          id?: string;
+          name: string;
+          organization_id: string;
+          reminder_days?: number[];
+          requires_expiry?: boolean;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string;
+          id?: string;
+          name?: string;
+          organization_id?: string;
+          reminder_days?: number[];
+          requires_expiry?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "document_types_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      employee_documents: {
+        Row: {
+          created_at: string;
+          display_name: string;
+          document_type_id: string;
+          employee_id: string;
+          expires_on: string | null;
+          id: string;
+          issued_on: string | null;
+          mime_type: string;
+          organization_id: string;
+          size_bytes: number;
+          status: Database["public"]["Enums"]["employee_document_status"];
+          storage_path: string;
+          superseded_at: string | null;
+          uploaded_by: string;
+          version: number;
+        };
+        Insert: {
+          created_at?: string;
+          display_name: string;
+          document_type_id: string;
+          employee_id: string;
+          expires_on?: string | null;
+          id?: string;
+          issued_on?: string | null;
+          mime_type: string;
+          organization_id: string;
+          size_bytes: number;
+          status?: Database["public"]["Enums"]["employee_document_status"];
+          storage_path: string;
+          superseded_at?: string | null;
+          uploaded_by: string;
+          version: number;
+        };
+        Update: {
+          created_at?: string;
+          display_name?: string;
+          document_type_id?: string;
+          employee_id?: string;
+          expires_on?: string | null;
+          id?: string;
+          issued_on?: string | null;
+          mime_type?: string;
+          organization_id?: string;
+          size_bytes?: number;
+          status?: Database["public"]["Enums"]["employee_document_status"];
+          storage_path?: string;
+          superseded_at?: string | null;
+          uploaded_by?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "employee_documents_employee_tenant_fkey";
+            columns: ["employee_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "employee_documents_type_tenant_fkey";
+            columns: ["document_type_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "document_types";
+            referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
       employee_activation_tokens: {
         Row: {
           claim_hash: string | null;
@@ -2272,6 +2382,7 @@ export type Database = {
       correction_request_type:
         "TIME_CORRECTION" | "MISSING_CHECKOUT" | "ABSENCE_EXCUSE";
       employee_status: "ACTIVE" | "INACTIVE";
+      employee_document_status: "CURRENT" | "SUPERSEDED";
       leave_balance_transaction_type:
         "MANUAL_ADJUSTMENT" | "LEAVE_APPROVED" | "LEAVE_RESTORED";
       leave_portion: "FULL_DAY" | "FIRST_HALF" | "SECOND_HALF";
