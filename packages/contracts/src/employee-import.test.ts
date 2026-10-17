@@ -49,9 +49,9 @@ describe("employee import contracts", () => {
         rows: [],
         issues: [],
         counts: { totalRows: 0, validRows: 0, errorRows: 0, warningRows: 0 },
-        canCommit: true,
+        canCommit: false,
       }).canCommit,
-    ).toBe(true);
+    ).toBe(false);
 
     expect(
       employeeImportCommitResultSchema.parse({

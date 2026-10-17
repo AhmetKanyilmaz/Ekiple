@@ -87,9 +87,13 @@ export const employeeImportPreviewSchema = z
     canCommit: z.boolean(),
   })
   .strict()
-  .refine((preview) => preview.canCommit === (preview.counts.errorRows === 0), {
-    path: ["canCommit"],
-  });
+  .refine(
+    (preview) =>
+      preview.canCommit ===
+      (preview.counts.totalRows > 0 &&
+        !preview.issues.some((issue) => issue.severity === "ERROR")),
+    { path: ["canCommit"] },
+  );
 
 export const employeeImportCommitResultSchema = z
   .object({
