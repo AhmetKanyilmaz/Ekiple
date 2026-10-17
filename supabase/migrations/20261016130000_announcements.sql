@@ -135,6 +135,30 @@ create trigger announcement_recipients_guard_history
 before update or delete on public.announcement_recipients
 for each row execute function private.guard_announcement_recipient_history();
 
+create or replace function private.guard_published_announcement()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if (to_jsonb(new) - array['withdrawn_at', 'withdrawn_by', 'withdrawal_reason'])
+      is distinct from
+      (to_jsonb(old) - array['withdrawn_at', 'withdrawn_by', 'withdrawal_reason'])
+    or old.withdrawn_at is not null
+    or new.withdrawn_at is null
+    or new.withdrawn_by is null
+    or new.withdrawal_reason is null then
+    raise exception using errcode = 'P0001', message = 'published announcement content is immutable';
+  end if;
+
+  return new;
+end;
+$$;
+
+create trigger announcements_guard_published_content
+before update on public.announcements
+for each row execute function private.guard_published_announcement();
+
 create trigger announcements_reject_delete
 before delete on public.announcements
 for each row execute function private.reject_row_change();
@@ -177,6 +201,7 @@ $$;
 
 revoke all on function private.validate_announcement_recipient() from public;
 revoke all on function private.guard_announcement_recipient_history() from public;
+revoke all on function private.guard_published_announcement() from public;
 revoke all on function private.can_read_announcement(uuid, uuid) from public;
 grant execute on function private.can_read_announcement(uuid, uuid) to authenticated;
 
@@ -212,3 +237,194 @@ revoke all on table public.announcement_recipients from anon, authenticated;
 grant select on table public.announcements to authenticated;
 grant select on table public.announcement_branches to authenticated;
 grant select on table public.announcement_recipients to authenticated;
+
+create or replace function public.publish_announcement(
+  p_title text,
+  p_body text,
+  p_target_type public.announcement_target_type,
+  p_branch_ids uuid[],
+  p_expires_at timestamptz
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  caller_membership public.organization_memberships%rowtype;
+  target_announcement_id uuid;
+  target_notification_id uuid;
+  target_local_date date;
+  target_recipient record;
+  requested_branch_count integer;
+begin
+  select membership.*
+  into caller_membership
+  from public.organization_memberships membership
+  join public.organizations organization on organization.id = membership.organization_id
+  where membership.user_id = (select auth.uid())
+    and membership.status = 'ACTIVE'
+    and organization.is_active;
+
+  if not found or caller_membership.role not in ('OWNER', 'MANAGER') then
+    raise exception using errcode = '42501', message = 'not authorized to publish announcements';
+  end if;
+
+  if p_title is null or char_length(btrim(p_title)) not between 2 and 160
+    or p_body is null or char_length(btrim(p_body)) not between 2 and 5000 then
+    raise exception using errcode = '22023', message = 'invalid announcement content';
+  end if;
+  if p_expires_at is not null and p_expires_at <= statement_timestamp() then
+    raise exception using errcode = '22023', message = 'announcement expiry must be in the future';
+  end if;
+
+  p_branch_ids := coalesce(p_branch_ids, array[]::uuid[]);
+  select count(distinct branch_id)::integer
+  into requested_branch_count
+  from unnest(p_branch_ids) branch_id;
+  if requested_branch_count <> cardinality(p_branch_ids) then
+    raise exception using errcode = '22023', message = 'announcement branch targets must be unique';
+  end if;
+
+  if p_target_type = 'ORGANIZATION' then
+    if cardinality(p_branch_ids) <> 0 then
+      raise exception using errcode = '22023', message = 'organization announcement cannot include branches';
+    end if;
+    if caller_membership.role <> 'OWNER' then
+      raise exception using errcode = '42501', message = 'only owners can publish organization announcements';
+    end if;
+  elsif p_target_type = 'BRANCHES' then
+    if cardinality(p_branch_ids) = 0 then
+      raise exception using errcode = '22023', message = 'branch announcement requires a target';
+    end if;
+    if (
+      select count(*)
+      from public.branches branch
+      where branch.organization_id = caller_membership.organization_id
+        and branch.id = any(p_branch_ids)
+        and branch.is_active
+    ) <> cardinality(p_branch_ids) then
+      raise exception using errcode = 'P0002', message = 'announcement branch target not found';
+    end if;
+    if caller_membership.role = 'MANAGER' and exists (
+      select 1
+      from unnest(p_branch_ids) branch_id
+      where not private.has_manager_branch_scope(caller_membership.organization_id, branch_id)
+    ) then
+      raise exception using errcode = '42501', message = 'manager branch scope does not cover all targets';
+    end if;
+  else
+    raise exception using errcode = '22023', message = 'invalid announcement target type';
+  end if;
+
+  insert into public.announcements (
+    organization_id, title, body, target_type, expires_at, created_by
+  ) values (
+    caller_membership.organization_id, btrim(p_title), btrim(p_body),
+    p_target_type, p_expires_at, (select auth.uid())
+  ) returning id into target_announcement_id;
+
+  if p_target_type = 'BRANCHES' then
+    insert into public.announcement_branches (announcement_id, organization_id, branch_id)
+    select target_announcement_id, caller_membership.organization_id, branch_id
+    from unnest(p_branch_ids) branch_id;
+  end if;
+
+  target_local_date := private.organization_local_date(caller_membership.organization_id);
+  for target_recipient in
+    select distinct membership.id as membership_id, membership.user_id
+    from public.employees employee
+    join public.organization_memberships membership
+      on membership.id = employee.membership_id
+      and membership.organization_id = employee.organization_id
+    where employee.organization_id = caller_membership.organization_id
+      and employee.status = 'ACTIVE'
+      and membership.status = 'ACTIVE'
+      and (
+        p_target_type = 'ORGANIZATION'
+        or exists (
+          select 1
+          from public.employee_branch_assignments assignment
+          where assignment.organization_id = employee.organization_id
+            and assignment.employee_id = employee.id
+            and assignment.branch_id = any(p_branch_ids)
+            and assignment.start_date <= target_local_date
+            and (assignment.end_date is null or assignment.end_date >= target_local_date)
+        )
+      )
+  loop
+    insert into public.notifications (
+      organization_id, recipient_user_id, notification_type, title, body,
+      payload, deduplication_key
+    ) values (
+      caller_membership.organization_id, target_recipient.user_id,
+      'ANNOUNCEMENT', btrim(p_title), 'Yeni bir duyuru yayınlandı.',
+      jsonb_build_object('target', 'announcement', 'announcementId', target_announcement_id),
+      'announcement:' || target_announcement_id::text
+    ) returning id into target_notification_id;
+
+    insert into public.announcement_recipients (
+      organization_id, announcement_id, membership_id, recipient_user_id, notification_id
+    ) values (
+      caller_membership.organization_id, target_announcement_id,
+      target_recipient.membership_id, target_recipient.user_id, target_notification_id
+    );
+  end loop;
+
+  return target_announcement_id;
+end;
+$$;
+
+create or replace function public.withdraw_announcement(
+  p_announcement_id uuid,
+  p_reason text
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  caller_membership public.organization_memberships%rowtype;
+  target_announcement public.announcements%rowtype;
+begin
+  select membership.*
+  into caller_membership
+  from public.organization_memberships membership
+  join public.organizations organization on organization.id = membership.organization_id
+  where membership.user_id = (select auth.uid())
+    and membership.status = 'ACTIVE'
+    and organization.is_active;
+
+  if not found or caller_membership.role <> 'OWNER' then
+    raise exception using errcode = '42501', message = 'only owners can withdraw announcements';
+  end if;
+  if p_reason is null or char_length(btrim(p_reason)) not between 10 and 1000 then
+    raise exception using errcode = '22023', message = 'withdrawal reason is invalid';
+  end if;
+
+  select announcement.*
+  into target_announcement
+  from public.announcements announcement
+  where announcement.id = p_announcement_id
+    and announcement.organization_id = caller_membership.organization_id
+  for update;
+  if not found then
+    raise exception using errcode = 'P0002', message = 'announcement not found';
+  end if;
+  if target_announcement.withdrawn_at is not null then
+    raise exception using errcode = '23514', message = 'announcement is already withdrawn';
+  end if;
+
+  update public.announcements
+  set withdrawn_at = statement_timestamp(),
+      withdrawn_by = (select auth.uid()),
+      withdrawal_reason = btrim(p_reason)
+  where id = target_announcement.id;
+end;
+$$;
+
+revoke all on function public.publish_announcement(text, text, public.announcement_target_type, uuid[], timestamptz) from public;
+revoke all on function public.withdraw_announcement(uuid, text) from public;
+grant execute on function public.publish_announcement(text, text, public.announcement_target_type, uuid[], timestamptz) to authenticated;
+grant execute on function public.withdraw_announcement(uuid, text) to authenticated;

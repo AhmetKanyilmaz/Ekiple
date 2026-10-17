@@ -2003,6 +2003,16 @@ export type Database = {
         Returns: string;
       };
       preview_employee_import: { Args: { p_rows: Json }; Returns: Json };
+      publish_announcement: {
+        Args: {
+          p_body: string;
+          p_branch_ids: string[];
+          p_expires_at: string | null;
+          p_target_type: Database["public"]["Enums"]["announcement_target_type"];
+          p_title: string;
+        };
+        Returns: string;
+      };
       configure_qr_entry_point: {
         Args: {
           p_entry_point_id: string;
@@ -2220,6 +2230,10 @@ export type Database = {
           p_job_title: string;
           p_phone: string;
         };
+        Returns: undefined;
+      };
+      withdraw_announcement: {
+        Args: { p_announcement_id: string; p_reason: string };
         Returns: undefined;
       };
     };

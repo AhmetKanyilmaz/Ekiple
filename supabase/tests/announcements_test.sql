@@ -1,14 +1,15 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(35);
 
 insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values
   ('a1100000-0000-4000-8000-000000000001', 'owner-announcement@test.invalid', '{}'::jsonb, statement_timestamp()),
   ('a1100000-0000-4000-8000-000000000002', 'manager-announcement@test.invalid', '{}'::jsonb, statement_timestamp()),
   ('a1100000-0000-4000-8000-000000000003', 'employee-announcement@test.invalid', '{}'::jsonb, statement_timestamp()),
   ('a1100000-0000-4000-8000-000000000004', 'unscoped-manager-announcement@test.invalid', '{}'::jsonb, statement_timestamp()),
-  ('a1100000-0000-4000-8000-000000000005', 'other-owner-announcement@test.invalid', '{}'::jsonb, statement_timestamp());
+  ('a1100000-0000-4000-8000-000000000005', 'other-owner-announcement@test.invalid', '{}'::jsonb, statement_timestamp()),
+  ('a1100000-0000-4000-8000-000000000006', 'inactive-employee-announcement@test.invalid', '{}'::jsonb, statement_timestamp());
 
 insert into public.organizations (id, name, created_by) values
   ('a1200000-0000-4000-8000-000000000001', 'Announcement Org', 'a1100000-0000-4000-8000-000000000001'),
@@ -19,7 +20,8 @@ insert into public.organization_memberships (id, organization_id, user_id, role,
   ('a1300000-0000-4000-8000-000000000002', 'a1200000-0000-4000-8000-000000000001', 'a1100000-0000-4000-8000-000000000002', 'MANAGER', 'ACTIVE', statement_timestamp()),
   ('a1300000-0000-4000-8000-000000000003', 'a1200000-0000-4000-8000-000000000001', 'a1100000-0000-4000-8000-000000000003', 'EMPLOYEE', 'ACTIVE', statement_timestamp()),
   ('a1300000-0000-4000-8000-000000000004', 'a1200000-0000-4000-8000-000000000001', 'a1100000-0000-4000-8000-000000000004', 'MANAGER', 'ACTIVE', statement_timestamp()),
-  ('a1300000-0000-4000-8000-000000000005', 'a1200000-0000-4000-8000-000000000002', 'a1100000-0000-4000-8000-000000000005', 'OWNER', 'ACTIVE', statement_timestamp());
+  ('a1300000-0000-4000-8000-000000000005', 'a1200000-0000-4000-8000-000000000002', 'a1100000-0000-4000-8000-000000000005', 'OWNER', 'ACTIVE', statement_timestamp()),
+  ('a1300000-0000-4000-8000-000000000006', 'a1200000-0000-4000-8000-000000000001', 'a1100000-0000-4000-8000-000000000006', 'EMPLOYEE', 'ACTIVE', statement_timestamp());
 
 insert into public.branches (id, organization_id, name, created_by) values
   ('a1400000-0000-4000-8000-000000000001', 'a1200000-0000-4000-8000-000000000001', 'Merkez', 'a1100000-0000-4000-8000-000000000001'),
@@ -37,23 +39,52 @@ insert into public.manager_branch_assignments (
 insert into public.employees (
   id, organization_id, membership_id, full_name, employee_number,
   employment_start_date, created_by
-) values (
+) values
+(
   'a1500000-0000-4000-8000-000000000001', 'a1200000-0000-4000-8000-000000000001',
   'a1300000-0000-4000-8000-000000000003', 'Çalışan Duyuru', 'ANN-001',
   current_date - 100, 'a1100000-0000-4000-8000-000000000001'
+),
+(
+  'a1500000-0000-4000-8000-000000000002', 'a1200000-0000-4000-8000-000000000001',
+  'a1300000-0000-4000-8000-000000000006', 'Pasif Çalışan', 'ANN-002',
+  current_date - 100, 'a1100000-0000-4000-8000-000000000001'
 );
+update public.employees
+set status = 'INACTIVE', deactivated_at = statement_timestamp()
+where id = 'a1500000-0000-4000-8000-000000000002';
 
 insert into public.employee_branch_assignments (
   id, organization_id, employee_id, branch_id, assignment_type, start_date, created_by
-) values (
+) values
+(
   'a1600000-0000-4000-8000-000000000001', 'a1200000-0000-4000-8000-000000000001',
   'a1500000-0000-4000-8000-000000000001', 'a1400000-0000-4000-8000-000000000001',
+  'PRIMARY', current_date - 100, 'a1100000-0000-4000-8000-000000000001'
+),
+(
+  'a1600000-0000-4000-8000-000000000002', 'a1200000-0000-4000-8000-000000000001',
+  'a1500000-0000-4000-8000-000000000001', 'a1400000-0000-4000-8000-000000000002',
+  'SUPPORT', current_date - 1, 'a1100000-0000-4000-8000-000000000001'
+),
+(
+  'a1600000-0000-4000-8000-000000000003', 'a1200000-0000-4000-8000-000000000001',
+  'a1500000-0000-4000-8000-000000000002', 'a1400000-0000-4000-8000-000000000001',
   'PRIMARY', current_date - 100, 'a1100000-0000-4000-8000-000000000001'
 );
 
 select has_table('public', 'announcements', 'announcements table exists');
 select has_table('public', 'announcement_branches', 'announcement branches table exists');
 select has_table('public', 'announcement_recipients', 'announcement recipients table exists');
+select has_function(
+  'public', 'publish_announcement',
+  array['text', 'text', 'announcement_target_type', 'uuid[]', 'timestamp with time zone'],
+  'atomic announcement publication RPC exists'
+);
+select has_function(
+  'public', 'withdraw_announcement', array['uuid', 'text'],
+  'owner withdrawal RPC exists'
+);
 
 insert into public.announcements (
   id, organization_id, title, body, target_type, created_by
@@ -127,6 +158,92 @@ select throws_ok(
 select throws_ok(
   $$delete from public.announcements where id = 'a1700000-0000-4000-8000-000000000001'$$,
   'P0001', null, 'published announcements cannot be deleted'
+);
+
+set local role authenticated;
+set local request.jwt.claim.sub = 'a1100000-0000-4000-8000-000000000001';
+select lives_ok(
+  $$select set_config('app.organization_announcement', public.publish_announcement(
+    'Genel duyuru', 'Tüm aktif çalışanlar için duyuru.', 'ORGANIZATION', array[]::uuid[],
+    statement_timestamp() + interval '1 day'
+  )::text, true)$$,
+  'owner publishes to the whole organization'
+);
+select is(
+  (select count(*) from public.announcement_recipients where announcement_id = current_setting('app.organization_announcement')::uuid),
+  1::bigint, 'organization publication freezes only active employees'
+);
+select is(
+  (select count(*) from public.announcement_recipients where announcement_id = current_setting('app.organization_announcement')::uuid and notification_id is not null),
+  1::bigint, 'publication creates one in-app notification per recipient'
+);
+select is(
+  (select count(*) from public.announcement_branches where announcement_id = current_setting('app.organization_announcement')::uuid),
+  0::bigint, 'organization publication has no branch targets'
+);
+select lives_ok(
+  $$select set_config('app.branch_announcement', public.publish_announcement(
+    'İki şube duyurusu', 'Birden fazla şubede görev alanlar için.', 'BRANCHES',
+    array['a1400000-0000-4000-8000-000000000001'::uuid, 'a1400000-0000-4000-8000-000000000002'::uuid], null
+  )::text, true)$$,
+  'owner publishes to selected branches'
+);
+select is(
+  (select count(*) from public.announcement_recipients where announcement_id = current_setting('app.branch_announcement')::uuid),
+  1::bigint, 'employee assigned to two target branches receives one recipient row'
+);
+select is(
+  (select count(*) from public.announcement_recipients where announcement_id = current_setting('app.branch_announcement')::uuid and notification_id is not null),
+  1::bigint, 'multi-branch employee receives one notification'
+);
+select is(
+  (select count(*) from public.announcement_recipients where announcement_id = current_setting('app.branch_announcement')::uuid and membership_id = 'a1300000-0000-4000-8000-000000000006'),
+  0::bigint, 'inactive employee is excluded from branch publication'
+);
+
+set local request.jwt.claim.sub = 'a1100000-0000-4000-8000-000000000002';
+select lives_ok(
+  $$select public.publish_announcement(
+    'Manager duyurusu', 'Yetkili şube duyurusu.', 'BRANCHES',
+    array['a1400000-0000-4000-8000-000000000001'::uuid], null
+  )$$,
+  'manager publishes to a currently authorized branch'
+);
+select throws_ok(
+  $$select public.publish_announcement(
+    'Karışık kapsam', 'Tüm hedefler atomik reddedilmelidir.', 'BRANCHES',
+    array['a1400000-0000-4000-8000-000000000001'::uuid, 'a1400000-0000-4000-8000-000000000002'::uuid], null
+  )$$,
+  '42501', null, 'one unauthorized branch rejects the full manager publication'
+);
+select is((select count(*) from public.announcements where title = 'Karışık kapsam'), 0::bigint, 'mixed-scope rejection leaves no partial announcement');
+select throws_ok(
+  $$select public.publish_announcement('Manager geneli', 'Yetkisiz organizasyon duyurusu.', 'ORGANIZATION', array[]::uuid[], null)$$,
+  '42501', null, 'manager cannot publish organization-wide announcements'
+);
+select throws_ok(
+  $$select public.withdraw_announcement(current_setting('app.organization_announcement')::uuid, 'Manager geri çekemez.')$$,
+  '42501', null, 'manager cannot withdraw an announcement'
+);
+
+set local request.jwt.claim.sub = 'a1100000-0000-4000-8000-000000000001';
+select lives_ok(
+  $$select public.withdraw_announcement(current_setting('app.organization_announcement')::uuid, 'Bilgi artık geçerli değil.')$$,
+  'owner withdraws with a reason'
+);
+select is(
+  (select withdrawal_reason from public.announcements where id = current_setting('app.organization_announcement')::uuid),
+  'Bilgi artık geçerli değil.', 'withdrawal reason remains visible in history'
+);
+select ok(
+  (select count(*) from public.audit_logs where resource_type = 'announcements' and resource_id = current_setting('app.organization_announcement')::uuid) >= 2,
+  'publication and withdrawal are audited'
+);
+
+reset role;
+select throws_ok(
+  $$update public.announcements set title = 'Değiştirildi' where id = current_setting('app.branch_announcement')::uuid$$,
+  'P0001', null, 'published title and body are immutable'
 );
 
 select * from finish();
