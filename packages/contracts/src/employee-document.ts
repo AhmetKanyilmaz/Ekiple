@@ -71,6 +71,41 @@ export const employeeIdDocumentParamsSchema = z
   .object({ employeeId: z.string().uuid() })
   .strict();
 
+const optionalDocumentDateSchema = z
+  .union([z.string().date(), z.literal("")])
+  .transform((value) => value || null);
+
+export const createEmployeeDocumentFieldsSchema = z
+  .object({
+    documentTypeId: z.string().uuid(),
+    displayName: z.string().trim().min(1).max(160),
+    issuedOn: optionalDocumentDateSchema,
+    expiresOn: optionalDocumentDateSchema,
+  })
+  .strict()
+  .refine(
+    (value) =>
+      value.issuedOn === null ||
+      value.expiresOn === null ||
+      value.expiresOn >= value.issuedOn,
+    { path: ["expiresOn"], message: "expiry must not precede issue date" },
+  );
+
+export const replaceEmployeeDocumentFieldsSchema = z
+  .object({
+    displayName: z.string().trim().min(1).max(160),
+    issuedOn: optionalDocumentDateSchema,
+    expiresOn: optionalDocumentDateSchema,
+  })
+  .strict()
+  .refine(
+    (value) =>
+      value.issuedOn === null ||
+      value.expiresOn === null ||
+      value.expiresOn >= value.issuedOn,
+    { path: ["expiresOn"], message: "expiry must not precede issue date" },
+  );
+
 export const employeeDocumentSchema = z.object({
   id: z.string().uuid(),
   employeeId: z.string().uuid(),

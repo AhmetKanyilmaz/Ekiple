@@ -2112,6 +2112,30 @@ export type Database = {
         Args: { p_content_hash: string; p_rows: Json };
         Returns: string;
       };
+      create_document_type: {
+        Args: {
+          p_actor_user_id: string;
+          p_name: string;
+          p_reminder_days: number[];
+          p_requires_expiry: boolean;
+        };
+        Returns: string;
+      };
+      create_employee_document: {
+        Args: {
+          p_actor_user_id: string;
+          p_display_name: string;
+          p_document_id: string;
+          p_document_type_id: string;
+          p_employee_id: string;
+          p_expires_on: string | null;
+          p_issued_on: string | null;
+          p_mime_type: string;
+          p_size_bytes: number;
+          p_storage_path: string;
+        };
+        Returns: string;
+      };
       preview_employee_import: { Args: { p_rows: Json }; Returns: Json };
       publish_announcement: {
         Args: {
@@ -2255,6 +2279,20 @@ export type Database = {
           p_status: string;
         };
         Returns: undefined;
+      };
+      replace_employee_document: {
+        Args: {
+          p_actor_user_id: string;
+          p_current_document_id: string;
+          p_display_name: string;
+          p_expires_on: string | null;
+          p_issued_on: string | null;
+          p_mime_type: string;
+          p_new_document_id: string;
+          p_size_bytes: number;
+          p_storage_path: string;
+        };
+        Returns: string;
       };
       register_leave_document: {
         Args: {

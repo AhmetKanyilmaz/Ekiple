@@ -154,6 +154,137 @@ revoke all on table public.employee_documents from anon, authenticated;
 grant select on table public.document_types to authenticated;
 grant select on table public.employee_documents to authenticated;
 
+create or replace function public.create_document_type(
+  p_actor_user_id uuid,
+  p_name text,
+  p_requires_expiry boolean,
+  p_reminder_days integer[]
+)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare caller_membership public.organization_memberships%rowtype; target_id uuid;
+begin
+  select membership.* into caller_membership
+  from public.organization_memberships membership
+  join public.organizations organization on organization.id = membership.organization_id
+  where membership.user_id = p_actor_user_id and membership.status = 'ACTIVE' and organization.is_active;
+  if not found or caller_membership.role <> 'OWNER' then
+    raise exception using errcode = '42501', message = 'only owners can create document types';
+  end if;
+  insert into public.document_types (organization_id, name, requires_expiry, reminder_days, created_by)
+  values (caller_membership.organization_id, btrim(p_name), p_requires_expiry, p_reminder_days, p_actor_user_id)
+  returning id into target_id;
+  return target_id;
+end;
+$$;
+
+create or replace function public.create_employee_document(
+  p_actor_user_id uuid,
+  p_document_id uuid,
+  p_employee_id uuid,
+  p_document_type_id uuid,
+  p_display_name text,
+  p_storage_path text,
+  p_mime_type text,
+  p_size_bytes integer,
+  p_issued_on date,
+  p_expires_on date
+)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare caller_membership public.organization_memberships%rowtype;
+begin
+  select membership.* into caller_membership
+  from public.organization_memberships membership
+  join public.organizations organization on organization.id = membership.organization_id
+  where membership.user_id = p_actor_user_id and membership.status = 'ACTIVE' and organization.is_active;
+  if not found or caller_membership.role not in ('OWNER', 'MANAGER') then
+    raise exception using errcode = '42501', message = 'not authorized to upload employee documents';
+  end if;
+  if caller_membership.role = 'MANAGER'
+    and not private.manager_can_read_employee(caller_membership.organization_id, p_employee_id) then
+    raise exception using errcode = '42501', message = 'manager branch scope does not cover employee';
+  end if;
+  if not public.check_api_rate_limit(
+    extensions.digest(pg_catalog.convert_to('employee-document-write-rpc:' || p_actor_user_id::text, 'UTF8'), 'sha256'),
+    10, 60
+  ) then
+    raise exception using errcode = 'P0003', message = 'employee document write rate limit exceeded';
+  end if;
+  insert into public.employee_documents (
+    id, organization_id, employee_id, document_type_id, display_name, storage_path,
+    mime_type, size_bytes, issued_on, expires_on, version, status, uploaded_by
+  ) values (
+    p_document_id, caller_membership.organization_id, p_employee_id, p_document_type_id,
+    btrim(p_display_name), p_storage_path, p_mime_type, p_size_bytes, p_issued_on,
+    p_expires_on, 1, 'CURRENT', p_actor_user_id
+  );
+  return p_document_id;
+end;
+$$;
+
+create or replace function public.replace_employee_document(
+  p_actor_user_id uuid,
+  p_current_document_id uuid,
+  p_new_document_id uuid,
+  p_display_name text,
+  p_storage_path text,
+  p_mime_type text,
+  p_size_bytes integer,
+  p_issued_on date,
+  p_expires_on date
+)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  caller_membership public.organization_memberships%rowtype;
+  current_document public.employee_documents%rowtype;
+  next_version integer;
+begin
+  select membership.* into caller_membership
+  from public.organization_memberships membership
+  join public.organizations organization on organization.id = membership.organization_id
+  where membership.user_id = p_actor_user_id and membership.status = 'ACTIVE' and organization.is_active;
+  if not found or caller_membership.role not in ('OWNER', 'MANAGER') then
+    raise exception using errcode = '42501', message = 'not authorized to replace employee documents';
+  end if;
+  select document.* into current_document
+  from public.employee_documents document
+  where document.id = p_current_document_id
+    and document.organization_id = caller_membership.organization_id
+    and document.status = 'CURRENT'
+  for update;
+  if not found then raise exception using errcode = 'P0002', message = 'current document not found'; end if;
+  if caller_membership.role = 'MANAGER'
+    and not private.manager_can_read_employee(caller_membership.organization_id, current_document.employee_id) then
+    raise exception using errcode = '42501', message = 'manager branch scope does not cover employee';
+  end if;
+  if not public.check_api_rate_limit(
+    extensions.digest(pg_catalog.convert_to('employee-document-write-rpc:' || p_actor_user_id::text, 'UTF8'), 'sha256'),
+    10, 60
+  ) then
+    raise exception using errcode = 'P0003', message = 'employee document write rate limit exceeded';
+  end if;
+  next_version := current_document.version + 1;
+  update public.employee_documents
+  set status = 'SUPERSEDED', superseded_at = statement_timestamp()
+  where id = current_document.id;
+  insert into public.employee_documents (
+    id, organization_id, employee_id, document_type_id, display_name, storage_path,
+    mime_type, size_bytes, issued_on, expires_on, version, status, uploaded_by
+  ) values (
+    p_new_document_id, current_document.organization_id, current_document.employee_id,
+    current_document.document_type_id, btrim(p_display_name), p_storage_path, p_mime_type,
+    p_size_bytes, p_issued_on, p_expires_on, next_version, 'CURRENT', p_actor_user_id
+  );
+  return p_new_document_id;
+end;
+$$;
+
+revoke all on function public.create_document_type(uuid, text, boolean, integer[]) from public;
+revoke all on function public.create_employee_document(uuid, uuid, uuid, uuid, text, text, text, integer, date, date) from public;
+revoke all on function public.replace_employee_document(uuid, uuid, uuid, text, text, text, integer, date, date) from public;
+grant execute on function public.create_document_type(uuid, text, boolean, integer[]) to service_role;
+grant execute on function public.create_employee_document(uuid, uuid, uuid, uuid, text, text, text, integer, date, date) to service_role;
+grant execute on function public.replace_employee_document(uuid, uuid, uuid, text, text, text, integer, date, date) to service_role;
+
 revoke all on function private.validate_employee_document() from public;
 revoke all on function private.guard_employee_document_history() from public;
 revoke all on function private.guard_document_type_tenant() from public;
