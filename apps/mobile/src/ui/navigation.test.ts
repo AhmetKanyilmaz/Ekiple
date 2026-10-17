@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   getHeaderActionAccessibilityState,
+  isPrimaryMobileTab,
   getTabAccessibilityState,
   mobileTabs,
 } from "./navigation";
@@ -34,5 +35,10 @@ describe("mobile navigation", () => {
     expect(getHeaderActionAccessibilityState("home", "notifications")).toEqual({
       selected: false,
     });
+  });
+
+  it("keeps announcements in secondary navigation", () => {
+    expect(isPrimaryMobileTab("announcements")).toBe(false);
+    expect(mobileTabs).toHaveLength(5);
   });
 });

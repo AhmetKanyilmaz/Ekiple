@@ -5,8 +5,8 @@ import { StyleSheet, Text, View } from "react-native";
 import { apiRequest } from "../../lib/api";
 import {
   enablePushNotifications,
-  resolveNotificationTarget,
-  type NotificationTarget,
+  resolveNotificationDestination,
+  type NotificationDestination,
   type PushOptInResult,
 } from "../../lib/push-notifications";
 import { EmptyState } from "../../ui/EmptyState";
@@ -17,7 +17,7 @@ import { ui } from "./ui";
 export function NotificationsScreen({
   onNavigate,
 }: {
-  onNavigate: (target: NotificationTarget) => void;
+  onNavigate: (target: NotificationDestination) => void;
 }) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +56,7 @@ export function NotificationsScreen({
   }
   async function openNotification(item: Notification) {
     await markRead(item);
-    onNavigate(resolveNotificationTarget(item.payload));
+    onNavigate(resolveNotificationDestination(item.payload));
   }
   return (
     <View>
@@ -64,6 +64,13 @@ export function NotificationsScreen({
       <Text style={ui.description}>
         Vardiya, devam ve talep durumlarınızdaki değişiklikler.
       </Text>
+      <PressableSurface
+        accessibilityLabel="Duyuruları aç"
+        onPress={() => onNavigate({ target: "announcements" })}
+        style={ui.secondaryButton}
+      >
+        <Text style={ui.secondaryButtonText}>Duyuruları gör</Text>
+      </PressableSurface>
       <View style={styles.pushCard}>
         <Text style={ui.cardTitle}>Telefon bildirimleri</Text>
         <Text style={ui.muted}>

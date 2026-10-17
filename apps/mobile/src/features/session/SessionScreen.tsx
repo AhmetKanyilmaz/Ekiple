@@ -12,13 +12,14 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { apiRequest } from "../../lib/api";
 import {
   observeNotificationResponses,
-  type NotificationTarget,
+  type NotificationDestination,
 } from "../../lib/push-notifications";
 import { AppHeader } from "../../ui/AppHeader";
 import { BottomNavigation } from "../../ui/BottomNavigation";
 import { MotionView } from "../../ui/MotionView";
 import type { TabId } from "../../ui/navigation";
 import { AttendanceScreen } from "./AttendanceScreen";
+import { AnnouncementsScreen } from "./AnnouncementsScreen";
 import { HistoryScreen } from "./HistoryScreen";
 import { NotificationsScreen } from "./NotificationsScreen";
 import { ProfileScreen } from "./ProfileScreen";
@@ -36,6 +37,7 @@ type EmployeeSummary = {
 
 export function SessionScreen({ context }: { context: AuthorizationContext }) {
   const [tab, setTab] = useState<TabId>("home");
+  const [announcementId, setAnnouncementId] = useState<string | null>(null);
   const [employee, setEmployee] = useState<EmployeeSummary | null | undefined>(
     undefined,
   );
@@ -63,10 +65,13 @@ export function SessionScreen({ context }: { context: AuthorizationContext }) {
     };
   }, []);
 
-  function navigateFromNotification(target: NotificationTarget) {
-    if (target === "shifts") setTab("shifts");
-    else if (target === "requests") setTab("requests");
-    else setTab("notifications");
+  function navigateFromNotification(destination: NotificationDestination) {
+    if (destination.target === "shifts") setTab("shifts");
+    else if (destination.target === "requests") setTab("requests");
+    else if (destination.target === "announcements") {
+      setAnnouncementId(destination.announcementId ?? null);
+      setTab("announcements");
+    } else setTab("notifications");
   }
   if (employee === undefined)
     return (
@@ -86,6 +91,9 @@ export function SessionScreen({ context }: { context: AuthorizationContext }) {
     if (tab === "requests") return <RequestsScreen isActive={isActive} />;
     if (tab === "notifications") {
       return <NotificationsScreen onNavigate={navigateFromNotification} />;
+    }
+    if (tab === "announcements") {
+      return <AnnouncementsScreen initialAnnouncementId={announcementId} />;
     }
     return <ProfileScreen context={context} employee={profileEmployee} />;
   }

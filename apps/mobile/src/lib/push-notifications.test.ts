@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from "vitest";
 import {
   disablePushNotifications,
   enablePushNotifications,
+  resolveNotificationDestination,
   resolveNotificationTarget,
   type PushNotificationDependencies,
 } from "./push-notifications";
@@ -134,6 +135,15 @@ describe("resolveNotificationTarget", () => {
       resolveNotificationTarget({ target: "payroll", secret: "hidden" }),
     ).toBe("notifications");
     expect(resolveNotificationTarget(null)).toBe("notifications");
+  });
+
+  test("preserves the announcement id for direct detail navigation", () => {
+    expect(
+      resolveNotificationDestination({
+        target: "announcement",
+        announcementId: "announcement-1",
+      }),
+    ).toEqual({ target: "announcements", announcementId: "announcement-1" });
   });
 
   test("routes existing production payloads that predate the target field", () => {

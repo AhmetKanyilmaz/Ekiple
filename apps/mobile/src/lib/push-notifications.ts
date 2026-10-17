@@ -3,6 +3,10 @@ import type { PushDevice, RegisterPushDeviceInput } from "@workforce/contracts";
 export type PushOptInResult = "enabled" | "denied" | "unavailable" | "failed";
 export type NotificationTarget =
   "shifts" | "requests" | "announcements" | "documents" | "notifications";
+export type NotificationDestination = {
+  target: NotificationTarget;
+  announcementId?: string;
+};
 
 type PermissionStatus = "granted" | "denied" | "undetermined";
 
@@ -93,40 +97,47 @@ export async function disablePushNotifications(
 export function resolveNotificationTarget(
   payload: unknown,
 ): NotificationTarget {
-  if (!payload || typeof payload !== "object") return "notifications";
+  return resolveNotificationDestination(payload).target;
+}
+
+export function resolveNotificationDestination(
+  payload: unknown,
+): NotificationDestination {
+  if (!payload || typeof payload !== "object")
+    return { target: "notifications" };
   const value = payload as Record<string, unknown>;
   if (
     typeof value.shiftAssignmentId === "string" &&
     (value.target === undefined || value.target === "shift")
   ) {
-    return "shifts";
+    return { target: "shifts" };
   }
   if (
     typeof value.leaveRequestId === "string" &&
     (value.target === undefined || value.target === "leave")
   ) {
-    return "requests";
+    return { target: "requests" };
   }
   if (
     value.target === "announcement" &&
     typeof value.announcementId === "string"
   ) {
-    return "announcements";
+    return { target: "announcements", announcementId: value.announcementId };
   }
   if (value.target === "document" && typeof value.documentId === "string") {
-    return "documents";
+    return { target: "documents" };
   }
-  return "notifications";
+  return { target: "notifications" };
 }
 
 export async function observeNotificationResponses(
-  onTarget: (target: NotificationTarget) => void,
+  onTarget: (target: NotificationDestination) => void,
 ): Promise<() => void> {
   const Notifications = await import("expo-notifications");
   const initialResponse = Notifications.getLastNotificationResponse();
   if (initialResponse) {
     onTarget(
-      resolveNotificationTarget(
+      resolveNotificationDestination(
         initialResponse.notification.request.content.data,
       ),
     );
@@ -134,7 +145,9 @@ export async function observeNotificationResponses(
   const subscription = Notifications.addNotificationResponseReceivedListener(
     (response) => {
       onTarget(
-        resolveNotificationTarget(response.notification.request.content.data),
+        resolveNotificationDestination(
+          response.notification.request.content.data,
+        ),
       );
     },
   );
