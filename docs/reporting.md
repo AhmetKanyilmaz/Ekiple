@@ -111,7 +111,8 @@ sonra kesinleşen günlük sonuç olarak gösterilir.
 ## 8. Puantaj dönemini kapatma
 
 - Dönem, şube ve `Europe/Istanbul` takvim ayı birlikte seçilerek kapatılır.
-- Eksik çıkış, bekleyen düzeltme veya bekleyen izin varsa kapatma yapılmaz.
+- Eksik çıkış, hâlâ çalışıyor/molada görünen tamamlanmamış oturum, bekleyen
+  düzeltme veya bekleyen izin varsa kapatma yapılmaz.
 - Kapatma anında çalışan özetleri değişmez ve sürümlü bir snapshot olarak
   saklanır. No-show kaydı kapatmayı engellemez; özete dahil edilir.
 - Tam bir kapalı şube-ayı raporu ve CSV çıktısı canlı tablolar yerine en son
@@ -119,6 +120,8 @@ sonra kesinleşen günlük sonuç olarak gösterilir.
   canlı kalır ve arayüzde kaynak açıkça gösterilir.
 - Kapalı dönemde attendance, vardiya, düzeltme, izin ve tarihçeli şube ataması
   değiştirilemez. Kontrol PostgreSQL tetikleyicilerinde de uygulanır.
+- Kapatma işlemi ile aynı döneme gelen eşzamanlı değişiklikler veritabanı
+  kilitleriyle sıraya alınır; snapshot arada kalmış bir veri durumundan üretilmez.
 - Yalnızca owner, en az 10 karakterlik gerekçeyle dönemi yeniden açabilir.
   Gerekçe ve işlem audit kaydına girer; eski snapshot silinmez.
 - Düzeltme tamamlandıktan sonra dönem tekrar kapatılırsa sürüm numarası artar.

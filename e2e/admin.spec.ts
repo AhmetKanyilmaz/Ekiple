@@ -200,7 +200,7 @@ test("Giriş beklenenler kuyruğu sahip ve yetkili şube yöneticisine görünü
   await expect(queue).toBeVisible();
 });
 
-test("owner puantaj dönemini kapatıp açabilir, manager yeniden açamaz", async ({
+test("manager puantajı kapatabilir, yalnızca owner gerekçeyle açabilir", async ({
   page,
 }) => {
   const branchId = "40000000-0000-4000-8000-000000000001";
@@ -228,6 +228,12 @@ test("owner puantaj dönemini kapatıp açabilir, manager yeniden açamaz", asyn
     expect(reopen.ok()).toBe(true);
   }
 
+  await page.getByRole("button", { name: "Çıkış yap" }).click();
+  await page.waitForURL("**/login", { timeout: 20_000 });
+  await page.getByLabel("E-posta adresi").fill("manager@demo.local");
+  await page.getByLabel("Parola").fill("CalisanDemo!2026");
+  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await page.waitForURL("**/dashboard", { timeout: 20_000 });
   await page.goto(
     `/dashboard/reports?from=${periodMonth}&to=2025-01-31&branchId=${branchId}`,
   );
@@ -241,16 +247,6 @@ test("owner puantaj dönemini kapatıp açabilir, manager yeniden açamaz", asyn
     periodRegion.getByText("Dönem kapalı", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText(/Sabit snapshot/)).toBeVisible();
-
-  await page.getByRole("button", { name: "Çıkış yap" }).click();
-  await page.waitForURL("**/login", { timeout: 20_000 });
-  await page.getByLabel("E-posta adresi").fill("manager@demo.local");
-  await page.getByLabel("Parola").fill("CalisanDemo!2026");
-  await page.getByRole("button", { name: "Giriş yap" }).click();
-  await page.waitForURL("**/dashboard", { timeout: 20_000 });
-  await page.goto(
-    `/dashboard/reports?from=${periodMonth}&to=2025-01-31&branchId=${branchId}`,
-  );
   await expect(
     periodRegion.getByText("Dönem kapalı", { exact: true }),
   ).toBeVisible();
@@ -260,4 +256,28 @@ test("owner puantaj dönemini kapatıp açabilir, manager yeniden açamaz", asyn
   await expect(
     periodRegion.getByText("yalnızca işletme sahibi yeniden açabilir"),
   ).toBeVisible();
+
+  await page.getByRole("button", { name: "Çıkış yap" }).click();
+  await page.waitForURL("**/login", { timeout: 20_000 });
+  await page.getByLabel("E-posta adresi").fill("owner@demo.local");
+  await page.getByLabel("Parola").fill("CalisanDemo!2026");
+  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await page.waitForURL("**/dashboard", { timeout: 20_000 });
+  await page.goto(
+    `/dashboard/reports?from=${periodMonth}&to=2025-01-31&branchId=${branchId}`,
+  );
+  await periodRegion.getByRole("button", { name: "Dönemi yeniden aç" }).click();
+  const reason = periodRegion.getByLabel("Yeniden açma gerekçesi");
+  await reason.fill("kısa");
+  await expect(
+    periodRegion.getByRole("button", { name: "Yeniden aç", exact: true }),
+  ).toBeDisabled();
+  await reason.fill("E2E bordro düzeltmesi gerekiyor");
+  await periodRegion
+    .getByRole("button", { name: "Yeniden aç", exact: true })
+    .click();
+  await expect(
+    periodRegion.getByText("Dönem açık", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Canlı veriler", { exact: false })).toBeVisible();
 });

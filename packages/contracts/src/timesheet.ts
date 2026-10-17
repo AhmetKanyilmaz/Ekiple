@@ -45,9 +45,9 @@ export const timesheetPeriodSchema = z
     periodMonth: periodMonthSchema,
     status: timesheetPeriodStatusSchema,
     currentVersion: z.number().int().nonnegative(),
-    closedAt: z.string().datetime().nullable(),
+    closedAt: z.iso.datetime({ offset: true }).nullable(),
     closedBy: z.string().uuid().nullable(),
-    reopenedAt: z.string().datetime().nullable(),
+    reopenedAt: z.iso.datetime({ offset: true }).nullable(),
     reopenReason: z.string().nullable(),
   })
   .strict();

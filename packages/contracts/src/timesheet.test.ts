@@ -124,4 +124,21 @@ describe("timesheet period contracts", () => {
       }).success,
     ).toBe(false);
   });
+
+  test("accepts PostgreSQL timestamps with explicit timezone offsets", () => {
+    const period = timesheetPeriodSchema.parse({
+      id: periodId,
+      branchId,
+      periodMonth: "2026-10-01",
+      status: "CLOSED",
+      currentVersion: 1,
+      closedAt: "2026-10-17T07:08:14.1476+00:00",
+      closedBy: "a1000000-0000-4000-8000-000000000001",
+      reopenedAt: "2026-10-18T09:10:11+03:00",
+      reopenReason: "Bordro düzeltmesi gerekiyor",
+    });
+
+    expect(period.closedAt).toBe("2026-10-17T07:08:14.1476+00:00");
+    expect(period.reopenedAt).toBe("2026-10-18T09:10:11+03:00");
+  });
 });

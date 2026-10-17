@@ -1,7 +1,7 @@
 import type { AttendanceSession, Database } from "@workforce/contracts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { ApiProblem } from "@/lib/api/problem";
+import { ApiProblem } from "../api/problem";
 
 type SessionRow = Database["public"]["Tables"]["attendance_sessions"]["Row"];
 
@@ -75,7 +75,13 @@ async function mapSession(
   };
 }
 
-export function mapAttendanceCommandError(error: { code?: string }) {
+export function mapAttendanceCommandError(error: {
+  code?: string;
+  message?: string;
+}) {
+  if (error.code === "P0001" && error.message?.includes("PERIOD_CLOSED")) {
+    return new ApiProblem("PERIOD_CLOSED", 409);
+  }
   if (error.code === "P0003") {
     return new ApiProblem("UNSCHEDULED_CONFIRMATION_REQUIRED", 409);
   }

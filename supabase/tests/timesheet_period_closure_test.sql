@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(48);
+select plan(57);
 
 insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values
   ('c1000000-0000-4000-8000-000000000001', 'owner-timesheet@test.invalid', '{}'::jsonb, statement_timestamp()),
@@ -190,6 +190,68 @@ select throws_ok(
 );
 
 reset role;
+insert into public.attendance_sessions (
+  id, organization_id, employee_id, branch_id, state, check_in_at,
+  total_break_seconds, is_unscheduled
+) values (
+  'c7000000-0000-4000-8000-000000000003',
+  'c2000000-0000-4000-8000-000000000001',
+  'c5000000-0000-4000-8000-000000000001',
+  'c4000000-0000-4000-8000-000000000002',
+  'WORKING', '2026-10-16 09:00:00+03', 0, true
+);
+set local role authenticated;
+set local request.jwt.claim.sub = 'c1000000-0000-4000-8000-000000000001';
+select ok(
+  public.preview_timesheet_closure('c4000000-0000-4000-8000-000000000002', '2026-10-01') -> 'blockers'
+    @> '[{"type":"MISSING_CHECKOUT","count":1}]'::jsonb,
+  'an active working session blocks closure'
+);
+
+reset role;
+update public.attendance_sessions
+set check_in_at = '2025-12-10 09:00:00+03'
+where id = 'c7000000-0000-4000-8000-000000000003';
+set local role authenticated;
+set local request.jwt.claim.sub = 'c1000000-0000-4000-8000-000000000001';
+select ok(
+  public.preview_timesheet_closure('c4000000-0000-4000-8000-000000000002', '2025-12-01') -> 'blockers'
+    @> '[{"type":"MISSING_CHECKOUT","count":1}]'::jsonb,
+  'a stale unfinished session still blocks closure'
+);
+
+reset role;
+update public.attendance_sessions
+set state = 'ON_BREAK', current_break_started_at = '2025-12-10 12:00:00+03'
+where id = 'c7000000-0000-4000-8000-000000000003';
+set local role authenticated;
+set local request.jwt.claim.sub = 'c1000000-0000-4000-8000-000000000001';
+select ok(
+  public.preview_timesheet_closure('c4000000-0000-4000-8000-000000000002', '2025-12-01') -> 'blockers'
+    @> '[{"type":"MISSING_CHECKOUT","count":1}]'::jsonb,
+  'an on-break session blocks closure'
+);
+
+reset role;
+update public.attendance_sessions
+set check_in_at = '2026-12-31 23:30:00+03',
+    current_break_started_at = '2027-01-01 00:30:00+03'
+where id = 'c7000000-0000-4000-8000-000000000003';
+set local role authenticated;
+set local request.jwt.claim.sub = 'c1000000-0000-4000-8000-000000000001';
+select ok(
+  public.preview_timesheet_closure('c4000000-0000-4000-8000-000000000002', '2026-12-01') -> 'blockers'
+    @> '[{"type":"MISSING_CHECKOUT","count":1}]'::jsonb,
+  'an overnight unfinished session blocks its check-in month'
+);
+
+reset role;
+update public.attendance_sessions
+set state = 'CHECKED_OUT', check_out_at = '2027-01-01 07:30:00+03',
+    current_break_started_at = null, total_break_seconds = 1800,
+    net_work_seconds = 27000
+where id = 'c7000000-0000-4000-8000-000000000003';
+
 set local role authenticated;
 set local request.jwt.claim.sub = 'c1000000-0000-4000-8000-000000000003';
 select throws_ok(
@@ -244,6 +306,22 @@ select throws_ok(
 reset role;
 set local role authenticated;
 set local request.jwt.claim.sub = 'c1000000-0000-4000-8000-000000000001';
+select throws_ok(
+  $$select public.reopen_timesheet_period((select id from public.timesheet_periods where branch_id = 'c4000000-0000-4000-8000-000000000001' and period_month = '2026-09-01'), null)$$,
+  '22023', null, 'reopen requires a non-null reason'
+);
+select throws_ok(
+  $$select public.reopen_timesheet_period((select id from public.timesheet_periods where branch_id = 'c4000000-0000-4000-8000-000000000001' and period_month = '2026-09-01'), '   ')$$,
+  '22023', null, 'reopen rejects a blank reason'
+);
+select throws_ok(
+  $$select public.reopen_timesheet_period((select id from public.timesheet_periods where branch_id = 'c4000000-0000-4000-8000-000000000001' and period_month = '2026-09-01'), 'short')$$,
+  '22023', null, 'reopen rejects a short reason'
+);
+select throws_ok(
+  $$select public.reopen_timesheet_period((select id from public.timesheet_periods where branch_id = 'c4000000-0000-4000-8000-000000000001' and period_month = '2026-09-01'), repeat('x', 501))$$,
+  '22023', null, 'reopen rejects an oversized reason'
+);
 select lives_ok(
   $$select public.reopen_timesheet_period((select id from public.timesheet_periods where branch_id = 'c4000000-0000-4000-8000-000000000001' and period_month = '2026-09-01'), 'Bordro düzeltmesi gerekiyor')$$,
   'owner can reopen with a reason'
@@ -292,6 +370,12 @@ select throws_ok(
 select throws_ok(
   $$update public.leave_requests set status = 'CANCELLED', cancelled_by = 'c1000000-0000-4000-8000-000000000001', cancelled_at = statement_timestamp(), cancellation_reason = 'Plan değişti' where start_date = '2026-09-20'$$,
   'P0001', 'PERIOD_CLOSED', 'approved leave cannot be cancelled in a closed period'
+);
+select lives_ok(
+  $$update public.employee_branch_assignments
+    set end_date = '2026-11-10', ended_by = 'c1000000-0000-4000-8000-000000000001'
+    where employee_id = 'c5000000-0000-4000-8000-000000000001'$$,
+  'future assignment ending remains allowed after a historical month closes'
 );
 select throws_ok(
   $$update public.employee_branch_assignments set end_date = '2026-09-10', ended_by = 'c1000000-0000-4000-8000-000000000001' where employee_id = 'c5000000-0000-4000-8000-000000000001'$$,
