@@ -178,6 +178,124 @@ test("employee web session stays scoped to employee navigation", async ({
   await expect(page.getByRole("link", { name: "Bildirimler" })).toBeVisible();
 });
 
+test("owner can preview and commit an employee CSV import", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.getByLabel("E-posta adresi").fill("owner@demo.local");
+  await page.getByLabel("Parola").fill("CalisanDemo!2026");
+  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await page.waitForURL("**/dashboard", { timeout: 20_000 });
+  await page.getByRole("link", { name: "Çalışanlar" }).click();
+
+  await page.getByRole("button", { name: "CSV ile içe aktar" }).click();
+  const dialog = page.getByRole("dialog", { name: "Çalışanları içe aktar" });
+  await expect(dialog).toBeVisible();
+
+  const downloadPromise = page.waitForEvent("download");
+  await dialog.getByRole("link", { name: "Şablonu indir" }).click();
+  await expect((await downloadPromise).suggestedFilename()).toBe(
+    "ekiple-calisan-sablonu.csv",
+  );
+
+  const invalidCsv = [
+    "employee_number,full_name,email,job_title,branch_name,assignment_type,assignment_start_date",
+    "CSV-BAD,E2E Hatalı,,,Olmayan Şube,PRIMARY,2026-01-01",
+  ].join("\n");
+  await dialog.getByLabel("CSV dosyası").setInputFiles({
+    name: "hatali.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(invalidCsv, "utf8"),
+  });
+  await dialog.getByRole("button", { name: "Dosyayı kontrol et" }).click();
+  await expect(dialog.getByText("Şube bulunamadı.")).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "İçe aktarmayı onayla" }),
+  ).toBeDisabled();
+
+  const suffix = Date.now().toString();
+  const employeeName = `E2E CSV ${suffix}`;
+  const validCsv = [
+    "employee_number,full_name,email,job_title,branch_name,assignment_type,assignment_start_date",
+    `CSV-${suffix},${employeeName},,,Merkez Şube,PRIMARY,2026-01-01`,
+  ].join("\n");
+  const validBuffer = Buffer.from(validCsv, "utf8");
+  await dialog.getByLabel("CSV dosyası").setInputFiles({
+    name: "calisanlar.csv",
+    mimeType: "text/csv",
+    buffer: validBuffer,
+  });
+  const previewResponsePromise = page.waitForResponse(
+    (response) =>
+      response.url().includes("/employees/import/preview") &&
+      response.request().method() === "POST",
+  );
+  await dialog.getByRole("button", { name: "Dosyayı kontrol et" }).click();
+  const previewBody = (await previewResponsePromise).json() as Promise<{
+    data: { contentHash: string };
+  }>;
+  await expect(dialog.getByText("1 satır aktarılmaya hazır")).toBeVisible();
+  await dialog.getByRole("button", { name: "İçe aktarmayı onayla" }).click();
+  await expect(dialog.getByText("1 çalışan içe aktarıldı")).toBeVisible();
+  await dialog.getByRole("button", { name: "Tamamla" }).click();
+  await expect(page.getByText(employeeName, { exact: true })).toBeVisible();
+
+  const retryResponse = await page.request.post(
+    "/api/v1/employees/import/commit",
+    {
+      multipart: {
+        file: {
+          name: "calisanlar.csv",
+          mimeType: "text/csv",
+          buffer: validBuffer,
+        },
+        contentHash: (await previewBody).data.contentHash,
+      },
+    },
+  );
+  expect(retryResponse.status()).toBe(201);
+  await expect(retryResponse.json()).resolves.toMatchObject({
+    data: { idempotent: true, importedEmployees: 1 },
+  });
+});
+
+test("manager CSV preview marks an unauthorized branch without writing", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.getByLabel("E-posta adresi").fill("manager@demo.local");
+  await page.getByLabel("Parola").fill("CalisanDemo!2026");
+  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await page.waitForURL("**/dashboard", { timeout: 20_000 });
+
+  const csv = [
+    "employee_number,full_name,email,job_title,branch_name,assignment_type,assignment_start_date",
+    `MGR-CSV-${Date.now()},Yetkisiz Şube Testi,,,Diğer Şube,PRIMARY,2026-01-01`,
+  ].join("\n");
+  const response = await page.request.post("/api/v1/employees/import/preview", {
+    multipart: {
+      file: {
+        name: "yonetici.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(csv, "utf8"),
+      },
+    },
+  });
+
+  expect(response.ok()).toBe(true);
+  await expect(response.json()).resolves.toMatchObject({
+    data: {
+      canCommit: false,
+      issues: [
+        expect.objectContaining({
+          rowNumber: 2,
+          code: "BRANCH_FORBIDDEN",
+        }),
+      ],
+    },
+  });
+});
+
 test("Giriş beklenenler kuyruğu sahip ve yetkili şube yöneticisine görünür", async ({
   page,
 }) => {

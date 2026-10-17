@@ -15,6 +15,8 @@ import { FormEvent, useEffect, useState } from "react";
 
 import { PageHeader } from "@/components/ui/page-header";
 
+import { EmployeeImportDialog } from "./employee-import-dialog";
+
 type Action = "support" | "transfer" | "manager" | null;
 
 export function EmployeeManager({
@@ -28,6 +30,7 @@ export function EmployeeManager({
 }) {
   const router = useRouter();
   const [showCreate, setShowCreate] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [activation, setActivation] = useState<EmployeeActivation | null>(null);
@@ -215,18 +218,34 @@ export function EmployeeManager({
     <div className="space-y-6">
       <PageHeader
         action={
-          <button
-            className="primary-button"
-            disabled={branches.length === 0}
-            onClick={() => setShowCreate((value) => !value)}
-            type="button"
-          >
-            {showCreate ? "Formu kapat" : "Yeni çalışan"}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              className="secondary-button"
+              onClick={() => setShowImport(true)}
+              type="button"
+            >
+              CSV ile içe aktar
+            </button>
+            <button
+              className="primary-button"
+              disabled={branches.length === 0}
+              onClick={() => setShowCreate((value) => !value)}
+              type="button"
+            >
+              {showCreate ? "Formu kapat" : "Yeni çalışan"}
+            </button>
+          </div>
         }
         description="Profilleri, hesap davetlerini ve tarihçeli şube atamalarını yönetin."
         title="Çalışanlar"
       />
+
+      {showImport ? (
+        <EmployeeImportDialog
+          onClose={() => setShowImport(false)}
+          onComplete={() => router.refresh()}
+        />
+      ) : null}
 
       {branches.length === 0 ? (
         <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
