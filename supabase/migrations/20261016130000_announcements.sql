@@ -190,12 +190,20 @@ as $$
         and recipient.organization_id = target_organization_id
         and recipient.recipient_user_id = (select auth.uid())
     )
-    or exists (
-      select 1
-      from public.announcement_branches target
-      where target.announcement_id = target_announcement_id
-        and target.organization_id = target_organization_id
-        and private.has_manager_branch_scope(target_organization_id, target.branch_id)
+    or (
+      exists (
+        select 1
+        from public.announcement_branches target
+        where target.announcement_id = target_announcement_id
+          and target.organization_id = target_organization_id
+      )
+      and not exists (
+        select 1
+        from public.announcement_branches target
+        where target.announcement_id = target_announcement_id
+          and target.organization_id = target_organization_id
+          and not private.has_manager_branch_scope(target_organization_id, target.branch_id)
+      )
     );
 $$;
 

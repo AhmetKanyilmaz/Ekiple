@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(42);
+select plan(43);
 
 insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values
   ('a1100000-0000-4000-8000-000000000001', 'owner-announcement@test.invalid', '{}'::jsonb, statement_timestamp()),
@@ -206,6 +206,10 @@ select is(
 );
 
 set local request.jwt.claim.sub = 'a1100000-0000-4000-8000-000000000002';
+select is(
+  (select count(*) from public.announcements where id = current_setting('app.branch_announcement')::uuid),
+  0::bigint, 'manager cannot read reporting for an announcement that also targets an unauthorized branch'
+);
 select lives_ok(
   $$select public.publish_announcement(
     'Manager duyurusu', 'Yetkili şube duyurusu.', 'BRANCHES',
