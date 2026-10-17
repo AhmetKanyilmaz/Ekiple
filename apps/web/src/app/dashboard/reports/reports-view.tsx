@@ -2,12 +2,17 @@ import type {
   Branch,
   Employee,
   LeaveType,
+  MembershipRole,
   ReportRow,
+  TimesheetClosurePreview,
+  TimesheetReport,
   TimesheetSummary,
 } from "@workforce/contracts";
 
 import { MetricStrip, type MetricItem } from "@/components/ui/metric-strip";
 import { PageHeader } from "@/components/ui/page-header";
+
+import { TimesheetPeriodControls } from "./timesheet-period-controls";
 
 const outcomes = {
   ATTENDED: "Katıldı",
@@ -35,7 +40,9 @@ export function ReportsView({
   employees,
   filters,
   rows,
-  summaries,
+  timesheetPreview,
+  timesheetReport,
+  role,
 }: {
   branches: Branch[];
   employees: Employee[];
@@ -47,8 +54,11 @@ export function ReportsView({
     outcome?: string;
   };
   rows: ReportRow[];
-  summaries: TimesheetSummary[];
+  timesheetPreview: TimesheetClosurePreview | null;
+  timesheetReport: TimesheetReport;
+  role: MembershipRole;
 }) {
+  const summaries = timesheetReport.rows;
   const query = new URLSearchParams(
     Object.entries(filters).filter(([, value]) => value) as [string, string][],
   ).toString();
@@ -151,7 +161,7 @@ export function ReportsView({
           </select>
         </label>
         <button
-          className="mt-auto h-11 rounded-xl bg-emerald-800 px-4 text-sm font-semibold text-white"
+          className="mt-auto h-11 rounded-xl bg-brand px-4 text-sm font-semibold text-white"
           type="submit"
         >
           Uygula
@@ -160,16 +170,28 @@ export function ReportsView({
       <section className="surface-panel overflow-hidden">
         <MetricStrip items={metricItems} />
       </section>
+      <TimesheetPeriodControls
+        branchName={
+          branches.find((branch) => branch.id === filters.branchId)?.name ??
+          null
+        }
+        preview={timesheetPreview}
+        report={timesheetReport}
+        role={role}
+      />
       <section aria-label="Puantaj özeti">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-xl font-semibold">Aylık puantaj özeti</h2>
             <p className="mt-1 text-sm text-slate-500">
-              Çalışma, mola, vardiya, devamsızlık ve onaylı izin toplamları.
+              Çalışma, mola, vardiya, devamsızlık ve onaylı izin toplamları.{" "}
+              {timesheetReport.source === "SNAPSHOT"
+                ? `Sabit snapshot · sürüm ${timesheetReport.period?.version}`
+                : "Canlı veriler"}
             </p>
           </div>
           <a
-            className="rounded-xl border border-emerald-800 px-4 py-2 text-sm font-semibold text-emerald-900"
+            className="rounded-xl border border-accent px-4 py-2 text-sm font-semibold text-accent"
             href={`/api/v1/reports/timesheet/csv?${query}`}
           >
             Puantaj CSV indir

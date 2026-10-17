@@ -107,3 +107,22 @@ Canlı dashboard metrikleri organization timezone'a göre hesaplanır:
 
 "İşe gelmedi" canlı vardiya sırasında kullanılmaz; yalnızca vardiya bittikten
 sonra kesinleşen günlük sonuç olarak gösterilir.
+
+## 8. Puantaj dönemini kapatma
+
+- Dönem, şube ve `Europe/Istanbul` takvim ayı birlikte seçilerek kapatılır.
+- Eksik çıkış, bekleyen düzeltme veya bekleyen izin varsa kapatma yapılmaz.
+- Kapatma anında çalışan özetleri değişmez ve sürümlü bir snapshot olarak
+  saklanır. No-show kaydı kapatmayı engellemez; özete dahil edilir.
+- Tam bir kapalı şube-ayı raporu ve CSV çıktısı canlı tablolar yerine en son
+  snapshot sürümünü kullanır. Kısmi, çok aylı veya tüm şubeleri içeren sorgular
+  canlı kalır ve arayüzde kaynak açıkça gösterilir.
+- Kapalı dönemde attendance, vardiya, düzeltme, izin ve tarihçeli şube ataması
+  değiştirilemez. Kontrol PostgreSQL tetikleyicilerinde de uygulanır.
+- Yalnızca owner, en az 10 karakterlik gerekçeyle dönemi yeniden açabilir.
+  Gerekçe ve işlem audit kaydına girer; eski snapshot silinmez.
+- Düzeltme tamamlandıktan sonra dönem tekrar kapatılırsa sürüm numarası artar.
+
+Bir dönem yanlışlıkla kapatıldıysa veritabanında elle değişiklik yapılmamalıdır.
+Owner arayüzde **Dönemi yeniden aç** eylemini kullanmalı, düzeltmeyi yapmalı ve
+dönemi yeniden kapatmalıdır.

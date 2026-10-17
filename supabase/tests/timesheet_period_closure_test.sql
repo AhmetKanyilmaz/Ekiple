@@ -152,7 +152,15 @@ select ok(
   'period RLS is enabled'
 );
 select is(
-  (select count(*) from public.audit_logs where resource_type = 'timesheet_periods'),
+  (
+    select count(*)
+    from public.audit_logs
+    where resource_type = 'timesheet_periods'
+      and organization_id in (
+        'c2000000-0000-4000-8000-000000000001',
+        'c2000000-0000-4000-8000-000000000002'
+      )
+  ),
   2::bigint,
   'period writes are audited'
 );

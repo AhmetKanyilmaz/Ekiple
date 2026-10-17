@@ -1,5 +1,6 @@
 import { loadAuthorizationRequest } from "@/lib/auth/authorization-context";
-import { buildReport, buildTimesheetSummary } from "@/lib/report/service";
+import { buildReport, buildTimesheetReport } from "@/lib/report/service";
+import { previewTimesheetClosure } from "@/lib/timesheet/service";
 import { branchSelect, toBranch } from "@/lib/workforce/branch";
 import { listEmployees } from "@/lib/workforce/employee";
 
@@ -32,23 +33,31 @@ export default async function ReportsPage({ searchParams }: Props) {
     ? search.to!
     : defaultTo;
   const { supabase, authorizationContext } = await loadAuthorizationRequest();
-  const [rows, summaries, branchesResult, employees] = await Promise.all([
-    buildReport(supabase, {
-      from,
-      to,
-      branchId: search.branchId || undefined,
-      employeeId: search.employeeId || undefined,
-      outcome: validOutcome(search.outcome),
-    }),
-    buildTimesheetSummary(supabase, {
-      from,
-      to,
-      branchId: search.branchId || undefined,
-      employeeId: search.employeeId || undefined,
-    }),
-    supabase.from("branches").select(branchSelect).order("name"),
-    listEmployees(supabase, authorizationContext.membership.role === "OWNER"),
-  ]);
+  const fullMonth = isFullMonth(from, to);
+  const [rows, timesheetReport, branchesResult, employees, timesheetPreview] =
+    await Promise.all([
+      buildReport(supabase, {
+        from,
+        to,
+        branchId: search.branchId || undefined,
+        employeeId: search.employeeId || undefined,
+        outcome: validOutcome(search.outcome),
+      }),
+      buildTimesheetReport(supabase, {
+        from,
+        to,
+        branchId: search.branchId || undefined,
+        employeeId: search.employeeId || undefined,
+      }),
+      supabase.from("branches").select(branchSelect).order("name"),
+      listEmployees(supabase, authorizationContext.membership.role === "OWNER"),
+      search.branchId && fullMonth
+        ? previewTimesheetClosure(supabase, {
+            branchId: search.branchId,
+            periodMonth: from,
+          })
+        : Promise.resolve(null),
+    ]);
   if (branchesResult.error) throw new Error("Şubeler yüklenemedi");
   return (
     <ReportsView
@@ -62,9 +71,17 @@ export default async function ReportsPage({ searchParams }: Props) {
         outcome: search.outcome,
       }}
       rows={rows}
-      summaries={summaries}
+      role={authorizationContext.membership.role}
+      timesheetPreview={timesheetPreview}
+      timesheetReport={timesheetReport}
     />
   );
+}
+
+function isFullMonth(from: string, to: string) {
+  if (!from.endsWith("-01")) return false;
+  const [year, month] = from.split("-").map(Number);
+  return to === new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
 }
 
 function validOutcome(value?: string) {

@@ -199,3 +199,65 @@ test("Giriş beklenenler kuyruğu sahip ve yetkili şube yöneticisine görünü
   const queue = page.getByRole("region", { name: "Giriş beklenenler" });
   await expect(queue).toBeVisible();
 });
+
+test("owner puantaj dönemini kapatıp açabilir, manager yeniden açamaz", async ({
+  page,
+}) => {
+  const branchId = "40000000-0000-4000-8000-000000000001";
+  const periodMonth = "2025-01-01";
+  await page.goto("/login");
+  await page.getByLabel("E-posta adresi").fill("owner@demo.local");
+  await page.getByLabel("Parola").fill("CalisanDemo!2026");
+  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await page.waitForURL("**/dashboard", { timeout: 20_000 });
+
+  const periodsResponse = await page.request.get(
+    `/api/v1/timesheet-periods?branchId=${branchId}`,
+  );
+  const periodsBody = (await periodsResponse.json()) as {
+    data: Array<{ id: string; periodMonth: string; status: string }>;
+  };
+  const existing = periodsBody.data.find(
+    (period) => period.periodMonth === periodMonth,
+  );
+  if (existing?.status === "CLOSED") {
+    const reopen = await page.request.post(
+      `/api/v1/timesheet-periods/${existing.id}/reopen`,
+      { data: { reason: "E2E başlangıç durumunu yenile" } },
+    );
+    expect(reopen.ok()).toBe(true);
+  }
+
+  await page.goto(
+    `/dashboard/reports?from=${periodMonth}&to=2025-01-31&branchId=${branchId}`,
+  );
+  const periodRegion = page.getByRole("region", { name: "Puantaj dönemi" });
+  await expect(
+    periodRegion.getByText("Dönem açık", { exact: true }),
+  ).toBeVisible();
+  await periodRegion.getByRole("button", { name: "Kapatmayı hazırla" }).click();
+  await periodRegion.getByRole("button", { name: "Dönemi kapat" }).click();
+  await expect(
+    periodRegion.getByText("Dönem kapalı", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(/Sabit snapshot/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Çıkış yap" }).click();
+  await page.waitForURL("**/login", { timeout: 20_000 });
+  await page.getByLabel("E-posta adresi").fill("manager@demo.local");
+  await page.getByLabel("Parola").fill("CalisanDemo!2026");
+  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await page.waitForURL("**/dashboard", { timeout: 20_000 });
+  await page.goto(
+    `/dashboard/reports?from=${periodMonth}&to=2025-01-31&branchId=${branchId}`,
+  );
+  await expect(
+    periodRegion.getByText("Dönem kapalı", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    periodRegion.getByRole("button", { name: "Dönemi yeniden aç" }),
+  ).toHaveCount(0);
+  await expect(
+    periodRegion.getByText("yalnızca işletme sahibi yeniden açabilir"),
+  ).toBeVisible();
+});
