@@ -424,7 +424,48 @@ begin
 end;
 $$;
 
+create or replace function public.mark_announcement_read(
+  p_announcement_id uuid
+)
+returns timestamptz
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  target_recipient public.announcement_recipients%rowtype;
+begin
+  select recipient.*
+  into target_recipient
+  from public.announcement_recipients recipient
+  where recipient.announcement_id = p_announcement_id
+    and recipient.recipient_user_id = (select auth.uid())
+  for update;
+  if not found then
+    raise exception using errcode = 'P0002', message = 'announcement recipient not found';
+  end if;
+
+  if target_recipient.read_at is null then
+    update public.announcement_recipients
+    set read_at = statement_timestamp()
+    where id = target_recipient.id
+    returning * into target_recipient;
+  end if;
+
+  if target_recipient.notification_id is not null then
+    update public.notifications
+    set read_at = coalesce(read_at, target_recipient.read_at)
+    where id = target_recipient.notification_id
+      and recipient_user_id = (select auth.uid());
+  end if;
+
+  return target_recipient.read_at;
+end;
+$$;
+
 revoke all on function public.publish_announcement(text, text, public.announcement_target_type, uuid[], timestamptz) from public;
 revoke all on function public.withdraw_announcement(uuid, text) from public;
+revoke all on function public.mark_announcement_read(uuid) from public;
 grant execute on function public.publish_announcement(text, text, public.announcement_target_type, uuid[], timestamptz) to authenticated;
 grant execute on function public.withdraw_announcement(uuid, text) to authenticated;
+grant execute on function public.mark_announcement_read(uuid) to authenticated;

@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(42);
 
 insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values
   ('a1100000-0000-4000-8000-000000000001', 'owner-announcement@test.invalid', '{}'::jsonb, statement_timestamp()),
@@ -84,6 +84,10 @@ select has_function(
 select has_function(
   'public', 'withdraw_announcement', array['uuid', 'text'],
   'owner withdrawal RPC exists'
+);
+select has_function(
+  'public', 'mark_announcement_read', array['uuid'],
+  'recipient-scoped read RPC exists'
 );
 
 insert into public.announcements (
@@ -244,6 +248,47 @@ reset role;
 select throws_ok(
   $$update public.announcements set title = 'Değiştirildi' where id = current_setting('app.branch_announcement')::uuid$$,
   'P0001', null, 'published title and body are immutable'
+);
+
+set local role authenticated;
+set local request.jwt.claim.sub = 'a1100000-0000-4000-8000-000000000003';
+select lives_ok(
+  $$select public.mark_announcement_read(current_setting('app.branch_announcement')::uuid)$$,
+  'recipient marks an announcement read'
+);
+select ok(
+  (select read_at is not null from public.announcement_recipients where announcement_id = current_setting('app.branch_announcement')::uuid and recipient_user_id = 'a1100000-0000-4000-8000-000000000003'),
+  'first read timestamp is stored'
+);
+do $capture$
+begin
+  perform set_config(
+    'app.first_announcement_read_at',
+    (select read_at::text from public.announcement_recipients where announcement_id = current_setting('app.branch_announcement')::uuid and recipient_user_id = 'a1100000-0000-4000-8000-000000000003'),
+    true
+  );
+end
+$capture$;
+select lives_ok(
+  $$select public.mark_announcement_read(current_setting('app.branch_announcement')::uuid)$$,
+  'repeated read is idempotent'
+);
+select is(
+  (select read_at::text from public.announcement_recipients where announcement_id = current_setting('app.branch_announcement')::uuid and recipient_user_id = 'a1100000-0000-4000-8000-000000000003'),
+  current_setting('app.first_announcement_read_at'), 'repeated read preserves the first timestamp'
+);
+select ok(
+  (select notification.read_at is not null
+   from public.announcement_recipients recipient
+   join public.notifications notification on notification.id = recipient.notification_id
+   where recipient.announcement_id = current_setting('app.branch_announcement')::uuid),
+  'marking an announcement read also marks its notification read'
+);
+
+set local request.jwt.claim.sub = 'a1100000-0000-4000-8000-000000000006';
+select throws_ok(
+  $$select public.mark_announcement_read(current_setting('app.branch_announcement')::uuid)$$,
+  'P0002', null, 'another employee cannot mark a recipient announcement read'
 );
 
 select * from finish();

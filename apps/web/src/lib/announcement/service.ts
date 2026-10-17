@@ -71,6 +71,7 @@ export function mapAnnouncementRow(
     withdrawnAt: row.withdrawn_at,
     withdrawalReason: row.withdrawal_reason,
     status,
+    ...(!includeCounts ? { readAt: recipients[0]?.read_at ?? null } : {}),
     ...(includeCounts
       ? {
           recipientCount: recipients.length,
@@ -80,6 +81,22 @@ export function mapAnnouncementRow(
         }
       : {}),
   };
+}
+
+export function projectEmployeeAnnouncementFeed(
+  rows: AnnouncementRow[],
+  history: boolean,
+  now = new Date(),
+) {
+  return rows
+    .map((row) => mapAnnouncementRow(row, false, now))
+    .filter((announcement) => history || announcement.status === "CURRENT")
+    .sort((left, right) => {
+      const unreadDifference =
+        Number(left.readAt !== null) - Number(right.readAt !== null);
+      if (unreadDifference !== 0) return unreadDifference;
+      return Date.parse(right.publishedAt) - Date.parse(left.publishedAt);
+    });
 }
 
 export function mapAnnouncementError(error: {
@@ -122,9 +139,21 @@ export async function withdrawAnnouncement(
   if (error) throw mapAnnouncementError(error);
 }
 
+export async function markAnnouncementRead(
+  supabase: SupabaseClient<Database>,
+  announcementId: string,
+) {
+  const { data, error } = await supabase.rpc("mark_announcement_read", {
+    p_announcement_id: announcementId,
+  });
+  if (error) throw mapAnnouncementError(error);
+  return data;
+}
+
 export async function listAnnouncements(
   supabase: SupabaseClient<Database>,
   role: MembershipRole,
+  options: { history?: boolean } = {},
 ) {
   const { data, error } = await supabase
     .from("announcements")
@@ -132,10 +161,12 @@ export async function listAnnouncements(
     .order("published_at", { ascending: false });
   if (error) throw mapAnnouncementError(error);
 
+  const rows = data as unknown as AnnouncementRow[];
   const includeCounts = role === "OWNER" || role === "MANAGER";
-  return (data as unknown as AnnouncementRow[]).map((row) =>
-    mapAnnouncementRow(row, includeCounts),
-  );
+  if (!includeCounts) {
+    return projectEmployeeAnnouncementFeed(rows, options.history ?? false);
+  }
+  return rows.map((row) => mapAnnouncementRow(row, true));
 }
 
 export async function getAnnouncement(

@@ -7,7 +7,9 @@ import {
   assertAnnouncementPublisher,
   mapAnnouncementError,
   mapAnnouncementRow,
+  projectEmployeeAnnouncementFeed,
   publishAnnouncement,
+  markAnnouncementRead,
   withdrawAnnouncement,
 } from "./service";
 
@@ -90,6 +92,103 @@ describe("announcement service", () => {
       status: "CURRENT",
       recipientCount: 2,
       readCount: 1,
+    });
+  });
+
+  it("orders the current employee feed unread-first and excludes the expiry boundary", () => {
+    const now = new Date("2026-10-17T11:00:00.000Z");
+    const makeRow = (
+      id: string,
+      publishedAt: string,
+      readAt: string | null,
+      expiresAt: string | null = null,
+      withdrawnAt: string | null = null,
+    ) => ({
+      id,
+      title: "Duyuru",
+      body: "Duyuru metni",
+      target_type: "ORGANIZATION" as const,
+      published_at: publishedAt,
+      expires_at: expiresAt,
+      withdrawn_at: withdrawnAt,
+      withdrawal_reason: withdrawnAt ? "Bilgi geri çekildi." : null,
+      announcement_branches: [],
+      announcement_recipients: [{ read_at: readAt }],
+    });
+
+    const current = projectEmployeeAnnouncementFeed(
+      [
+        makeRow(
+          "a1700000-0000-4000-8000-000000000011",
+          "2026-10-17T10:30:00.000Z",
+          "2026-10-17T10:45:00.000Z",
+        ),
+        makeRow(
+          "a1700000-0000-4000-8000-000000000012",
+          "2026-10-17T09:00:00.000Z",
+          null,
+        ),
+        makeRow(
+          "a1700000-0000-4000-8000-000000000013",
+          "2026-10-17T08:00:00.000Z",
+          null,
+          now.toISOString(),
+        ),
+        makeRow(
+          "a1700000-0000-4000-8000-000000000014",
+          "2026-10-17T07:00:00.000Z",
+          null,
+          null,
+          "2026-10-17T10:00:00.000Z",
+        ),
+      ],
+      false,
+      now,
+    );
+
+    expect(current.map((item) => item.id)).toEqual([
+      "a1700000-0000-4000-8000-000000000012",
+      "a1700000-0000-4000-8000-000000000011",
+    ]);
+    expect(current[0]?.readAt).toBeNull();
+
+    const history = projectEmployeeAnnouncementFeed(
+      [
+        makeRow(
+          "a1700000-0000-4000-8000-000000000013",
+          "2026-10-17T08:00:00.000Z",
+          null,
+          now.toISOString(),
+        ),
+        makeRow(
+          "a1700000-0000-4000-8000-000000000014",
+          "2026-10-17T07:00:00.000Z",
+          null,
+          null,
+          "2026-10-17T10:00:00.000Z",
+        ),
+      ],
+      true,
+      now,
+    );
+    expect(history.map((item) => item.status)).toEqual([
+      "EXPIRED",
+      "WITHDRAWN",
+    ]);
+  });
+
+  it("marks reads through the recipient-scoped RPC", async () => {
+    const firstReadAt = "2026-10-17T11:00:00.000Z";
+    const rpc = vi.fn().mockResolvedValue({ data: firstReadAt, error: null });
+
+    await expect(
+      markAnnouncementRead(
+        { rpc } as unknown as SupabaseClient<Database>,
+        announcementId,
+      ),
+    ).resolves.toBe(firstReadAt);
+    expect(rpc).toHaveBeenCalledWith("mark_announcement_read", {
+      p_announcement_id: announcementId,
     });
   });
 

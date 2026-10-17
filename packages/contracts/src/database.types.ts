@@ -2115,6 +2115,10 @@ export type Database = {
         Args: { p_notification_id: string };
         Returns: undefined;
       };
+      mark_announcement_read: {
+        Args: { p_announcement_id: string };
+        Returns: string;
+      };
       record_push_delivery_result: {
         Args: {
           p_claim_token: string;

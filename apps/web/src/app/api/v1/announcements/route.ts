@@ -1,5 +1,9 @@
-import { createAnnouncementSchema } from "@workforce/contracts";
+import {
+  announcementListQuerySchema,
+  createAnnouncementSchema,
+} from "@workforce/contracts";
 
+import { ApiProblem } from "@/lib/api/problem";
 import { resolveRequestId } from "@/lib/api/request-id";
 import { handleRouteError, successResponse } from "@/lib/api/response";
 import { parseJsonBody } from "@/lib/api/validation";
@@ -15,11 +19,16 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const requestId = resolveRequestId(request.headers);
   try {
+    const query = announcementListQuerySchema.safeParse({
+      history: new URL(request.url).searchParams.get("history") ?? undefined,
+    });
+    if (!query.success) throw new ApiProblem("INVALID_REQUEST", 400);
     const { supabase, authorizationContext } =
       await loadAuthorizationRequest(request);
     const announcements = await listAnnouncements(
       supabase,
       authorizationContext.membership.role,
+      query.data,
     );
     return successResponse(announcements, requestId);
   } catch (error) {

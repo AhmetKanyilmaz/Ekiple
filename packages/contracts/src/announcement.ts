@@ -76,7 +76,10 @@ export const announcementSchema = z.object({
 });
 
 export const announcementListQuerySchema = z.object({
-  history: z.boolean().optional().default(false),
+  history: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((value) => value === "true"),
 });
 
 export type Announcement = z.infer<typeof announcementSchema>;
