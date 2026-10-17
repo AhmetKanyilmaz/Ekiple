@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(38);
 
 insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values
   ('e1000000-0000-4000-8000-000000000001', 'owner-import@test.invalid', '{}'::jsonb, statement_timestamp()),
@@ -27,6 +27,7 @@ insert into public.branches (id, organization_id, name, is_active, deactivated_a
   ('e4000000-0000-4000-8000-000000000003', 'e2000000-0000-4000-8000-000000000001', 'Kapalı Şube', false, statement_timestamp(), 'e1000000-0000-4000-8000-000000000001'),
   ('e4000000-0000-4000-8000-000000000004', 'e2000000-0000-4000-8000-000000000001', 'Arşiv', false, statement_timestamp(), 'e1000000-0000-4000-8000-000000000001'),
   ('e4000000-0000-4000-8000-000000000005', 'e2000000-0000-4000-8000-000000000001', 'ARŞİV', false, statement_timestamp(), 'e1000000-0000-4000-8000-000000000001'),
+  ('e4000000-0000-4000-8000-000000000007', 'e2000000-0000-4000-8000-000000000001', 'IŞIK', true, null, 'e1000000-0000-4000-8000-000000000001'),
   ('e4000000-0000-4000-8000-000000000006', 'e2000000-0000-4000-8000-000000000002', 'Yalnız Diğer Tenant', true, null, 'e1000000-0000-4000-8000-000000000005');
 
 insert into public.manager_branch_assignments (
@@ -52,7 +53,58 @@ values (
 select has_table('public', 'employee_import_batches', 'import batches table exists');
 select has_table('public', 'employee_import_rows', 'import rows table exists');
 select has_function('public', 'commit_employee_import', array['text', 'jsonb'], 'atomic import RPC exists');
+select has_function('public', 'preview_employee_import', array['jsonb'], 'tenant-wide preview validation RPC exists');
 
+set local role authenticated;
+set local request.jwt.claim.sub = 'e1000000-0000-4000-8000-000000000001';
+select is(
+  public.preview_employee_import('[{"rowNumber":2,"employeeNumber":"LIGHT-1","fullName":"Işık Testi","email":null,"jobTitle":null,"branchName":"ışık","assignmentType":"PRIMARY","assignmentStartDate":"2026-01-01"}]'::jsonb),
+  '[]'::jsonb,
+  'preview and commit share Turkish dotless-I branch normalization'
+);
+select is((select count(*) from public.employees), 1::bigint, 'preview does not write employee rows');
+reset role;
+insert into public.employees (
+  organization_id, full_name, employee_number, employment_start_date, created_by
+)
+select
+  'e2000000-0000-4000-8000-000000000001',
+  'Pagination Fixture ' || fixture_number,
+  'LIMIT-DUP-' || fixture_number,
+  '2025-01-01',
+  'e1000000-0000-4000-8000-000000000001'
+from generate_series(1, 1001) fixture_number;
+set local role authenticated;
+set local request.jwt.claim.sub = 'e1000000-0000-4000-8000-000000000001';
+select ok(
+  public.preview_employee_import('[{"rowNumber":2,"employeeNumber":"limit-dup-1001","fullName":"Beyond API Limit","email":null,"jobTitle":null,"branchName":"Merkez","assignmentType":"PRIMARY","assignmentStartDate":"2026-01-01"}]'::jsonb)
+    @> '[{"rowNumber":2,"field":"employee_number","code":"EMPLOYEE_NUMBER_EXISTS"}]'::jsonb,
+  'preview detects duplicates beyond the REST API row limit'
+);
+
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = 'e1000000-0000-4000-8000-000000000002';
+select ok(
+  public.preview_employee_import('[{"rowNumber":2,"employeeNumber":"existing-1","fullName":"Duplicate Test","email":"EXISTING@example.com","jobTitle":null,"branchName":"Merkez","assignmentType":"PRIMARY","assignmentStartDate":"2026-01-01"}]'::jsonb)
+    @> '[{"rowNumber":2,"field":"employee_number","code":"EMPLOYEE_NUMBER_EXISTS"},{"rowNumber":2,"field":"email","code":"EMAIL_EXISTS"}]'::jsonb,
+  'manager preview detects organization-wide duplicates hidden by row-level security'
+);
+select ok(
+  public.preview_employee_import('[{"rowNumber":2,"employeeNumber":"MGR-FORBIDDEN-PREVIEW","fullName":"Scope Test","email":null,"jobTitle":null,"branchName":"Diğer Şube","assignmentType":"PRIMARY","assignmentStartDate":"2026-01-01"}]'::jsonb)
+    @> '[{"rowNumber":2,"field":"branch_name","code":"BRANCH_FORBIDDEN"}]'::jsonb,
+  'manager preview reports an unauthorized organization branch'
+);
+
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = 'e1000000-0000-4000-8000-000000000004';
+select throws_ok(
+  $$select public.preview_employee_import('[{"rowNumber":2,"employeeNumber":"EMP-PREVIEW","fullName":"Employee Caller","email":null,"jobTitle":null,"branchName":"Merkez","assignmentType":"PRIMARY","assignmentStartDate":"2026-01-01"}]'::jsonb)$$,
+  '42501', null, 'employee role cannot preview imports'
+);
+
+reset role;
 set local role authenticated;
 set local request.jwt.claim.sub = 'e1000000-0000-4000-8000-000000000001';
 select lives_ok(

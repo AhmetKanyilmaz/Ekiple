@@ -245,7 +245,7 @@ function addDuplicateIssues(
   const employeeNumbers = new Map<string, number>();
   const emails = new Map<string, number>();
   for (const row of rows) {
-    const numberKey = row.employeeNumber.toLocaleLowerCase("tr-TR");
+    const numberKey = row.employeeNumber.toLowerCase();
     if (employeeNumbers.has(numberKey)) {
       issues.push({
         rowNumber: row.rowNumber,

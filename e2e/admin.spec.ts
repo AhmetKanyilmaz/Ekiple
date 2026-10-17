@@ -262,7 +262,18 @@ test("owner can preview and commit an employee CSV import", async ({
 test("manager CSV preview marks an unauthorized branch without writing", async ({
   page,
 }) => {
+  const unauthorizedBranch = `CSV Yetkisiz ${Date.now()}`;
   await page.goto("/login");
+  await page.getByLabel("E-posta adresi").fill("owner@demo.local");
+  await page.getByLabel("Parola").fill("CalisanDemo!2026");
+  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await page.waitForURL("**/dashboard", { timeout: 20_000 });
+  const branchResponse = await page.request.post("/api/v1/branches", {
+    data: { name: unauthorizedBranch },
+  });
+  expect(branchResponse.status()).toBe(201);
+  await page.getByRole("button", { name: "Çıkış yap" }).click();
+  await page.waitForURL("**/login", { timeout: 20_000 });
   await page.getByLabel("E-posta adresi").fill("manager@demo.local");
   await page.getByLabel("Parola").fill("CalisanDemo!2026");
   await page.getByRole("button", { name: "Giriş yap" }).click();
@@ -270,7 +281,7 @@ test("manager CSV preview marks an unauthorized branch without writing", async (
 
   const csv = [
     "employee_number,full_name,email,job_title,branch_name,assignment_type,assignment_start_date",
-    `MGR-CSV-${Date.now()},Yetkisiz Şube Testi,,,Diğer Şube,PRIMARY,2026-01-01`,
+    `MGR-CSV-${Date.now()},Yetkisiz Şube Testi,,,${unauthorizedBranch},PRIMARY,2026-01-01`,
   ].join("\n");
   const response = await page.request.post("/api/v1/employees/import/preview", {
     multipart: {

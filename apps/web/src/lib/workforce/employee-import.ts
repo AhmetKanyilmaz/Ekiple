@@ -1,4 +1,6 @@
 import {
+  employeeImportFieldSchema,
+  employeeImportIssueCodeSchema,
   employeeImportPreviewSchema,
   type Database,
   type EmployeeImportCommitResult,
@@ -8,6 +10,7 @@ import {
 } from "@workforce/contracts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
+import { z } from "zod";
 
 import { ApiProblem } from "../api/problem";
 import { parseEmployeeImportCsv } from "./employee-import-csv";
@@ -21,6 +24,13 @@ const ACCEPTED_MIME_TYPES = new Set([
   "application/vnd.ms-excel",
   "text/plain",
 ]);
+const databaseIssueSchema = z
+  .object({
+    rowNumber: z.number().int().min(2),
+    field: employeeImportFieldSchema,
+    code: employeeImportIssueCodeSchema,
+  })
+  .strict();
 
 type ImportFile = Pick<File, "arrayBuffer" | "name" | "size" | "type">;
 
@@ -54,79 +64,27 @@ export async function previewEmployeeImport(
   const issues = [...parsed.issues];
 
   if (parsed.rows.length > 0) {
-    const [branchesResult, employeesResult, emailsResult] = await Promise.all([
-      supabase.from("branches").select("id, name, is_active"),
-      supabase.from("employees").select("employee_number"),
-      supabase.from("employee_private_details").select("email"),
-    ]);
-    if (branchesResult.error || employeesResult.error || emailsResult.error) {
+    const databaseResult = await supabase.rpc("preview_employee_import", {
+      p_rows: parsed.rows,
+    });
+    if (databaseResult.error) {
+      throw mapEmployeeImportDatabaseError(databaseResult.error);
+    }
+    const parsedDatabaseIssues = z
+      .array(databaseIssueSchema)
+      .safeParse(databaseResult.data);
+    if (!parsedDatabaseIssues.success) {
       throw new ApiProblem("INTERNAL_ERROR", 500);
     }
-
-    const employeeNumbers = new Set(
-      employeesResult.data.map((employee) =>
-        normalize(employee.employee_number),
-      ),
-    );
-    const emails = new Set(
-      emailsResult.data.map((details) => details.email.trim().toLowerCase()),
-    );
-
-    for (const row of parsed.rows) {
-      const matchingBranches = branchesResult.data.filter(
-        (branch) => normalize(branch.name) === normalize(row.branchName),
+    for (const issue of parsedDatabaseIssues.data) {
+      issues.push(
+        rowIssue(
+          issue.rowNumber,
+          issue.field,
+          issue.code,
+          databaseIssueMessage(issue.code),
+        ),
       );
-      if (matchingBranches.length === 0) {
-        issues.push(
-          rowIssue(
-            row.rowNumber,
-            "branch_name",
-            role === "MANAGER" ? "BRANCH_FORBIDDEN" : "BRANCH_NOT_FOUND",
-            role === "MANAGER"
-              ? "Şube bulunamadı veya bu şube için yetkiniz yok."
-              : "Şube bulunamadı.",
-          ),
-        );
-      } else if (matchingBranches.length > 1) {
-        issues.push(
-          rowIssue(
-            row.rowNumber,
-            "branch_name",
-            "BRANCH_AMBIGUOUS",
-            "Şube adı birden fazla kayıtla eşleşiyor.",
-          ),
-        );
-      } else if (!matchingBranches[0]!.is_active) {
-        issues.push(
-          rowIssue(
-            row.rowNumber,
-            "branch_name",
-            "BRANCH_INACTIVE",
-            "Pasif bir şubeye çalışan aktarılamaz.",
-          ),
-        );
-      }
-
-      if (employeeNumbers.has(normalize(row.employeeNumber))) {
-        issues.push(
-          rowIssue(
-            row.rowNumber,
-            "employee_number",
-            "EMPLOYEE_NUMBER_EXISTS",
-            "Çalışan numarası kuruluşta zaten kullanılıyor.",
-          ),
-        );
-      }
-      if (row.email && emails.has(row.email.toLowerCase())) {
-        issues.push(
-          rowIssue(
-            row.rowNumber,
-            "email",
-            "EMAIL_EXISTS",
-            "E-posta adresi kuruluşta zaten kullanılıyor.",
-          ),
-        );
-      }
     }
   }
 
@@ -253,10 +211,6 @@ function invalidUpload(reason: string) {
   return new ApiProblem("INVALID_REQUEST", 400, { reason });
 }
 
-function normalize(value: string) {
-  return value.trim().toLocaleLowerCase("tr-TR");
-}
-
 function rowIssue(
   rowNumber: number,
   field: EmployeeImportIssue["field"],
@@ -264,6 +218,18 @@ function rowIssue(
   message: string,
 ): EmployeeImportIssue {
   return { rowNumber, field, code, message, severity: "ERROR" };
+}
+
+function databaseIssueMessage(code: EmployeeImportIssue["code"]) {
+  const messages: Partial<Record<EmployeeImportIssue["code"], string>> = {
+    BRANCH_NOT_FOUND: "Şube bulunamadı.",
+    BRANCH_INACTIVE: "Pasif bir şubeye çalışan aktarılamaz.",
+    BRANCH_AMBIGUOUS: "Şube adı birden fazla kayıtla eşleşiyor.",
+    BRANCH_FORBIDDEN: "Bu şube için yetkiniz yok.",
+    EMPLOYEE_NUMBER_EXISTS: "Çalışan numarası kuruluşta zaten kullanılıyor.",
+    EMAIL_EXISTS: "E-posta adresi kuruluşta zaten kullanılıyor.",
+  };
+  return messages[code] ?? "Satır veritabanı kurallarıyla uyuşmuyor.";
 }
 
 function mapEmployeeImportDatabaseError(error: {

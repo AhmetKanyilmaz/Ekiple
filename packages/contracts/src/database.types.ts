@@ -1861,6 +1861,7 @@ export type Database = {
         Args: { p_content_hash: string; p_rows: Json };
         Returns: string;
       };
+      preview_employee_import: { Args: { p_rows: Json }; Returns: Json };
       configure_qr_entry_point: {
         Args: {
           p_entry_point_id: string;

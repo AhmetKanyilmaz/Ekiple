@@ -112,10 +112,134 @@ language sql
 immutable
 set search_path = ''
 as $$
-  select lower(replace(btrim(p_value), chr(304), 'i'));
+  select lower(
+    replace(
+      replace(btrim(p_value), chr(304), 'i'),
+      'I', chr(305)
+    )
+  );
 $$;
 
 revoke all on function private.normalize_employee_import_name(text) from public;
+
+create or replace function public.preview_employee_import(p_rows jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  target_organization_id uuid;
+  target_role public.membership_role;
+  target_branch_id uuid;
+  target_branch_active boolean;
+  target_branch_count bigint;
+  target_row jsonb;
+  target_row_number integer;
+  target_employee_number text;
+  target_email text;
+  target_branch_name text;
+  issues jsonb := '[]'::jsonb;
+begin
+  select membership.organization_id, membership.role
+  into target_organization_id, target_role
+  from public.organization_memberships membership
+  join public.organizations organization on organization.id = membership.organization_id
+  where membership.user_id = (select auth.uid())
+    and membership.status = 'ACTIVE'
+    and membership.role in ('OWNER', 'MANAGER')
+    and organization.is_active;
+
+  if target_organization_id is null then
+    raise exception using errcode = '42501', message = 'employee import is owner or manager only';
+  end if;
+  if jsonb_typeof(p_rows) is distinct from 'array'
+    or jsonb_array_length(p_rows) < 1
+    or jsonb_array_length(p_rows) > 500 then
+    raise exception using errcode = '22023', message = 'employee import must contain 1 to 500 rows';
+  end if;
+
+  for target_row in select value from jsonb_array_elements(p_rows)
+  loop
+    begin
+      target_row_number := (target_row ->> 'rowNumber')::integer;
+      target_employee_number := btrim(target_row ->> 'employeeNumber');
+      target_email := nullif(lower(btrim(target_row ->> 'email')), '');
+      target_branch_name := btrim(target_row ->> 'branchName');
+    exception when others then
+      raise exception using errcode = '22023', message = 'IMPORT_INVALID_ROW';
+    end;
+
+    if target_row_number < 2
+      or char_length(target_employee_number) not between 1 and 50
+      or char_length(target_branch_name) not between 2 and 120 then
+      raise exception using errcode = '22023', message = 'IMPORT_INVALID_ROW';
+    end if;
+
+    select count(*), (array_agg(branch.id order by branch.id))[1], bool_and(branch.is_active)
+    into target_branch_count, target_branch_id, target_branch_active
+    from public.branches branch
+    where branch.organization_id = target_organization_id
+      and private.normalize_employee_import_name(branch.name)
+        = private.normalize_employee_import_name(target_branch_name);
+
+    if target_branch_count = 0 then
+      issues := issues || jsonb_build_array(jsonb_build_object(
+        'rowNumber', target_row_number,
+        'field', 'branch_name',
+        'code', 'BRANCH_NOT_FOUND'
+      ));
+    elsif target_branch_count > 1 then
+      issues := issues || jsonb_build_array(jsonb_build_object(
+        'rowNumber', target_row_number,
+        'field', 'branch_name',
+        'code', 'BRANCH_AMBIGUOUS'
+      ));
+    elsif not target_branch_active then
+      issues := issues || jsonb_build_array(jsonb_build_object(
+        'rowNumber', target_row_number,
+        'field', 'branch_name',
+        'code', 'BRANCH_INACTIVE'
+      ));
+    elsif target_role = 'MANAGER'
+      and not private.has_manager_branch_scope(target_organization_id, target_branch_id) then
+      issues := issues || jsonb_build_array(jsonb_build_object(
+        'rowNumber', target_row_number,
+        'field', 'branch_name',
+        'code', 'BRANCH_FORBIDDEN'
+      ));
+    end if;
+
+    if exists (
+      select 1 from public.employees employee
+      where employee.organization_id = target_organization_id
+        and lower(btrim(employee.employee_number)) = lower(target_employee_number)
+    ) then
+      issues := issues || jsonb_build_array(jsonb_build_object(
+        'rowNumber', target_row_number,
+        'field', 'employee_number',
+        'code', 'EMPLOYEE_NUMBER_EXISTS'
+      ));
+    end if;
+    if target_email is not null and exists (
+      select 1 from public.employee_private_details details
+      where details.organization_id = target_organization_id
+        and lower(btrim(details.email)) = target_email
+    ) then
+      issues := issues || jsonb_build_array(jsonb_build_object(
+        'rowNumber', target_row_number,
+        'field', 'email',
+        'code', 'EMAIL_EXISTS'
+      ));
+    end if;
+  end loop;
+
+  return issues;
+end;
+$$;
+
+revoke all on function public.preview_employee_import(jsonb) from public;
+grant execute on function public.preview_employee_import(jsonb) to authenticated;
 
 create or replace function public.commit_employee_import(
   p_content_hash text,

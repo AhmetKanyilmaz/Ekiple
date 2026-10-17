@@ -20,12 +20,6 @@ function csvFile(
   return new File([contents], name, { type });
 }
 
-function queryResult(data: unknown) {
-  return {
-    select: vi.fn().mockResolvedValue({ data, error: null }),
-  };
-}
-
 describe("employee import upload", () => {
   it("rejects a missing file with a stable safe API error", () => {
     const formData = new FormData();
@@ -86,13 +80,9 @@ describe("previewEmployeeImport", () => {
     expect(from).not.toHaveBeenCalled();
   });
 
-  it("validates rows with read-only lookups and does not call the commit RPC", async () => {
-    const rpc = vi.fn();
-    const from = vi.fn((table: string) => {
-      if (table === "branches")
-        return queryResult([{ id: "b1", name: "Merkez", is_active: true }]);
-      return queryResult([]);
-    });
+  it("validates rows with the read-only tenant-wide RPC", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: [], error: null });
+    const from = vi.fn();
     const client = { from, rpc } as unknown as SupabaseClient<Database>;
 
     const preview = await previewEmployeeImport(client, csvFile(), "OWNER");
@@ -104,20 +94,28 @@ describe("previewEmployeeImport", () => {
       errorRows: 0,
       warningRows: 0,
     });
-    expect(from).toHaveBeenCalledTimes(3);
-    expect(rpc).not.toHaveBeenCalled();
+    expect(from).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith("preview_employee_import", {
+      p_rows: [expect.objectContaining({ rowNumber: 2 })],
+    });
   });
 
-  it("returns row-numbered database duplicate and branch errors", async () => {
-    const from = vi.fn((table: string) => {
-      if (table === "branches") return queryResult([]);
-      if (table === "employees")
-        return queryResult([{ employee_number: "e-1" }]);
-      return queryResult([{ email: "ayse@example.com" }]);
+  it("returns row-numbered tenant-wide duplicate and branch errors", async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: [
+        {
+          rowNumber: 2,
+          field: "employee_number",
+          code: "EMPLOYEE_NUMBER_EXISTS",
+        },
+        { rowNumber: 2, field: "email", code: "EMAIL_EXISTS" },
+        { rowNumber: 2, field: "branch_name", code: "BRANCH_FORBIDDEN" },
+      ],
+      error: null,
     });
     const client = {
-      from,
-      rpc: vi.fn(),
+      from: vi.fn(),
+      rpc,
     } as unknown as SupabaseClient<Database>;
     const file = csvFile(
       `${header}\nE-1,Ayşe Yılmaz,AYSE@example.com,,Bilinmeyen,PRIMARY,2026-01-01\n`,
@@ -169,13 +167,8 @@ describe("commitEmployeeImport", () => {
         error: null,
       }),
     };
-    const lookup = vi.fn((table: string) => {
-      if (table === "employee_import_batches") return batches;
-      if (table === "branches")
-        return queryResult([{ id: "b1", name: "Merkez", is_active: true }]);
-      return queryResult([]);
-    });
-    const rpc = vi.fn();
+    const lookup = vi.fn(() => batches);
+    const rpc = vi.fn().mockResolvedValue({ data: [], error: null });
     const client = { from: lookup, rpc } as unknown as SupabaseClient<Database>;
     const preview = await previewEmployeeImport(client, csvFile(), "OWNER");
 
@@ -192,7 +185,7 @@ describe("commitEmployeeImport", () => {
       importedAssignments: 1,
       idempotent: true,
     });
-    expect(rpc).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledTimes(1);
   });
 
   it("maps database validation failures without exposing database messages", async () => {
@@ -201,16 +194,15 @@ describe("commitEmployeeImport", () => {
       eq: vi.fn().mockReturnThis(),
       maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
     };
-    const lookup = vi.fn((table: string) => {
-      if (table === "employee_import_batches") return batches;
-      if (table === "branches")
-        return queryResult([{ id: "b1", name: "Merkez", is_active: true }]);
-      return queryResult([]);
-    });
-    const rpc = vi.fn().mockResolvedValue({
-      data: null,
-      error: { code: "23505", message: "secret database details" },
-    });
+    const lookup = vi.fn(() => batches);
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: "23505", message: "secret database details" },
+      });
     const client = { from: lookup, rpc } as unknown as SupabaseClient<Database>;
     const preview = await previewEmployeeImport(client, csvFile(), "OWNER");
 
@@ -225,16 +217,15 @@ describe("commitEmployeeImport", () => {
       eq: vi.fn().mockReturnThis(),
       maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
     };
-    const lookup = vi.fn((table: string) => {
-      if (table === "employee_import_batches") return batches;
-      if (table === "branches")
-        return queryResult([{ id: "b1", name: "Merkez", is_active: true }]);
-      return queryResult([]);
-    });
-    const rpc = vi.fn().mockResolvedValue({
-      data: "10000000-0000-4000-8000-000000000002",
-      error: null,
-    });
+    const lookup = vi.fn(() => batches);
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({
+        data: "10000000-0000-4000-8000-000000000002",
+        error: null,
+      });
     const client = { from: lookup, rpc } as unknown as SupabaseClient<Database>;
     const preview = await previewEmployeeImport(client, csvFile(), "OWNER");
 
