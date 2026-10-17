@@ -278,6 +278,17 @@ begin
     raise exception using errcode = '42501', message = 'not authorized to publish announcements';
   end if;
 
+  if not public.check_api_rate_limit(
+    extensions.digest(
+      pg_catalog.convert_to('announcement-publish-rpc:' || (select auth.uid())::text, 'UTF8'),
+      'sha256'
+    ),
+    5,
+    60
+  ) then
+    raise exception using errcode = 'P0003', message = 'announcement publication rate limit exceeded';
+  end if;
+
   if p_title is null or char_length(btrim(p_title)) not between 2 and 160
     or p_body is null or char_length(btrim(p_body)) not between 2 and 5000 then
     raise exception using errcode = '22023', message = 'invalid announcement content';

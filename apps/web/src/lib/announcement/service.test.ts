@@ -240,6 +240,7 @@ describe("announcement service", () => {
   it.each([
     [{ code: "42501", message: "denied" }, "FORBIDDEN", 403],
     [{ code: "P0002", message: "missing" }, "NOT_FOUND", 404],
+    [{ code: "P0003", message: "limited" }, "RATE_LIMITED", 429],
     [{ code: "22023", message: "invalid" }, "INVALID_REQUEST", 400],
     [{ code: "23514", message: "conflict" }, "CONFLICT", 409],
   ])(

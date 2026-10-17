@@ -131,6 +131,7 @@ export function mapAnnouncementError(error: {
 }) {
   if (error.code === "42501") return new ApiProblem("FORBIDDEN", 403);
   if (error.code === "P0002") return new ApiProblem("NOT_FOUND", 404);
+  if (error.code === "P0003") return new ApiProblem("RATE_LIMITED", 429);
   if (error.code === "22023") return new ApiProblem("INVALID_REQUEST", 400);
   if (error.code === "23514" || error.code === "23505") {
     return new ApiProblem("CONFLICT", 409);

@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(45);
+select plan(49);
 
 insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values
   ('a1100000-0000-4000-8000-000000000001', 'owner-announcement@test.invalid', '{}'::jsonb, statement_timestamp()),
@@ -211,6 +211,22 @@ select is(
 select is(
   (select count(*) from public.announcement_recipients where announcement_id = current_setting('app.branch_announcement')::uuid and membership_id = 'a1300000-0000-4000-8000-000000000006'),
   0::bigint, 'inactive employee is excluded from branch publication'
+);
+select lives_ok(
+  $$select public.publish_announcement('Limit 3', 'Veritabanı yayın sınırı testi.', 'ORGANIZATION', array[]::uuid[], null)$$,
+  'owner can publish a third announcement within the database limit'
+);
+select lives_ok(
+  $$select public.publish_announcement('Limit 4', 'Veritabanı yayın sınırı testi.', 'ORGANIZATION', array[]::uuid[], null)$$,
+  'owner can publish a fourth announcement within the database limit'
+);
+select lives_ok(
+  $$select public.publish_announcement('Limit 5', 'Veritabanı yayın sınırı testi.', 'ORGANIZATION', array[]::uuid[], null)$$,
+  'owner can publish a fifth announcement within the database limit'
+);
+select throws_ok(
+  $$select public.publish_announcement('Limit 6', 'Veritabanı yayın sınırı testi.', 'ORGANIZATION', array[]::uuid[], null)$$,
+  'P0003', null, 'database rejects publication beyond the per-user limit'
 );
 
 set local request.jwt.claim.sub = 'a1100000-0000-4000-8000-000000000002';
