@@ -34,6 +34,147 @@ export type Database = {
   };
   public: {
     Tables: {
+      announcement_branches: {
+        Row: {
+          announcement_id: string;
+          branch_id: string;
+          created_at: string;
+          organization_id: string;
+        };
+        Insert: {
+          announcement_id: string;
+          branch_id: string;
+          created_at?: string;
+          organization_id: string;
+        };
+        Update: {
+          announcement_id?: string;
+          branch_id?: string;
+          created_at?: string;
+          organization_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "announcement_branches_announcement_tenant_fkey";
+            columns: ["announcement_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "announcements";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "announcement_branches_branch_tenant_fkey";
+            columns: ["branch_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "branches";
+            referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
+      announcement_recipients: {
+        Row: {
+          announcement_id: string;
+          created_at: string;
+          id: string;
+          membership_id: string;
+          notification_id: string | null;
+          organization_id: string;
+          read_at: string | null;
+          recipient_user_id: string;
+        };
+        Insert: {
+          announcement_id: string;
+          created_at?: string;
+          id?: string;
+          membership_id: string;
+          notification_id?: string | null;
+          organization_id: string;
+          read_at?: string | null;
+          recipient_user_id: string;
+        };
+        Update: {
+          announcement_id?: string;
+          created_at?: string;
+          id?: string;
+          membership_id?: string;
+          notification_id?: string | null;
+          organization_id?: string;
+          read_at?: string | null;
+          recipient_user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "announcement_recipients_announcement_tenant_fkey";
+            columns: ["announcement_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "announcements";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "announcement_recipients_membership_tenant_fkey";
+            columns: ["membership_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organization_memberships";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "announcement_recipients_notification_tenant_fkey";
+            columns: ["notification_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "notifications";
+            referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
+      announcements: {
+        Row: {
+          body: string;
+          created_by: string;
+          expires_at: string | null;
+          id: string;
+          organization_id: string;
+          published_at: string;
+          target_type: Database["public"]["Enums"]["announcement_target_type"];
+          title: string;
+          withdrawal_reason: string | null;
+          withdrawn_at: string | null;
+          withdrawn_by: string | null;
+        };
+        Insert: {
+          body: string;
+          created_by: string;
+          expires_at?: string | null;
+          id?: string;
+          organization_id: string;
+          published_at?: string;
+          target_type: Database["public"]["Enums"]["announcement_target_type"];
+          title: string;
+          withdrawal_reason?: string | null;
+          withdrawn_at?: string | null;
+          withdrawn_by?: string | null;
+        };
+        Update: {
+          body?: string;
+          created_by?: string;
+          expires_at?: string | null;
+          id?: string;
+          organization_id?: string;
+          published_at?: string;
+          target_type?: Database["public"]["Enums"]["announcement_target_type"];
+          title?: string;
+          withdrawal_reason?: string | null;
+          withdrawn_at?: string | null;
+          withdrawn_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "announcements_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       attendance_adjustments: {
         Row: {
           actor_user_id: string;
@@ -2083,6 +2224,7 @@ export type Database = {
       };
     };
     Enums: {
+      announcement_target_type: "ORGANIZATION" | "BRANCHES";
       attendance_event_type:
         | "CHECK_IN"
         | "BREAK_START"
@@ -2255,6 +2397,7 @@ export const Constants = {
   },
   public: {
     Enums: {
+      announcement_target_type: ["ORGANIZATION", "BRANCHES"],
       attendance_event_type: [
         "CHECK_IN",
         "BREAK_START",

@@ -1,5 +1,6 @@
 // Shared API and domain contracts will be added feature by feature.
 export * from "./api";
+export * from "./announcement";
 export * from "./attendance";
 export * from "./correction";
 export * from "./employee-import";
