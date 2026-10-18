@@ -1,5 +1,9 @@
 # Test Stratejisi
 
+Employee document coverage includes private metadata/storage isolation, version
+history, signed-download authorization, idempotent expiry reminders, expired
+and superseded mobile labels, and HTTPS-only signed URL opening.
+
 ## 1. Test piramidi
 
 ### Unit test

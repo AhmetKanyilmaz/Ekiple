@@ -18,6 +18,7 @@ import { palette, ui } from "./ui";
 export function ProfileScreen({
   context,
   employee,
+  onDocumentsPress,
 }: {
   context: AuthorizationContext;
   employee: {
@@ -26,6 +27,7 @@ export function ProfileScreen({
     jobTitle: string | null;
     status: "ACTIVE" | "INACTIVE";
   } | null;
+  onDocumentsPress: () => void;
 }) {
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -138,6 +140,14 @@ export function ProfileScreen({
           </>
         ) : null}
       </View>
+
+      <PressableSurface
+        accessibilityLabel="Belgelerimi aç"
+        onPress={onDocumentsPress}
+        style={ui.secondaryButton}
+      >
+        <Text style={ui.secondaryButtonText}>Belgelerim</Text>
+      </PressableSurface>
 
       <View style={ui.card}>
         <Text style={ui.cardTitle}>Parola değiştir</Text>

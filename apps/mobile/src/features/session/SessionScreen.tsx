@@ -21,6 +21,7 @@ import type { TabId } from "../../ui/navigation";
 import { AttendanceScreen } from "./AttendanceScreen";
 import { AnnouncementsScreen } from "./AnnouncementsScreen";
 import { HistoryScreen } from "./HistoryScreen";
+import { DocumentsScreen } from "./DocumentsScreen";
 import { NotificationsScreen } from "./NotificationsScreen";
 import { ProfileScreen } from "./ProfileScreen";
 import { RequestsScreen } from "./RequestsScreen";
@@ -38,6 +39,7 @@ type EmployeeSummary = {
 export function SessionScreen({ context }: { context: AuthorizationContext }) {
   const [tab, setTab] = useState<TabId>("home");
   const [announcementId, setAnnouncementId] = useState<string | null>(null);
+  const [showDocuments, setShowDocuments] = useState(false);
   const [employee, setEmployee] = useState<EmployeeSummary | null | undefined>(
     undefined,
   );
@@ -71,6 +73,9 @@ export function SessionScreen({ context }: { context: AuthorizationContext }) {
     else if (destination.target === "announcements") {
       setAnnouncementId(destination.announcementId ?? null);
       setTab("announcements");
+    } else if (destination.target === "documents") {
+      setShowDocuments(true);
+      setTab("profile");
     } else setTab("notifications");
   }
   if (employee === undefined)
@@ -85,6 +90,9 @@ export function SessionScreen({ context }: { context: AuthorizationContext }) {
   const employeeName = employee?.fullName ?? context.user.email ?? "Çalışan";
 
   function renderTab() {
+    if (showDocuments) {
+      return <DocumentsScreen employeeId={employee?.id ?? null} />;
+    }
     if (tab === "home") return <AttendanceScreen isActive={isActive} />;
     if (tab === "shifts") return <ShiftsScreen />;
     if (tab === "history") return <HistoryScreen />;
@@ -95,7 +103,13 @@ export function SessionScreen({ context }: { context: AuthorizationContext }) {
     if (tab === "announcements") {
       return <AnnouncementsScreen initialAnnouncementId={announcementId} />;
     }
-    return <ProfileScreen context={context} employee={profileEmployee} />;
+    return (
+      <ProfileScreen
+        context={context}
+        employee={profileEmployee}
+        onDocumentsPress={() => setShowDocuments(true)}
+      />
+    );
   }
 
   return (
@@ -103,8 +117,14 @@ export function SessionScreen({ context }: { context: AuthorizationContext }) {
       <AppHeader
         activeTab={tab}
         employeeName={employeeName}
-        onNotificationsPress={() => setTab("notifications")}
-        onProfilePress={() => setTab("profile")}
+        onNotificationsPress={() => {
+          setShowDocuments(false);
+          setTab("notifications");
+        }}
+        onProfilePress={() => {
+          setShowDocuments(false);
+          setTab("profile");
+        }}
         organizationName={context.organization.name}
       />
       <ScrollView
@@ -114,7 +134,13 @@ export function SessionScreen({ context }: { context: AuthorizationContext }) {
       >
         <MotionView motionKey={tab}>{renderTab()}</MotionView>
       </ScrollView>
-      <BottomNavigation activeTab={tab} onTabChange={setTab} />
+      <BottomNavigation
+        activeTab={tab}
+        onTabChange={(nextTab) => {
+          setShowDocuments(false);
+          setTab(nextTab);
+        }}
+      />
     </SafeAreaView>
   );
 }

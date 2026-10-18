@@ -110,8 +110,8 @@ must remain powered, patched, connected, and protected by disk encryption.
 
 ### One-minute maintenance worker
 
-Shift reminders, no-show detection, missing-checkout detection, and optional
-push delivery are run by the portable maintenance command:
+Shift reminders, no-show detection, missing-checkout detection, document-expiry
+alerts, and optional push delivery are run by the portable maintenance command:
 
 ```powershell
 pnpm jobs:run
@@ -185,6 +185,8 @@ the in-app notification list.
 - A new owner verifies an email and receives exactly one owner organization.
 - Reusing or regenerating the same activation QR is rejected.
 - A mobile-data attendance scan reaches the API and preserves branch scope.
+- A document upload is private, a manager can open it only while authorized,
+  and the mobile app opens a freshly generated HTTPS download URL.
 - Turning off the business PC makes the service unavailable as expected.
 - A database backup can be restored into a clean installation.
 

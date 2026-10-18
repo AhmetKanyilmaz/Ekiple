@@ -1,5 +1,13 @@
 # Mimari
 
+## Employee documents
+
+Employee document metadata is tenant-scoped in PostgreSQL and bytes stay in the
+private `employee-documents` bucket. Clients never receive an object path: an
+authorized request creates a 60-second signed URL on demand. Replacement keeps
+the prior version as `SUPERSEDED`; the maintenance worker emits deduplicated
+30/7/1-day and expired alerts only to the owner and currently scoped managers.
+
 ## 1. Sistem bağlamı
 
 ```text
