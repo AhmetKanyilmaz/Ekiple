@@ -285,6 +285,129 @@ grant execute on function public.create_document_type(uuid, text, boolean, integ
 grant execute on function public.create_employee_document(uuid, uuid, uuid, uuid, text, text, text, integer, date, date) to service_role;
 grant execute on function public.replace_employee_document(uuid, uuid, uuid, text, text, text, integer, date, date) to service_role;
 
+create or replace function public.detect_expiring_documents(p_today date)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare notifications_created integer := 0; documents_matched integer := 0;
+begin
+  if p_today is null then
+    raise exception using errcode = '22004', message = 'expiry detection date is required';
+  end if;
+
+  with eligible_documents as (
+    select
+      document.id as document_id,
+      document.organization_id,
+      document.employee_id,
+      document.version,
+      document.expires_on,
+      document_type.name as document_type_name,
+      case
+        when document.expires_on < p_today then 'EXPIRED'
+        else (document.expires_on - p_today)::text
+      end as threshold
+    from public.employee_documents document
+    join public.document_types document_type
+      on document_type.id = document.document_type_id
+      and document_type.organization_id = document.organization_id
+    join public.employees employee
+      on employee.id = document.employee_id
+      and employee.organization_id = document.organization_id
+      and employee.status = 'ACTIVE'
+    join public.organizations organization
+      on organization.id = document.organization_id
+      and organization.is_active
+    where document.status = 'CURRENT'
+      and document.expires_on is not null
+      and (
+        document.expires_on < p_today
+        or document.expires_on - p_today = any(document_type.reminder_days)
+      )
+  ), recipients as (
+    select distinct
+      document.*,
+      membership.user_id as recipient_user_id
+    from eligible_documents document
+    join public.organization_memberships membership
+      on membership.organization_id = document.organization_id
+      and membership.status = 'ACTIVE'
+    where membership.role = 'OWNER'
+      or (
+        membership.role = 'MANAGER'
+        and exists (
+          select 1
+          from public.employee_branch_assignments employee_assignment
+          join public.manager_branch_assignments manager_assignment
+            on manager_assignment.organization_id = document.organization_id
+            and manager_assignment.manager_membership_id = membership.id
+            and manager_assignment.branch_id = employee_assignment.branch_id
+            and manager_assignment.start_date <= p_today
+            and (manager_assignment.end_date is null or manager_assignment.end_date >= p_today)
+          where employee_assignment.organization_id = document.organization_id
+            and employee_assignment.employee_id = document.employee_id
+            and employee_assignment.start_date <= p_today
+            and (employee_assignment.end_date is null or employee_assignment.end_date >= p_today)
+        )
+      )
+  ), inserted as (
+    insert into public.notifications (
+      organization_id, recipient_user_id, notification_type, title, body,
+      payload, deduplication_key
+    )
+    select
+      organization_id,
+      recipient_user_id,
+      'DOCUMENT_EXPIRING'::public.notification_type,
+      case when threshold = 'EXPIRED' then 'Belgenin süresi geçti' else 'Belge süresi yaklaşıyor' end,
+      case
+        when threshold = 'EXPIRED' then document_type_name || ' belgesinin süresi geçti.'
+        else document_type_name || ' belgesinin süresinin dolmasına ' || threshold || ' gün kaldı.'
+      end,
+      jsonb_build_object(
+        'target', 'document',
+        'documentId', document_id,
+        'employeeId', employee_id,
+        'expiresOn', expires_on,
+        'threshold', threshold
+      ),
+      'document-expiry:' || document_id::text || ':' || version::text || ':' || threshold
+    from recipients
+    on conflict (organization_id, recipient_user_id, deduplication_key) do nothing
+    returning id
+  )
+  select count(*)::integer into notifications_created from inserted;
+
+  select count(*)::integer into documents_matched
+  from (
+    select distinct document.id as document_id
+    from public.employee_documents document
+    join public.document_types document_type
+      on document_type.id = document.document_type_id
+      and document_type.organization_id = document.organization_id
+    join public.employees employee
+      on employee.id = document.employee_id
+      and employee.organization_id = document.organization_id
+      and employee.status = 'ACTIVE'
+    join public.organizations organization
+      on organization.id = document.organization_id
+      and organization.is_active
+    where document.status = 'CURRENT'
+      and document.expires_on is not null
+      and (
+        document.expires_on < p_today
+        or document.expires_on - p_today = any(document_type.reminder_days)
+      )
+  ) matched_documents;
+
+  return jsonb_build_object(
+    'documentsMatched', documents_matched,
+    'notificationsCreated', notifications_created
+  );
+end;
+$$;
+
+revoke all on function public.detect_expiring_documents(date) from public, anon, authenticated;
+grant execute on function public.detect_expiring_documents(date) to service_role;
+
 revoke all on function private.validate_employee_document() from public;
 revoke all on function private.guard_employee_document_history() from public;
 revoke all on function private.guard_document_type_tenant() from public;

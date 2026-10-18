@@ -13,6 +13,7 @@ import { MetricStrip, type MetricItem } from "@/components/ui/metric-strip";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { NoShowAlertList } from "@/components/dashboard/no-show-alert-list";
+import { ExpiringDocumentsList } from "@/components/dashboard/expiring-documents-list";
 
 import {
   loadAuthorizationContext,
@@ -20,18 +21,19 @@ import {
 } from "@/lib/auth/authorization-context";
 import { filterUpcomingShifts } from "@/lib/dashboard/upcoming-shifts";
 import { formatNoShowAlerts } from "@/lib/dashboard/no-show-alerts";
+import {
+  formatExpiringDocuments,
+  requireDocumentDashboardAccess,
+  toIstanbulDate,
+} from "@/lib/dashboard/expiring-documents";
 
 export default async function DashboardPage() {
   const context = await loadAuthorizationContext();
   if (context.membership.role === "EMPLOYEE") return <EmployeeDashboard />;
+  requireDocumentDashboardAccess(context.membership.role);
 
   const { supabase } = await loadAuthorizationRequest();
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Istanbul",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  const today = toIstanbulDate(new Date());
   const tomorrow = new Date(`${today}T00:00:00+03:00`);
   tomorrow.setDate(tomorrow.getDate() + 1);
   const now = new Date();
@@ -49,6 +51,8 @@ export default async function DashboardPage() {
     upcomingShifts,
     currentAssignments,
     noShowAlerts,
+    expiringDocuments,
+    documentTypes,
   ] = await Promise.all([
     supabase
       .from("attendance_sessions")
@@ -108,6 +112,15 @@ export default async function DashboardPage() {
       .eq("status", "NO_SHOW_PENDING")
       .order("detected_at", { ascending: false })
       .limit(8),
+    supabase
+      .from("employee_documents")
+      .select("id, employee_id, document_type_id, expires_on, version")
+      .eq("status", "CURRENT")
+      .not("expires_on", "is", null)
+      .lte("expires_on", upcomingLeaveEndDate)
+      .order("expires_on", { ascending: true })
+      .limit(8),
+    supabase.from("document_types").select("id, name"),
   ]);
   if (
     active.error ||
@@ -120,7 +133,9 @@ export default async function DashboardPage() {
     upcomingLeaves.error ||
     upcomingShifts.error ||
     currentAssignments.error ||
-    noShowAlerts.error
+    noShowAlerts.error ||
+    expiringDocuments.error ||
+    documentTypes.error
   )
     throw new Error("Operasyon özeti yüklenemedi");
 
@@ -203,6 +218,31 @@ export default async function DashboardPage() {
     1,
   );
   const upcomingShiftItems = filterUpcomingShifts(upcomingShifts.data, now);
+  const documentTypeNames = new Map(
+    documentTypes.data.map((item) => [item.id, item.name]),
+  );
+  const expiringDocumentItems = formatExpiringDocuments(
+    expiringDocuments.data.flatMap((document) =>
+      document.expires_on
+        ? [
+            {
+              id: document.id,
+              employee_id: document.employee_id,
+              expires_on: document.expires_on,
+              version: document.version,
+              employees: {
+                full_name: employeeNames.get(document.employee_id) ?? "Çalışan",
+              },
+              document_types: {
+                name:
+                  documentTypeNames.get(document.document_type_id) ?? "Belge",
+              },
+            },
+          ]
+        : [],
+    ),
+    today,
+  );
   const metrics: MetricItem[] = [
     {
       label: "Çalışıyor",
@@ -257,6 +297,7 @@ export default async function DashboardPage() {
         <MetricStrip items={metrics} />
       </section>
       <NoShowAlertList alerts={noShowItems} />
+      <ExpiringDocumentsList documents={expiringDocumentItems} />
       <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         <section className="surface-panel p-5 sm:p-6">
           <div className="flex items-center justify-between">

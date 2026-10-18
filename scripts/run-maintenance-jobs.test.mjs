@@ -10,6 +10,7 @@ test("runs every implemented maintenance endpoint", () => {
   assert.deepEqual(DEFAULT_JOB_PATHS, [
     "/api/internal/jobs/missing-checkouts",
     "/api/internal/jobs/shift-monitor",
+    "/api/internal/jobs/document-expiry",
     "/api/internal/jobs/push-delivery",
   ]);
 });

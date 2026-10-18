@@ -2136,6 +2136,10 @@ export type Database = {
         };
         Returns: string;
       };
+      detect_expiring_documents: {
+        Args: { p_today: string };
+        Returns: Json;
+      };
       preview_employee_import: { Args: { p_rows: Json }; Returns: Json };
       publish_announcement: {
         Args: {
