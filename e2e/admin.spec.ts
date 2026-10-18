@@ -178,6 +178,27 @@ test("employee web session stays scoped to employee navigation", async ({
   await expect(page.getByRole("link", { name: "Bildirimler" })).toBeVisible();
 });
 
+test("owner can reach responsive document management", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("E-posta adresi").fill("owner@demo.local");
+  await page.getByLabel("Parola").fill("CalisanDemo!2026");
+  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await page.waitForURL("**/dashboard", { timeout: 20_000 });
+
+  await page.getByRole("link", { name: "Belgeler", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Çalışan belgeleri" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Belge listesi" }),
+  ).toBeVisible();
+
+  await page.setViewportSize({ width: 320, height: 740 });
+  await expect(
+    page.getByRole("region", { name: "Belge listesi" }),
+  ).toBeVisible();
+});
+
 test("owner can preview and commit an employee CSV import", async ({
   page,
 }) => {

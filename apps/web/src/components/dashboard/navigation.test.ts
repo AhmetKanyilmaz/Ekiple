@@ -16,6 +16,7 @@ describe("dashboard navigation", () => {
     expect(ids).toContain("branches");
     expect(ids).toContain("employees");
     expect(ids).toContain("schedule");
+    expect(ids).toContain("documents");
   });
 
   it("matches nested routes but not sibling prefixes", () => {
@@ -47,6 +48,24 @@ describe("dashboard navigation", () => {
     expect(
       getDashboardNavigation("EMPLOYEE").some(
         (item) => item.id === "announcements",
+      ),
+    ).toBe(false);
+  });
+
+  it("shows document management to owners and managers only", () => {
+    expect(getDashboardNavigation("OWNER")).toContainEqual({
+      id: "documents",
+      href: "/dashboard/documents",
+      label: "Belgeler",
+    });
+    expect(getDashboardNavigation("MANAGER")).toContainEqual({
+      id: "documents",
+      href: "/dashboard/documents",
+      label: "Belgeler",
+    });
+    expect(
+      getDashboardNavigation("EMPLOYEE").some(
+        (item) => item.id === "documents",
       ),
     ).toBe(false);
   });

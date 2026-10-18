@@ -9,6 +9,7 @@ import type {
   ManagerBranchAssignment,
 } from "@workforce/contracts";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import QRCode from "qrcode";
 import { FormEvent, useEffect, useState } from "react";
@@ -328,6 +329,12 @@ export function EmployeeManager({
                     )}
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    <Link
+                      className="action-button"
+                      href={`/dashboard/documents?employeeId=${employee.id}`}
+                    >
+                      Belgeler
+                    </Link>
                     {employee.email &&
                     (!employee.membership ||
                       (employee.membership.status === "INVITED" &&

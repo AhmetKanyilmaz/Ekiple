@@ -4,6 +4,7 @@ import {
   CalendarOff,
   ChartNoAxesCombined,
   ClipboardPenLine,
+  FileText,
   Megaphone,
   LayoutDashboard,
   MapPin,
@@ -23,6 +24,7 @@ const iconMap = {
   leaves: CalendarOff,
   reports: ChartNoAxesCombined,
   announcements: Megaphone,
+  documents: FileText,
   notifications: Bell,
 } satisfies Record<DashboardIconName, typeof LayoutDashboard>;
 

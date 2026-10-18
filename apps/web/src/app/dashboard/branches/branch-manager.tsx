@@ -21,9 +21,10 @@ export function BranchManager({
 
   async function createBranch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const formElement = event.currentTarget;
     setMessage(null);
     setPendingId("create");
-    const form = new FormData(event.currentTarget);
+    const form = new FormData(formElement);
     const response = await fetch("/api/v1/branches", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -45,7 +46,7 @@ export function BranchManager({
       return;
     }
 
-    event.currentTarget.reset();
+    formElement.reset();
     setShowForm(false);
     setMessage("Şube başarıyla oluşturuldu.");
     router.refresh();

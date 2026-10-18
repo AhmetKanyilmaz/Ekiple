@@ -8,6 +8,7 @@ export type DashboardIconName =
   | "leaves"
   | "reports"
   | "announcements"
+  | "documents"
   | "notifications";
 
 export type DashboardNavItem = {
@@ -29,6 +30,7 @@ const operationalItems: DashboardNavItem[] = [
     href: "/dashboard/announcements",
     label: "Duyurular",
   },
+  { id: "documents", href: "/dashboard/documents", label: "Belgeler" },
 ];
 
 export function getDashboardNavigation(role: "OWNER" | "MANAGER" | "EMPLOYEE") {
