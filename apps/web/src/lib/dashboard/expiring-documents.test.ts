@@ -24,6 +24,24 @@ describe("expiring documents dashboard", () => {
     expect(formatExpiringDocuments([], "2026-10-19")).toEqual([]);
   });
 
+  it("keeps the default 30-day reminder in the due-soon presentation range", () => {
+    expect(
+      formatExpiringDocuments(
+        [
+          {
+            id: "d",
+            employee_id: "e",
+            expires_on: "2026-11-18",
+            version: 1,
+            employees: null,
+            document_types: null,
+          },
+        ],
+        "2026-10-19",
+      )[0]?.daysRemaining,
+    ).toBe(30);
+  });
+
   it("projects expiry metadata without the private storage path", () => {
     const documentWithPrivatePath = {
       id: "d1800000-0000-4000-8000-000000000001",

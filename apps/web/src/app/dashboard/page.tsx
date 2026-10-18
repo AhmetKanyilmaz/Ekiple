@@ -38,6 +38,7 @@ export default async function DashboardPage() {
   tomorrow.setDate(tomorrow.getDate() + 1);
   const now = new Date();
   const upcomingLeaveEndDate = addLocalDays(today, 14);
+  const documentExpiryEndDate = addLocalDays(today, 30);
 
   const [
     active,
@@ -117,7 +118,7 @@ export default async function DashboardPage() {
       .select("id, employee_id, document_type_id, expires_on, version")
       .eq("status", "CURRENT")
       .not("expires_on", "is", null)
-      .lte("expires_on", upcomingLeaveEndDate)
+      .lte("expires_on", documentExpiryEndDate)
       .order("expires_on", { ascending: true })
       .limit(8),
     supabase.from("document_types").select("id, name"),
