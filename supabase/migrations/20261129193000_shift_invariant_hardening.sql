@@ -34,6 +34,41 @@ begin
 end;
 $$;
 
+create or replace function private.validate_attendance_shift_link()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  target_shift_status public.shift_assignment_status;
+begin
+  if new.shift_assignment_id is null
+    or (
+      tg_op = 'UPDATE'
+      and new.shift_assignment_id is not distinct from old.shift_assignment_id
+    ) then
+    return new;
+  end if;
+
+  select shift.status into target_shift_status
+  from public.shift_assignments shift
+  where shift.id = new.shift_assignment_id
+  for update;
+
+  if target_shift_status is distinct from 'SCHEDULED' then
+    raise exception using
+      errcode = '23514',
+      message = 'attendance cannot reference a cancelled shift';
+  end if;
+
+  return new;
+end;
+$$;
+
+create trigger attendance_sessions_validate_shift_link
+before insert or update of shift_assignment_id on public.attendance_sessions
+for each row execute function private.validate_attendance_shift_link();
+
 create or replace function public.create_shift_assignment(
   p_employee_id uuid,
   p_branch_id uuid,
