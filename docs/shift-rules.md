@@ -50,7 +50,8 @@ aynı akışta geçici support assignment oluşturma seçeneği sunulur.
 - Tek kullanıcı işlemi içinde birlikte oluşturulur veya birlikte başarısız olur.
 - Actor target/source branch kapsamları için yeterli yetkiye sahip olmalıdır;
   aksi durumda owner gerekir.
-- Geçici assignment shift tarih aralığına uygun başlangıç/bitiş taşır.
+- Otomatik oluşturulan geçici assignment, shift'in yerel başlangıç tarihinden
+  yerel bitiş tarihine kadar geçerlidir; overnight shift ertesi günü de kapsar.
 
 ## 5. Template değişikliği
 
@@ -83,7 +84,8 @@ ShiftAssignment kalıcı olarak silinmez:
 - Actor, zaman ve açıklama audit edilir.
 - Employee notification alır.
 - Cancelled shift absence hesabına girmez.
-- Attendance başladıktan sonra shift iptal edilemez.
+- Herhangi bir AttendanceSession shift'i referansladıktan sonra iptal edilemez;
+  bu kural hem iptal RPC'sinde hem doğrudan yazmaları koruyan trigger'da uygulanır.
 - Toplu iptalde etkilenen vardiyalar açıkça gösterilir.
 
 ## 8. Devamsızlık ve mazeret

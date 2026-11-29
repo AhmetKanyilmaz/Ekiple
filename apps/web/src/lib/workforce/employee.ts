@@ -155,6 +155,12 @@ export function mapWorkforceCommandError(error: {
   }
   if (error.code === "42501") return new ApiProblem("FORBIDDEN", 403);
   if (error.code === "P0002") return new ApiProblem("NOT_FOUND", 404);
+  if (
+    error.code === "23514" &&
+    error.message === "shift with attendance cannot be cancelled"
+  ) {
+    return new ApiProblem("CONFLICT", 409);
+  }
   if (error.code === "23514" || error.code === "22007") {
     return new ApiProblem("INVALID_REQUEST", 400);
   }
