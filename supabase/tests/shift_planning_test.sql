@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(25);
 
 insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at)
 values
@@ -179,7 +179,68 @@ select lives_ok(
   'cancelled shift no longer blocks a replacement time range'
 );
 
+select lives_ok(
+  $$select public.create_shift_assignment(
+    'f3000000-0000-4000-8000-000000000002',
+    'f2000000-0000-4000-8000-000000000001',
+    '2026-09-25', null, '22:00', '06:00', 30, 5, 5, true
+  )$$,
+  'owner can create an overnight cross-branch shift with support'
+);
+
+select is(
+  (
+    select count(*) from public.employee_branch_assignments
+    where employee_id = 'f3000000-0000-4000-8000-000000000002'
+      and branch_id = 'f2000000-0000-4000-8000-000000000001'
+      and assignment_type = 'SUPPORT'
+      and start_date = '2026-09-25'
+      and end_date = '2026-09-26'
+  ),
+  1::bigint,
+  'overnight support assignment spans both local dates'
+);
+
 reset role;
+
+insert into public.attendance_sessions (
+  id, organization_id, employee_id, branch_id, shift_assignment_id, state,
+  check_in_at, planned_start_at, planned_end_at, plan_snapshot, is_unscheduled
+)
+select
+  'f4000000-0000-4000-8000-000000000001', organization_id, employee_id,
+  branch_id, id, 'WORKING', planned_start_at, planned_start_at,
+  planned_end_at, plan_snapshot, false
+from public.shift_assignments
+where employee_id = 'f3000000-0000-4000-8000-000000000002'
+  and planned_local_date = '2026-09-25';
+
+set local role authenticated;
+set local request.jwt.claim.sub = 'f0000000-0000-4000-8000-000000000001';
+
+select throws_ok(
+  $$select public.cancel_shift_assignment(
+    (select id from public.shift_assignments
+     where employee_id = 'f3000000-0000-4000-8000-000000000002'
+       and planned_local_date = '2026-09-25')
+  )$$,
+  '23514', 'shift with attendance cannot be cancelled',
+  'shift cancellation RPC rejects a shift with attendance'
+);
+
+reset role;
+
+select throws_ok(
+  $$update public.shift_assignments
+    set status = 'CANCELLED',
+        cancelled_at = statement_timestamp(),
+        cancelled_by = 'f0000000-0000-4000-8000-000000000001'
+    where employee_id = 'f3000000-0000-4000-8000-000000000002'
+      and planned_local_date = '2026-09-25'
+      and status = 'SCHEDULED'$$,
+  '23514', 'shift with attendance cannot be cancelled',
+  'shift update trigger rejects direct cancellation with attendance'
+);
 
 update public.employees
 set status = 'INACTIVE', deactivated_at = statement_timestamp()
