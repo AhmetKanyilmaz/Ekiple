@@ -28,7 +28,7 @@ export function RequestsScreen({ isActive }: { isActive: boolean }) {
             key={value}
             onPress={() => setSection(value)}
             style={{
-              backgroundColor: section === value ? palette.green : "#fff",
+              backgroundColor: section === value ? palette.primary : "#fff",
               borderColor: palette.border,
               borderRadius: 12,
               borderWidth: 1,
@@ -166,7 +166,7 @@ function CorrectionRequestsScreen({ isActive }: { isActive: boolean }) {
                 setTarget(null);
               }}
               style={{
-                backgroundColor: kind === value ? palette.green : "#f1f5f9",
+                backgroundColor: kind === value ? palette.primary : "#f1f5f9",
                 borderRadius: 10,
                 padding: 10,
               }}
@@ -194,8 +194,7 @@ function CorrectionRequestsScreen({ isActive }: { isActive: boolean }) {
             key={item.id}
             onPress={() => setTarget(item.id)}
             style={{
-              borderColor:
-                target === item.id ? palette.emerald : palette.border,
+              borderColor: target === item.id ? palette.accent : palette.border,
               borderRadius: 10,
               borderWidth: 1,
               marginBottom: 7,

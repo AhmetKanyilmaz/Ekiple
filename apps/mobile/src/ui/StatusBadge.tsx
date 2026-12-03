@@ -4,8 +4,8 @@ import { StyleSheet, Text, View } from "react-native";
 import { colors, fonts } from "./tokens";
 
 const tones = {
-  neutral: { background: "#eef2f1", foreground: colors.muted },
-  success: { background: colors.successSoft, foreground: colors.signal },
+  neutral: { background: "#eef2f8", foreground: colors.muted },
+  success: { background: colors.successSoft, foreground: colors.success },
   warning: { background: colors.warningSoft, foreground: "#91500d" },
   danger: { background: colors.dangerSoft, foreground: colors.danger },
 } as const;

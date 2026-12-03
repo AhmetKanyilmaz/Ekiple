@@ -23,13 +23,13 @@ export function BottomNavigation({
             accessibilityState={getTabAccessibilityState(activeTab, item.id)}
             key={item.id}
             onPress={() => onTabChange(item.id)}
-            style={styles.tab}
+            style={[styles.tab, active ? styles.activeTab : null]}
           >
             <View
               style={[styles.indicator, active ? styles.activeIndicator : null]}
             />
             <Icon
-              color={active ? colors.signal : colors.muted}
+              color={active ? colors.accent : colors.muted}
               name={item.icon}
               size={21}
             />
@@ -66,12 +66,13 @@ const styles = StyleSheet.create({
     marginBottom: 5,
     width: 24,
   },
-  activeIndicator: { backgroundColor: colors.signal },
+  activeIndicator: { backgroundColor: colors.cyan },
+  activeTab: { backgroundColor: colors.brandSoft, borderRadius: 12 },
   label: {
     color: colors.muted,
     fontFamily: fonts.medium,
     fontSize: 10,
     marginTop: 3,
   },
-  activeLabel: { color: colors.signal, fontFamily: fonts.semibold },
+  activeLabel: { color: colors.accent, fontFamily: fonts.semibold },
 });

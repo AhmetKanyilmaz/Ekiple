@@ -81,7 +81,7 @@ export function QrDisplay({ deviceId }: { deviceId: string }) {
       width: 360,
       margin: 2,
       errorCorrectionLevel: "M",
-      color: { dark: "#12372a", light: "#ffffff" },
+      color: { dark: "#102858", light: "#ffffff" },
     });
   }, [challenge]);
 
@@ -109,7 +109,7 @@ export function QrDisplay({ deviceId }: { deviceId: string }) {
         <BrandMark tone="dark" />
         {challenge ? (
           <>
-            <p className="mt-6 text-sm font-semibold text-emerald-700">
+            <p className="mt-6 text-sm font-semibold text-accent">
               {challenge.branchName}
             </p>
             <h1 className="mt-2 text-3xl font-semibold">
@@ -130,7 +130,7 @@ export function QrDisplay({ deviceId }: { deviceId: string }) {
               className="mx-auto mt-6 h-2 max-w-sm overflow-hidden rounded-full bg-slate-100"
             >
               <div
-                className="h-full origin-left bg-signal motion-safe:transition-transform motion-safe:duration-500"
+                className="h-full origin-left bg-accent motion-safe:transition-transform motion-safe:duration-500"
                 style={{ transform: `scaleX(${seconds / 60})` }}
               />
             </div>
@@ -155,10 +155,10 @@ export function QrDisplay({ deviceId }: { deviceId: string }) {
           </>
         )}
         <p
-          className={`mt-7 inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold ${status === "online" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}
+          className={`mt-7 inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold ${status === "online" ? "bg-brand-soft text-accent" : "bg-amber-50 text-amber-800"}`}
         >
           <span
-            className={`size-2 rounded-full ${status === "online" ? "bg-emerald-500" : "bg-amber-500"}`}
+            className={`size-2 rounded-full ${status === "online" ? "bg-brand-soft0" : "bg-amber-500"}`}
           />
           {status === "online" ? "Çevrim içi" : "Bağlantı yok"}
         </p>

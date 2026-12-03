@@ -173,7 +173,7 @@ export function QrManager({
             </label>
           </div>
           <button
-            className="mt-4 rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white"
+            className="mt-4 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white"
             disabled={pending === "create"}
             type="submit"
           >

@@ -111,7 +111,7 @@ export default function App() {
 function AppLoadingView({ label }: { label: string }) {
   return (
     <View style={styles.centered}>
-      <ActivityIndicator color={colors.signal} size="large" />
+      <ActivityIndicator color={colors.accent} size="large" />
       <Text style={styles.loadingText}>{label}</Text>
     </View>
   );

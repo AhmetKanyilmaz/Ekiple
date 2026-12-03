@@ -208,7 +208,7 @@ export function LeaveManager({
               value={balanceReason}
             />
             <button
-              className="rounded-xl bg-[#12372a] px-4 text-sm font-semibold text-white disabled:opacity-50"
+              className="rounded-xl bg-[#102858] px-4 text-sm font-semibold text-white disabled:opacity-50"
               disabled={pending === "balance"}
               onClick={adjustBalance}
               type="button"
@@ -292,7 +292,7 @@ export function LeaveManager({
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   {item.documents.map((document) => (
                     <button
-                      className="text-xs font-semibold text-emerald-800 underline"
+                      className="text-xs font-semibold text-accent underline"
                       key={document.id}
                       onClick={() => openDocument(document.id)}
                       type="button"
@@ -354,7 +354,7 @@ function LeaveCard(props: LeaveCardProps) {
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {item.documents.map((document) => (
           <button
-            className="text-xs font-semibold text-emerald-800 underline"
+            className="text-xs font-semibold text-accent underline"
             key={document.id}
             onClick={() => props.onDocument(document.id)}
             type="button"
@@ -398,7 +398,7 @@ function LeaveCard(props: LeaveCardProps) {
       </div>
       <div className="mt-4 flex gap-2">
         <button
-          className="rounded-xl bg-emerald-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+          className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
           disabled={pending === item.id}
           onClick={() => props.onReview(item.id, "APPROVED")}
           type="button"

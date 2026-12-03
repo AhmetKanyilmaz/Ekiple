@@ -110,14 +110,14 @@ export function BranchManager({
                 Açıklama
               </span>
               <textarea
-                className="min-h-24 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                className="min-h-24 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-accent"
                 maxLength={1000}
                 name="description"
               />
             </label>
           </div>
           <button
-            className="mt-4 h-10 rounded-xl bg-emerald-700 px-5 text-sm font-semibold text-white disabled:opacity-60"
+            className="mt-4 h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-white disabled:opacity-60"
             disabled={pendingId === "create"}
             type="submit"
           >
@@ -196,7 +196,7 @@ function Field({
         {label}
       </span>
       <input
-        className="h-11 w-full rounded-xl border border-slate-300 px-3 text-sm outline-none focus:border-emerald-600"
+        className="h-11 w-full rounded-xl border border-slate-300 px-3 text-sm outline-none focus:border-accent"
         maxLength={maxLength}
         minLength={required ? 2 : undefined}
         name={name}

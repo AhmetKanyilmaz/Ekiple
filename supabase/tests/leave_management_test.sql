@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(40);
 
 insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values
   ('b1000000-0000-4000-8000-000000000001', 'owner-leave@test.invalid', '{}'::jsonb, statement_timestamp()),
@@ -50,7 +50,11 @@ select is((select status::text from public.leave_requests limit 1), 'PENDING', '
 select set_config('app.test_leave_request_id', (select id::text from public.leave_requests limit 1), true);
 
 reset role;
-select is((select count(*) from public.notifications where notification_type = 'LEAVE_SUBMITTED'), 2::bigint, 'owner and scoped manager are notified');
+select is(
+  (select count(*) from public.notifications where notification_type = 'LEAVE_SUBMITTED' and organization_id = 'b2000000-0000-4000-8000-000000000001'),
+  2::bigint,
+  'owner and scoped manager are notified'
+);
 set local role authenticated;
 set local request.jwt.claim.sub = 'b1000000-0000-4000-8000-000000000003';
 select is((select count(*) from public.leave_requests), 1::bigint, 'employee can read own leave');
@@ -80,7 +84,11 @@ select is((select status::text from public.leave_requests), 'APPROVED', 'approva
 select is((select sum(amount_days) from public.leave_balance_transactions), -2.00::numeric, 'annual leave approval deducts balance');
 
 reset role;
-select is((select count(*) from public.notifications where notification_type = 'LEAVE_APPROVED'), 1::bigint, 'employee receives approval notification');
+select is(
+  (select count(*) from public.notifications where notification_type = 'LEAVE_APPROVED' and organization_id = 'b2000000-0000-4000-8000-000000000001'),
+  1::bigint,
+  'employee receives approval notification'
+);
 select throws_ok($$update public.leave_balance_transactions set amount_days = 99$$, 'P0001', null, 'leave ledger is immutable');
 
 set local role authenticated;
@@ -118,9 +126,90 @@ select is((select status::text from public.leave_requests), 'CANCELLED', 'cancel
 select is((select sum(amount_days) from public.leave_balance_transactions), 10.00::numeric, 'cancelled annual leave restores balance');
 
 reset role;
-select is((select count(*) from public.notifications where notification_type = 'LEAVE_CANCELLED'), 1::bigint, 'employee receives cancellation notification');
+select is(
+  (select count(*) from public.notifications where notification_type = 'LEAVE_CANCELLED' and organization_id = 'b2000000-0000-4000-8000-000000000001'),
+  1::bigint,
+  'employee receives cancellation notification'
+);
 select throws_ok($$delete from public.leave_requests$$, 'P0001', null, 'historical leave request cannot be deleted');
 select ok((select count(*) from public.audit_logs where resource_type in ('leave_requests', 'leave_balance_transactions', 'leave_request_documents')) >= 5, 'leave changes create audit records');
+
+set local role authenticated;
+set local request.jwt.claim.sub = 'b1000000-0000-4000-8000-000000000003';
+select lives_ok(
+  $$select public.submit_leave_request('ANNUAL', current_date + 20, current_date + 21, 'FULL_DAY', 'Onaydan sonra iptal edilecek yıllık izin')$$,
+  'employee can submit a second leave request for an independent date range'
+);
+select set_config(
+  'app.employee_cancel_leave_request_id',
+  (select id::text from public.leave_requests where start_date = current_date + 20),
+  true
+);
+
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = 'b1000000-0000-4000-8000-000000000002';
+select lives_ok(
+  $$select public.review_leave_request(current_setting('app.employee_cancel_leave_request_id')::uuid, 'APPROVED', 'Uygun', null)$$,
+  'scoped manager can approve the second leave request'
+);
+
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = 'b1000000-0000-4000-8000-000000000003';
+select lives_ok(
+  $$select public.cancel_leave_request(current_setting('app.employee_cancel_leave_request_id')::uuid, 'Plan değişti')$$,
+  'employee can cancel own approved leave and restore the balance'
+);
+select is(
+  (select status::text from public.leave_requests where id = current_setting('app.employee_cancel_leave_request_id')::uuid),
+  'CANCELLED',
+  'employee cancellation keeps the approved request as historical cancelled data'
+);
+select is((select sum(amount_days) from public.leave_balance_transactions), 10.00::numeric, 'employee cancellation restores annual leave balance');
+
+reset role;
+select is(
+  (select count(*) from public.notifications where notification_type = 'LEAVE_CANCELLED' and organization_id = 'b2000000-0000-4000-8000-000000000001'),
+  3::bigint,
+  'employee cancellation notifies the owner and assigned manager'
+);
+select is(
+  (
+    select count(*)
+    from public.notifications
+    where notification_type = 'LEAVE_CANCELLED'
+      and payload ->> 'leaveRequestId' = current_setting('app.employee_cancel_leave_request_id')
+      and recipient_user_id in (
+        'b1000000-0000-4000-8000-000000000001'::uuid,
+        'b1000000-0000-4000-8000-000000000002'::uuid
+      )
+  ),
+  2::bigint,
+  'employee cancellation reaches the owner and the assigned branch manager'
+);
+select is(
+  (
+    select count(*)
+    from public.notifications
+    where notification_type = 'LEAVE_CANCELLED'
+      and payload ->> 'leaveRequestId' = current_setting('app.employee_cancel_leave_request_id')
+      and recipient_user_id = 'b1000000-0000-4000-8000-000000000004'::uuid
+  ),
+  0::bigint,
+  'employee cancellation excludes managers without branch scope'
+);
+select is(
+  (
+    select count(*)
+    from public.notifications
+    where notification_type = 'LEAVE_CANCELLED'
+      and payload ->> 'leaveRequestId' = current_setting('app.employee_cancel_leave_request_id')
+      and recipient_user_id = 'b1000000-0000-4000-8000-000000000003'::uuid
+  ),
+  0::bigint,
+  'employee cancellation does not send a redundant notification to the employee'
+);
 
 select * from finish();
 rollback;

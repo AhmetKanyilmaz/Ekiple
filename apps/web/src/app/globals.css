@@ -1,12 +1,18 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
 @theme {
   --font-sans: "IBM Plex Sans Variable", "Segoe UI", sans-serif;
-  --color-ink: #172321;
-  --color-spruce: #123f38;
-  --color-signal: #087a70;
-  --color-canvas: #f3f6f5;
-  --color-line: #d7e0dd;
+  --color-ink: #142544;
+  --color-brand: #175cdb;
+  --color-accent: #145dcc;
+  --color-cyan: #08b9d5;
+  --color-canvas: #f4f7fc;
+  --color-surface: #ffffff;
+  --color-muted: #62718a;
+  --color-brand-soft: #eaf2ff;
+  --color-line: #dce5f2;
   --color-warning: #c47420;
 }
 
@@ -16,9 +22,77 @@
   color: var(--color-ink);
 }
 
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ink: #edf3ff;
+  --color-brand: #2563eb;
+  --color-accent: #86baff;
+  --color-cyan: #39d3ea;
+  --color-canvas: #0c1424;
+  --color-surface: #131f34;
+  --color-muted: #a4b4ce;
+  --color-brand-soft: #1b3154;
+  --color-line: #293b56;
+  --color-warning: #f0b461;
+}
+
+:root[data-theme="dark"] .surface-panel {
+  background: var(--color-surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+}
+
+:root[data-theme="dark"] main .bg-white,
+:root[data-theme="dark"] main .field-input,
+:root[data-theme="dark"] main .action-button,
+:root[data-theme="dark"] main .secondary-button,
+:root[data-theme="dark"] main .icon-button {
+  background-color: var(--color-surface);
+}
+
+:root[data-theme="dark"] main .bg-slate-50,
+:root[data-theme="dark"] main .bg-slate-100 {
+  background-color: #1b2a42;
+}
+
+:root[data-theme="dark"] main .border-slate-200,
+:root[data-theme="dark"] main .border-slate-300 {
+  border-color: #364b68;
+}
+
+:root[data-theme="dark"] main .border-slate-100 {
+  border-color: var(--color-line);
+}
+
+:root[data-theme="dark"] .field-label {
+  color: var(--color-muted);
+}
+
+:root[data-theme="dark"] main .text-slate-800,
+:root[data-theme="dark"] main .text-slate-700 {
+  color: #dce6f6;
+}
+
+:root[data-theme="dark"] main .text-slate-600,
+:root[data-theme="dark"] main .text-slate-500 {
+  color: #a4b4ce;
+}
+
+:root[data-theme="dark"] main .text-slate-400 {
+  color: #94a6c0;
+}
+
+:root[data-theme="dark"] main .text-brand {
+  color: #a5caff;
+}
+
+:root[data-theme="dark"] .field-input:disabled {
+  background-color: #1b2a42;
+  color: #94a6c0;
+}
+
 ::selection {
-  background: #bfe4dc;
-  color: var(--color-ink);
+  background: #b9d9ff;
+  color: #142544;
 }
 
 button,
@@ -30,13 +104,13 @@ textarea {
 }
 
 :focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--color-signal) 34%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--color-accent) 34%, transparent);
   outline-offset: 2px;
 }
 
 @layer components {
   .action-button {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-xs font-semibold text-slate-700 motion-safe:transition-[border-color,color,background-color,transform] motion-safe:duration-150 hover:border-signal/40 hover:bg-signal/5 hover:text-spruce active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-xs font-semibold text-slate-700 motion-safe:transition-[border-color,color,background-color,transform] motion-safe:duration-150 hover:border-accent/40 hover:bg-accent/5 hover:text-brand active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45;
   }
 
   .field-label {
@@ -44,20 +118,20 @@ textarea {
   }
 
   .field-input {
-    @apply h-11 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink outline-none motion-safe:transition-[border-color,box-shadow] motion-safe:duration-150 placeholder:text-slate-400 focus:border-signal focus:ring-3 focus:ring-signal/10 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500;
+    @apply h-11 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink outline-none motion-safe:transition-[border-color,box-shadow] motion-safe:duration-150 placeholder:text-slate-400 focus:border-accent focus:ring-3 focus:ring-accent/10 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500;
   }
 
   .primary-button {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-spruce px-4 text-sm font-semibold text-white motion-safe:transition-[background-color,transform,box-shadow] motion-safe:duration-150 hover:bg-[#195348] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-white motion-safe:transition-[background-color,transform] motion-safe:duration-150 hover:bg-blue-700 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45;
   }
 
   .secondary-button {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-white px-4 text-sm font-semibold text-slate-700 motion-safe:transition-[border-color,background-color,transform] motion-safe:duration-150 hover:border-signal/40 hover:bg-signal/5 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-white px-4 text-sm font-semibold text-slate-700 motion-safe:transition-[border-color,background-color,transform] motion-safe:duration-150 hover:border-accent/40 hover:bg-accent/5 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45;
   }
 
   .surface-panel {
-    @apply rounded-xl border border-line bg-white;
-    box-shadow: 0 1px 2px rgb(23 35 33 / 0.035);
+    @apply rounded-2xl border border-line bg-surface;
+    box-shadow: 0 2px 8px rgb(20 37 68 / 0.025);
   }
 
   .page-enter {

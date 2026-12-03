@@ -14,13 +14,13 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 
 import { supabase } from "../../lib/supabase";
 import { BrandMark } from "../../ui/BrandMark";
 import { PressableSurface } from "../../ui/PressableSurface";
+import { PasswordInput } from "../../ui/PasswordInput";
 import { colors, fonts } from "../../ui/tokens";
 
 export function ActivationScreen({ onCancel }: { onCancel: () => void }) {
@@ -178,25 +178,23 @@ export function ActivationScreen({ onCancel }: { onCancel: () => void }) {
 
         <View style={styles.formCard}>
           <Text style={styles.label}>Yeni şifre</Text>
-          <TextInput
+          <PasswordInput
             accessibilityLabel="Yeni şifre"
             autoCapitalize="none"
             autoComplete="new-password"
             editable={!pending}
             onChangeText={setPassword}
-            secureTextEntry
-            style={styles.input}
+            containerStyle={{ marginBottom: 18 }}
             value={password}
           />
           <Text style={styles.label}>Yeni şifre (tekrar)</Text>
-          <TextInput
+          <PasswordInput
             accessibilityLabel="Yeni şifre tekrarı"
             autoCapitalize="none"
             autoComplete="new-password"
             editable={!pending}
             onChangeText={setConfirmation}
-            secureTextEntry
-            style={styles.input}
+            containerStyle={{ marginBottom: 18 }}
             value={confirmation}
           />
           {message ? <Text style={styles.error}>{message}</Text> : null}
@@ -267,7 +265,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   linkButton: { paddingHorizontal: 8, paddingVertical: 6 },
-  linkText: { color: colors.signal, fontFamily: fonts.semibold, fontSize: 14 },
+  linkText: { color: colors.accent, fontFamily: fonts.semibold, fontSize: 14 },
   cameraFrame: {
     borderRadius: 28,
     flex: 1,
@@ -320,7 +318,7 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     alignItems: "center",
-    backgroundColor: colors.spruce,
+    backgroundColor: colors.brand,
     borderRadius: 12,
     height: 50,
     justifyContent: "center",

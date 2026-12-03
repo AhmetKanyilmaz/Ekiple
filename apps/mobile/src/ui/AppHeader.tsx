@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
 
 import { Icon } from "./Icon";
 import { getHeaderActionAccessibilityState, type TabId } from "./navigation";
@@ -20,6 +20,11 @@ export function AppHeader({
 }) {
   return (
     <View style={styles.header}>
+      <Image
+        accessibilityLabel="Ekiple"
+        source={require("../../assets/ekiple.png")}
+        style={{ width: 40, height: 40, borderRadius: 11 }}
+      />
       <View style={styles.identity}>
         <Text numberOfLines={1} style={styles.organization}>
           {organizationName}
@@ -43,7 +48,7 @@ export function AppHeader({
           ]}
         >
           <Icon
-            color={activeTab === "notifications" ? colors.signal : colors.muted}
+            color={activeTab === "notifications" ? colors.accent : colors.muted}
             name="bell"
             size={20}
           />
@@ -62,7 +67,7 @@ export function AppHeader({
           ]}
         >
           <Icon
-            color={activeTab === "profile" ? colors.signal : colors.muted}
+            color={activeTab === "profile" ? colors.accent : colors.muted}
             name="user-round"
             size={20}
           />
@@ -98,5 +103,5 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     justifyContent: "center",
   },
-  activeButton: { backgroundColor: colors.successSoft },
+  activeButton: { backgroundColor: colors.brandSoft },
 });

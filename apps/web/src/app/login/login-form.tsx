@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import { createClient } from "@/lib/supabase/client";
+import { PasswordInput } from "@/components/ui/password-input";
 
 export function LoginForm() {
   const router = useRouter();
@@ -82,14 +83,13 @@ export function LoginForm() {
         >
           Parola
         </label>
-        <input
+        <PasswordInput
           autoComplete="current-password"
-          className="field-input mt-2"
+          containerClassName="mt-2"
           id="password"
           minLength={10}
           name="password"
           required
-          type="password"
         />
       </div>
 
@@ -114,7 +114,7 @@ export function LoginForm() {
       <p className="text-center text-sm text-slate-600">
         Yeni bir işletme misiniz?{" "}
         <Link
-          className="font-semibold text-emerald-800 hover:underline"
+          className="font-semibold text-accent hover:underline"
           href="/register"
         >
           Şirket hesabı oluşturun

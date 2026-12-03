@@ -250,7 +250,7 @@ export function ScheduleManager({
                 <div className="mt-2 space-y-2">
                   {rows.map((shift) => (
                     <article
-                      className={`rounded-lg p-2 text-xs ${shift.status === "CANCELLED" ? "bg-slate-100 text-slate-400 line-through" : "bg-emerald-50 text-emerald-950"}`}
+                      className={`rounded-lg p-2 text-xs ${shift.status === "CANCELLED" ? "bg-slate-100 text-slate-400 line-through" : "bg-brand-soft text-accent"}`}
                       key={shift.id}
                     >
                       <p className="font-semibold">{shift.employeeName}</p>
@@ -324,7 +324,7 @@ function TemplateForm({
 }) {
   return (
     <form
-      className="mt-5 rounded-2xl border border-emerald-200 bg-white p-5"
+      className="mt-5 rounded-2xl border border-line bg-white p-5"
       onSubmit={onSubmit}
     >
       <h2 className="font-semibold">Yeni vardiya şablonu</h2>
@@ -353,7 +353,7 @@ function TemplateForm({
         />
       </div>
       <button
-        className="mt-4 rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+        className="mt-4 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
         disabled={pending}
         type="submit"
       >
@@ -377,7 +377,7 @@ function ShiftForm({
 }) {
   return (
     <form
-      className="mt-5 rounded-2xl border border-emerald-200 bg-white p-5"
+      className="mt-5 rounded-2xl border border-line bg-white p-5"
       onSubmit={onSubmit}
     >
       <h2 className="font-semibold">Toplu vardiya atama</h2>
@@ -439,7 +439,7 @@ function ShiftForm({
         </div>
       </div>
       <button
-        className="mt-4 rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+        className="mt-4 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
         disabled={pending}
         type="submit"
       >

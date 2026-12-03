@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { createClient } from "@/lib/supabase/client";
+import { PasswordInput } from "@/components/ui/password-input";
 
 export function RegisterForm({ confirmationError = false }) {
   const router = useRouter();
@@ -134,7 +135,7 @@ export function RegisterForm({ confirmationError = false }) {
           aria-live="polite"
           className={`rounded-xl border px-4 py-3 text-sm ${
             isSuccess
-              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+              ? "border-line bg-brand-soft text-accent"
               : "border-red-200 bg-red-50 text-red-800"
           }`}
           role="status"
@@ -154,7 +155,7 @@ export function RegisterForm({ confirmationError = false }) {
       <p className="text-center text-sm text-slate-600">
         Zaten hesabınız var mı?{" "}
         <Link
-          className="font-semibold text-emerald-800 hover:underline"
+          className="font-semibold text-accent hover:underline"
           href="/login"
         >
           Giriş yapın
@@ -178,15 +179,28 @@ function TextField({
   placeholder?: string;
 }) {
   return (
-    <label className="block">
-      <span className="text-sm font-medium text-slate-800">{label}</span>
-      <input
-        className="field-input mt-2"
-        name={name}
-        required
-        type={type}
-        {...inputProps}
-      />
-    </label>
+    <div>
+      <label htmlFor={name} className="text-sm font-medium text-slate-800">
+        {label}
+      </label>
+      {type === "password" ? (
+        <PasswordInput
+          containerClassName="mt-2"
+          id={name}
+          name={name}
+          required
+          {...inputProps}
+        />
+      ) : (
+        <input
+          className="field-input mt-2"
+          id={name}
+          name={name}
+          required
+          type={type}
+          {...inputProps}
+        />
+      )}
+    </div>
   );
 }

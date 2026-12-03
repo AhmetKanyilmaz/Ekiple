@@ -31,21 +31,3 @@ domain ve mimari kararlarını içerir. Belgeler uygulama geliştirmesine başla
 
 Bu belgeler ürün davranışları için kaynak kaydıdır. Tenant çekirdeği uygulanmış;
 branch, employee, shift, QR ve attendance şemaları henüz uygulanmamıştır.
-
-## Çalışanları CSV ile içe aktarma
-
-Çalışanlar ekranındaki **CSV ile içe aktar** akışı, en fazla 500 çalışanı ve
-başlangıç tarihli şube atamasını tek işlemde oluşturur. Önce ekrandaki şablonu
-indirin; dosyayı Excel, LibreOffice veya Google Sheets ile düzenledikten sonra
-**CSV UTF-8 (virgülle ayrılmış)** biçiminde kaydedin. Dosya en fazla 2 MB olabilir.
-
-Zorunlu sütun sırası:
-`employee_number, full_name, email, job_title, branch_name, assignment_type, assignment_start_date`.
-`email` ve `job_title` değerleri boş bırakılabilir. `assignment_type` yalnızca
-`PRIMARY` veya `SUPPORT` olabilir; şube adı Ekiple'deki şube adıyla eşleşmelidir.
-
-Önizleme hiçbir veritabanı kaydı oluşturmaz. Hatalı satırlar düzeltilmeden toplu
-aktarım başlatılamaz; uyarılar ise aktarımı engellemez. Onaylanan dosya tek bir
-atomik işlemle kaydedilir ve aynı dosyanın yeniden gönderilmesi çalışanları
-çoğaltmaz. E-posta yazılması kullanıcı hesabı oluşturmaz; çalışan hesabı daha
-sonra tek kullanımlık aktivasyon QR'ı ile ayrıca etkinleştirilir.

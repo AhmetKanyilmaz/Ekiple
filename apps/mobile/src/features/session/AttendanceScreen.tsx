@@ -133,7 +133,7 @@ export function AttendanceScreen({ isActive }: { isActive: boolean }) {
   if (loading)
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={palette.emerald} />
+        <ActivityIndicator color={palette.accent} />
         <Text style={ui.muted}>Durum yenileniyor…</Text>
       </View>
     );
@@ -390,8 +390,10 @@ function uuid() {
 const styles = StyleSheet.create({
   center: { alignItems: "center", paddingVertical: 80 },
   stateCard: {
-    backgroundColor: palette.green,
-    borderRadius: 24,
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
+    borderWidth: 1,
+    borderRadius: 18,
     marginTop: 18,
     padding: 24,
   },
@@ -401,21 +403,26 @@ const styles = StyleSheet.create({
     gap: 12,
     justifyContent: "space-between",
   },
-  stateLabel: { color: "#fff", flex: 1, fontFamily: fonts.bold, fontSize: 24 },
+  stateLabel: {
+    color: colors.ink,
+    flex: 1,
+    fontFamily: fonts.bold,
+    fontSize: 24,
+  },
   branch: {
-    color: "#d1fae5",
+    color: colors.accent,
     fontFamily: fonts.semibold,
     fontSize: 15,
     marginTop: 14,
   },
   time: {
-    color: "#a7f3d0",
+    color: colors.muted,
     fontFamily: fonts.regular,
     fontSize: 13,
     marginTop: 4,
   },
   badgeRow: { marginTop: 12 },
-  scanner: { backgroundColor: "#071a14", flex: 1, paddingTop: 64 },
+  scanner: { backgroundColor: "#101e36", flex: 1, paddingTop: 64 },
   scannerTitle: {
     color: "#fff",
     fontSize: 21,

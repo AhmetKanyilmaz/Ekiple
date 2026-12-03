@@ -149,7 +149,7 @@ export function CorrectionQueue({
               </div>
               <div className="mt-4 flex gap-2">
                 <button
-                  className="rounded-xl bg-emerald-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                  className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
                   disabled={pending === item.id}
                   onClick={() => review(item.id, "APPROVED")}
                   type="button"

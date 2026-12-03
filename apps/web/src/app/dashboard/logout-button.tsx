@@ -20,7 +20,7 @@ export function LogoutButton() {
 
   return (
     <button
-      className="mt-4 flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium text-emerald-50/70 motion-safe:transition-colors hover:bg-white/8 hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
+      className="mt-2 flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted motion-safe:transition-colors hover:bg-brand-soft hover:text-accent disabled:cursor-not-allowed disabled:opacity-45"
       disabled={isSubmitting}
       onClick={handleLogout}
       type="button"

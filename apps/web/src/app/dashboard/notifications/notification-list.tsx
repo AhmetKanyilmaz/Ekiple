@@ -38,7 +38,7 @@ export function NotificationList({
           notifications.map((item) => (
             <button
               aria-label={`${item.title}, ${item.readAt ? "okundu" : "okunmadı"}`}
-              className={`block w-full border-b border-line p-5 text-left motion-safe:transition-colors last:border-0 hover:bg-slate-50 ${item.readAt ? "bg-white" : "bg-signal/5"}`}
+              className={`block w-full border-b border-line p-5 text-left motion-safe:transition-colors last:border-0 hover:bg-slate-50 ${item.readAt ? "bg-white" : "bg-accent/5"}`}
               key={item.id}
               onClick={() => void openNotification(item)}
               type="button"
@@ -53,7 +53,7 @@ export function NotificationList({
                 {!item.readAt ? (
                   <span
                     aria-hidden="true"
-                    className="mt-1 size-2 shrink-0 rounded-full bg-signal"
+                    className="mt-1 size-2 shrink-0 rounded-full bg-accent"
                   />
                 ) : null}
               </div>

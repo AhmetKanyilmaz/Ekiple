@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 
 import { createClient } from "@/lib/supabase/client";
+import { PasswordInput } from "@/components/ui/password-input";
 
 export function InviteCompletion() {
   const [ready, setReady] = useState(false);
@@ -72,18 +73,21 @@ export function InviteCompletion() {
 
 function PasswordField({ label, name }: { label: string; name: string }) {
   return (
-    <label className="block">
-      <span className="mb-1.5 block text-sm font-medium text-slate-700">
+    <div>
+      <label
+        htmlFor={name}
+        className="mb-1.5 block text-sm font-medium text-slate-700"
+      >
         {label}
-      </span>
-      <input
+      </label>
+      <PasswordInput
+        id={name}
         autoComplete="new-password"
         className="field-input"
         minLength={10}
         name={name}
         required
-        type="password"
       />
-    </label>
+    </div>
   );
 }

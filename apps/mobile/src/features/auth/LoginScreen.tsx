@@ -14,6 +14,7 @@ import { supabase } from "../../lib/supabase";
 import { BrandMark } from "../../ui/BrandMark";
 import { Icon } from "../../ui/Icon";
 import { PressableSurface } from "../../ui/PressableSurface";
+import { PasswordInput } from "../../ui/PasswordInput";
 import { colors, fonts } from "../../ui/tokens";
 import { ActivationScreen } from "./ActivationScreen";
 
@@ -80,19 +81,14 @@ export function LoginScreen() {
           </View>
 
           <Text style={styles.label}>Parola</Text>
-          <View style={styles.inputFrame}>
-            <Icon color={colors.muted} name="lock-keyhole" size={19} />
-            <TextInput
-              accessibilityLabel="Parola"
-              autoCapitalize="none"
-              autoComplete="current-password"
-              editable={!isSubmitting}
-              onChangeText={setPassword}
-              secureTextEntry
-              style={styles.input}
-              value={password}
-            />
-          </View>
+          <PasswordInput
+            accessibilityLabel="Parola"
+            autoComplete="current-password"
+            editable={!isSubmitting}
+            onChangeText={setPassword}
+            containerStyle={{ marginBottom: 18 }}
+            value={password}
+          />
 
           {errorMessage ? (
             <Text accessibilityLiveRegion="polite" style={styles.errorMessage}>
@@ -214,7 +210,7 @@ const styles = StyleSheet.create({
   },
   button: {
     alignItems: "center",
-    backgroundColor: colors.spruce,
+    backgroundColor: colors.brand,
     borderRadius: 12,
     height: 50,
     justifyContent: "center",
@@ -236,7 +232,7 @@ const styles = StyleSheet.create({
     paddingTop: 18,
   },
   activationButtonText: {
-    color: colors.signal,
+    color: colors.accent,
     fontFamily: fonts.semibold,
     fontSize: 14,
   },

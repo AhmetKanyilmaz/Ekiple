@@ -30,7 +30,7 @@ export function HistoryScreen() {
       </Text>
       {error ? <Text style={ui.error}>{error}</Text> : null}
       {loading ? (
-        <ActivityIndicator color={palette.emerald} style={{ marginTop: 40 }} />
+        <ActivityIndicator color={palette.accent} style={{ marginTop: 40 }} />
       ) : sessions.length ? (
         sessions.map((session) => (
           <View key={session.id} style={styles.timelineRow}>
@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
   timelineRow: { flexDirection: "row", gap: 12, paddingTop: 18 },
   timelineRail: { alignItems: "center", width: 12 },
   timelineDot: {
-    backgroundColor: colors.signal,
+    backgroundColor: colors.accent,
     borderRadius: 5,
     height: 10,
     marginTop: 5,

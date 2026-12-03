@@ -32,7 +32,7 @@ export function ShiftsScreen() {
       <Text style={ui.description}>Önümüzdeki 30 günlük çalışma planınız.</Text>
       {error ? <Text style={ui.error}>{error}</Text> : null}
       {loading ? (
-        <ActivityIndicator color={palette.emerald} style={{ marginTop: 40 }} />
+        <ActivityIndicator color={palette.accent} style={{ marginTop: 40 }} />
       ) : shifts.length ? (
         shifts.map((shift) => (
           <View key={shift.id} style={styles.shift}>

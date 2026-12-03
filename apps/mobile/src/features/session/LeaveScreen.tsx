@@ -17,6 +17,7 @@ import { supabase } from "../../lib/supabase";
 import { PressableSurface } from "../../ui/PressableSurface";
 import { StatusBadge } from "../../ui/StatusBadge";
 import { toneForStatus } from "../../ui/status";
+import { isLeaveSuccessMessage } from "./leave-presentation";
 import { palette, ui } from "./ui";
 
 const leaveLabels: Record<LeaveType, string> = {
@@ -103,12 +104,10 @@ export function LeaveScreen({ isActive }: { isActive: boolean }) {
           reason: "Çalışan talebi geri çekti",
         }),
       });
-      setMessage("Bekleyen izin talebi geri çekildi.");
+      setMessage("İzin talebi iptal edildi.");
       await load();
     } catch {
-      setMessage(
-        "Talep geri çekilemedi. Onaylanmış izinleri yönetici iptal eder.",
-      );
+      setMessage("İzin talebi iptal edilemedi. Tekrar deneyin.");
     } finally {
       setPending(null);
     }
@@ -170,15 +169,7 @@ export function LeaveScreen({ isActive }: { isActive: boolean }) {
         <Text style={ui.error}>Pasif çalışan yeni izin talebi gönderemez.</Text>
       ) : null}
       {message ? (
-        <Text
-          style={
-            message.includes("gönderildi") ||
-            message.includes("eklendi") ||
-            message.includes("çekildi")
-              ? ui.success
-              : ui.error
-          }
-        >
+        <Text style={isLeaveSuccessMessage(message) ? ui.success : ui.error}>
           {message}
         </Text>
       ) : null}
@@ -284,23 +275,31 @@ export function LeaveScreen({ isActive }: { isActive: boolean }) {
               Belge: {document.fileName}
             </Text>
           ))}
-          {item.status === "PENDING" ? (
+          {item.status === "PENDING" || item.status === "APPROVED" ? (
             <View style={ui.row}>
+              {item.status === "PENDING" ? (
+                <PressableSurface
+                  accessibilityLabel="Belge ekle"
+                  disabled={pending === `file:${item.id}`}
+                  onPress={() => attachDocument(item.id)}
+                  style={[ui.secondaryButton, { flex: 1 }]}
+                >
+                  <Text style={ui.secondaryButtonText}>Belge ekle</Text>
+                </PressableSurface>
+              ) : null}
               <PressableSurface
-                accessibilityLabel="Belge ekle"
-                disabled={pending === `file:${item.id}`}
-                onPress={() => attachDocument(item.id)}
-                style={[ui.secondaryButton, { flex: 1 }]}
-              >
-                <Text style={ui.secondaryButtonText}>Belge ekle</Text>
-              </PressableSurface>
-              <PressableSurface
-                accessibilityLabel="İzin talebini geri çek"
+                accessibilityLabel={
+                  item.status === "APPROVED"
+                    ? "Onaylanan izni iptal et"
+                    : "İzin talebini geri çek"
+                }
                 disabled={pending === item.id}
                 onPress={() => cancel(item.id)}
                 style={[ui.secondaryButton, { flex: 1 }]}
               >
-                <Text style={ui.dangerButtonText}>Geri çek</Text>
+                <Text style={ui.dangerButtonText}>
+                  {item.status === "APPROVED" ? "İzni iptal et" : "Geri çek"}
+                </Text>
               </PressableSurface>
             </View>
           ) : null}
@@ -326,7 +325,7 @@ function Choice({
       accessibilityState={{ selected: active }}
       onPress={onPress}
       style={{
-        backgroundColor: active ? palette.green : "#f1f5f9",
+        backgroundColor: active ? palette.primary : "#f1f5f9",
         borderRadius: 10,
         padding: 10,
       }}
