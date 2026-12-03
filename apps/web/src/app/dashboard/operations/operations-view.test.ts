@@ -69,9 +69,9 @@ describe("operations view model", () => {
       severity: "info",
       branchId: "branch-2",
     });
-    expect(selectVisibleOperationItems(items, filters).map((item) => item.id)).toEqual([
-      "PENDING_LEAVE:2",
-    ]);
+    expect(
+      selectVisibleOperationItems(items, filters).map((item) => item.id),
+    ).toEqual(["PENDING_LEAVE:2"]);
     expect(
       selectVisibleOperationItems(items, {
         category: "MISSING_CHECKOUT",

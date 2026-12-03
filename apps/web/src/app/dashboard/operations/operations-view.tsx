@@ -133,7 +133,10 @@ export function OperationsView({ items }: { items: OperationItem[] }) {
         </div>
       </section>
 
-      <section aria-label="Açık iş kuyruğu" className="surface-panel overflow-hidden">
+      <section
+        aria-label="Açık iş kuyruğu"
+        className="surface-panel overflow-hidden"
+      >
         <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-4 sm:px-6">
           <div>
             <h2 className="font-semibold text-ink">Açık iş kuyruğu</h2>
@@ -145,7 +148,11 @@ export function OperationsView({ items }: { items: OperationItem[] }) {
             <button
               className="text-sm font-semibold text-accent hover:text-brand"
               onClick={() =>
-                setFilters({ category: "ALL", severity: "ALL", branchId: "ALL" })
+                setFilters({
+                  category: "ALL",
+                  severity: "ALL",
+                  branchId: "ALL",
+                })
               }
               type="button"
             >
@@ -169,7 +176,9 @@ export function OperationsView({ items }: { items: OperationItem[] }) {
               strokeWidth={1.7}
             />
             <h3 className="mt-3 font-semibold text-ink">
-              {hasFilters ? "Bu filtrelerde açık iş yok" : "Açık operasyon kaydı yok"}
+              {hasFilters
+                ? "Bu filtrelerde açık iş yok"
+                : "Açık operasyon kaydı yok"}
             </h3>
             <p className="mx-auto mt-1 max-w-lg text-sm text-muted">
               {hasFilters
@@ -196,7 +205,9 @@ export function normalizeOperationFilters(
   items: readonly OperationItem[],
 ): OperationFilters {
   const branches = new Set(items.map((item) => item.branchId));
-  const category = operationCategories.includes(input.category as OperationCategory)
+  const category = operationCategories.includes(
+    input.category as OperationCategory,
+  )
     ? (input.category as OperationCategory)
     : "ALL";
   const severity = ["critical", "warning", "info"].includes(
@@ -236,7 +247,10 @@ function OperationRow({ item }: { item: OperationItem }) {
         <p className="mt-0.5 text-sm text-muted">
           {item.branchName} · {item.detail}
         </p>
-        <time className="mt-2 block text-xs tabular-nums text-muted" dateTime={item.occurredAt}>
+        <time
+          className="mt-2 block text-xs tabular-nums text-muted"
+          dateTime={item.occurredAt}
+        >
           {formatOccurredAt(item.occurredAt)}
         </time>
       </div>
@@ -251,7 +265,9 @@ function OperationRow({ item }: { item: OperationItem }) {
 function SeverityBadge({ severity }: { severity: OperationSeverity }) {
   const Icon = severity === "critical" ? CircleAlert : AlertTriangle;
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${severityBadge[severity]}`}>
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${severityBadge[severity]}`}
+    >
       <Icon aria-hidden="true" size={13} />
       {severityLabels[severity]}
     </span>
@@ -270,7 +286,9 @@ function SummaryCell({
   return (
     <div className="px-5 py-5">
       <p className="text-xs font-medium text-muted">{label}</p>
-      <p className={`mt-1 text-2xl font-semibold tabular-nums ${summaryTone[tone]}`}>
+      <p
+        className={`mt-1 text-2xl font-semibold tabular-nums ${summaryTone[tone]}`}
+      >
         {value}
       </p>
     </div>
@@ -315,7 +333,8 @@ const severityBar: Record<OperationSeverity, string> = {
 
 const severityBadge: Record<OperationSeverity, string> = {
   critical: "bg-red-100 text-red-800 dark:bg-red-950/45 dark:text-red-200",
-  warning: "bg-amber-100 text-amber-800 dark:bg-amber-950/45 dark:text-amber-200",
+  warning:
+    "bg-amber-100 text-amber-800 dark:bg-amber-950/45 dark:text-amber-200",
   info: "bg-blue-100 text-brand dark:bg-blue-950/45 dark:text-blue-200",
 };
 

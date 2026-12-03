@@ -1,9 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-async function login(
-  page: import("@playwright/test").Page,
-  email: string,
-) {
+async function login(page: import("@playwright/test").Page, email: string) {
   await page.goto("/login");
   await page.getByLabel("E-posta adresi").fill(email);
   await page.getByLabel("Parola").fill("CalisanDemo!2026");
@@ -27,7 +24,9 @@ test("owner opens the operations center from overview and filters the queue", as
     page.getByRole("region", { name: "Açık operasyon özeti" }),
   ).toBeVisible();
   await expect(page.getByLabel("Konu")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Puantaj ve raporlar" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Puantaj ve raporlar" }),
+  ).toBeVisible();
 
   await page.setViewportSize({ width: 320, height: 800 });
   expect(
@@ -45,7 +44,10 @@ test("manager can open operations while employee direct access returns to overvi
   await login(managerPage, "manager@demo.local");
   await managerPage.goto("/dashboard/operations");
   await expect(
-    managerPage.getByRole("heading", { name: "Operasyon merkezi", exact: true }),
+    managerPage.getByRole("heading", {
+      name: "Operasyon merkezi",
+      exact: true,
+    }),
   ).toBeVisible();
   await managerContext.close();
 
@@ -57,7 +59,10 @@ test("manager can open operations while employee direct access returns to overvi
   await employeePage.goto("/dashboard/operations");
   await employeePage.waitForURL("**/dashboard");
   await expect(
-    employeePage.getByRole("heading", { name: "Operasyon merkezi", exact: true }),
+    employeePage.getByRole("heading", {
+      name: "Operasyon merkezi",
+      exact: true,
+    }),
   ).toHaveCount(0);
   await employeeContext.close();
 });

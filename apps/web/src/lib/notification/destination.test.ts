@@ -19,11 +19,7 @@ describe("resolveWebNotificationDestination", () => {
       { correctionRequestId: "correction-1" },
       "/dashboard/corrections",
     ],
-    [
-      "LEAVE_SUBMITTED",
-      { leaveRequestId: "leave-1" },
-      "/dashboard/leaves",
-    ],
+    ["LEAVE_SUBMITTED", { leaveRequestId: "leave-1" }, "/dashboard/leaves"],
     [
       "ANNOUNCEMENT",
       { target: "announcement", announcementId: "announcement-1" },
@@ -34,9 +30,12 @@ describe("resolveWebNotificationDestination", () => {
       { target: "document", documentId: "document-1" },
       "/dashboard/documents",
     ],
-  ] as const)("routes %s to its allowlisted destination", (type, payload, expected) => {
-    expect(resolveWebNotificationDestination(type, payload)).toBe(expected);
-  });
+  ] as const)(
+    "routes %s to its allowlisted destination",
+    (type, payload, expected) => {
+      expect(resolveWebNotificationDestination(type, payload)).toBe(expected);
+    },
+  );
 
   it("supports production correction and leave payloads that predate target fields", () => {
     expect(

@@ -78,10 +78,9 @@ export async function loadOperationItems(
     shifts.data.map((item) => [item.id, item.planned_start_at]),
   );
   const sessionsById = new Map(
-    [...missingCheckoutSessions.data, ...todayAnomalySessions.data].map((item) => [
-      item.id,
-      item,
-    ]),
+    [...missingCheckoutSessions.data, ...todayAnomalySessions.data].map(
+      (item) => [item.id, item],
+    ),
   );
 
   return sortOperationItems(

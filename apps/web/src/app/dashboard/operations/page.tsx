@@ -7,7 +7,8 @@ import { OperationsView } from "./operations-view";
 
 export default async function OperationsPage() {
   const { authorizationContext, supabase } = await loadAuthorizationRequest();
-  if (authorizationContext.membership.role === "EMPLOYEE") redirect("/dashboard");
+  if (authorizationContext.membership.role === "EMPLOYEE")
+    redirect("/dashboard");
 
   return <OperationsView items={await loadOperationItems(supabase)} />;
 }

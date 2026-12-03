@@ -248,8 +248,10 @@ function validTime(value: string) {
 }
 
 function correctionDetail(requestType: string) {
-  if (requestType === "MISSING_CHECKOUT") return "Eksik çıkış düzeltmesi bekliyor.";
-  if (requestType === "ABSENCE_EXCUSE") return "Devamsızlık mazereti inceleme bekliyor.";
+  if (requestType === "MISSING_CHECKOUT")
+    return "Eksik çıkış düzeltmesi bekliyor.";
+  if (requestType === "ABSENCE_EXCUSE")
+    return "Devamsızlık mazereti inceleme bekliyor.";
   return "Çalışma saati düzeltmesi inceleme bekliyor.";
 }
 
