@@ -115,6 +115,7 @@ export function buildOperationItems(
       branchName: branchName(input.branchNames, session.branchId),
     };
     if (session.potentialMissingCheckout) {
+      const localDate = istanbulLocalDate(session.checkInAt);
       items.push({
         ...common,
         id: `MISSING_CHECKOUT:${session.id}`,
@@ -123,7 +124,7 @@ export function buildOperationItems(
         occurredAt: session.updatedAt,
         title: "Eksik çıkış",
         detail: "Açık devam kaydının çıkış işlemi kontrol edilmeli.",
-        href: "/dashboard/reports?outcome=MISSING_CHECKOUT",
+        href: `/dashboard/reports?from=${localDate}&to=${localDate}&employeeId=${encodeURIComponent(session.employeeId)}&outcome=MISSING_CHECKOUT`,
       });
     }
     if (session.isUnscheduled) {
@@ -245,6 +246,15 @@ function branchName(names: ReadonlyMap<string, string>, id: string) {
 function validTime(value: string) {
   const time = new Date(value).getTime();
   return Number.isNaN(time) ? null : time;
+}
+
+function istanbulLocalDate(value: string) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Istanbul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(value));
 }
 
 function correctionDetail(requestType: string) {

@@ -84,7 +84,7 @@ describe("buildOperationItems", () => {
     ]);
     expect(items.map((item) => item.href)).toEqual([
       "/dashboard/schedule",
-      "/dashboard/reports?outcome=MISSING_CHECKOUT",
+      "/dashboard/reports?from=2026-12-03&to=2026-12-03&employeeId=employee-1&outcome=MISSING_CHECKOUT",
       "/dashboard/reports?outcome=UNSCHEDULED",
       "/dashboard/reports?outcome=BRANCH_MISMATCH",
       "/dashboard/corrections",

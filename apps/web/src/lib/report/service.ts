@@ -130,8 +130,7 @@ function sessionToRow(
     employeeNumber: employee?.employee_number ?? "—",
     branchId: session.branch_id,
     branchName: branches.get(session.branch_id) ?? "Erişilemeyen şube",
-    outcome:
-      session.state === "MISSING_CHECKOUT" ? "MISSING_CHECKOUT" : "ATTENDED",
+    outcome: classifySessionOutcome(session),
     plannedStartAt: session.planned_start_at,
     plannedEndAt: session.planned_end_at,
     checkInAt: session.check_in_at,
@@ -148,6 +147,15 @@ function sessionToRow(
     hasCorrection: session.has_correction,
     leaveType: null,
   };
+}
+
+export function classifySessionOutcome(
+  session: Pick<Session, "state" | "potential_missing_checkout">,
+): ReportRow["outcome"] {
+  return session.state === "MISSING_CHECKOUT" ||
+    session.potential_missing_checkout
+    ? "MISSING_CHECKOUT"
+    : "ATTENDED";
 }
 
 function shiftToAbsenceRow(

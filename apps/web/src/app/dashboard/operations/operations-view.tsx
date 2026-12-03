@@ -86,6 +86,25 @@ export function OperationsView({ items }: { items: OperationItem[] }) {
             value={summary.bySeverity.info}
           />
         </div>
+        <div className="grid grid-cols-2 border-t border-line bg-canvas/45 sm:grid-cols-3 lg:grid-cols-6">
+          {operationCategories.map((category) => (
+            <button
+              className="flex items-center justify-between gap-3 border-b border-r border-line px-4 py-3 text-left transition-colors hover:bg-surface sm:[&:nth-last-child(-n+3)]:border-b-0 lg:border-b-0"
+              key={category}
+              onClick={() =>
+                setFilters((current) => ({ ...current, category }))
+              }
+              type="button"
+            >
+              <span className="text-xs font-medium text-muted">
+                {categoryLabels[category]}
+              </span>
+              <span className="text-sm font-semibold tabular-nums text-ink">
+                {summary.byCategory[category]}
+              </span>
+            </button>
+          ))}
+        </div>
       </section>
 
       <section aria-label="Operasyon filtreleri" className="surface-panel p-5">

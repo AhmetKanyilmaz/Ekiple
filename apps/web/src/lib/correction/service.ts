@@ -2,18 +2,21 @@ import type { CorrectionRequest, Database } from "@workforce/contracts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiProblem } from "../api/problem";
+import { loadAllPages } from "../supabase/load-all";
 
 export async function listCorrectionRequests(
   supabase: SupabaseClient<Database>,
   status?: Database["public"]["Enums"]["correction_request_status"],
 ): Promise<CorrectionRequest[]> {
-  let query = supabase
-    .from("correction_requests")
-    .select("*")
-    .order("created_at", { ascending: false })
-    .limit(100);
-  if (status) query = query.eq("status", status);
-  const requests = await query;
+  const requests = await loadAllPages((from, to) => {
+    let query = supabase
+      .from("correction_requests")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false });
+    if (status) query = query.eq("status", status);
+    return query.range(from, to);
+  });
   if (requests.error) throw new ApiProblem("INTERNAL_ERROR", 500);
   if (!requests.data.length) return [];
 

@@ -63,5 +63,24 @@ describe("resolveWebNotificationDestination", () => {
       }),
     ).toBeNull();
     expect(resolveWebNotificationDestination("NO_SHOW", null)).toBeNull();
+    expect(
+      resolveWebNotificationDestination("SHIFT_REMINDER", {
+        target: "payroll",
+        shiftAssignmentId: "shift-1",
+      }),
+    ).toBeNull();
+    expect(
+      resolveWebNotificationDestination("SHIFT_REMINDER", {
+        target: "shift",
+        shiftAssignmentId: "shift-1",
+        url: "https://attacker.example",
+      }),
+    ).toBeNull();
+    expect(
+      resolveWebNotificationDestination("CORRECTION_SUBMITTED", {
+        correctionRequestId: "correction-1",
+        href: "/dashboard/payroll",
+      }),
+    ).toBeNull();
   });
 });

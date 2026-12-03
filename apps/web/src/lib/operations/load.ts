@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { listCorrectionRequests } from "../correction/service";
 import { listLeaveRequests } from "../leave/service";
+import { loadAllPages } from "../supabase/load-all";
 import {
   buildOperationItems,
   sortOperationItems,
@@ -23,32 +24,41 @@ export async function loadOperationItems(
     employees,
     branches,
   ] = await Promise.all([
-    supabase
-      .from("shift_attendance_alerts")
-      .select("id, employee_id, branch_id, shift_assignment_id, detected_at")
-      .eq("status", "NO_SHOW_PENDING")
-      .order("detected_at", { ascending: true })
-      .limit(100),
-    supabase
-      .from("attendance_sessions")
-      .select(
-        "id, employee_id, branch_id, check_in_at, updated_at, potential_missing_checkout, is_unscheduled, shift_branch_mismatch, checkout_branch_mismatch",
-      )
-      .eq("potential_missing_checkout", true)
-      .order("updated_at", { ascending: true })
-      .limit(100),
-    supabase
-      .from("attendance_sessions")
-      .select(
-        "id, employee_id, branch_id, check_in_at, updated_at, potential_missing_checkout, is_unscheduled, shift_branch_mismatch, checkout_branch_mismatch",
-      )
-      .gte("check_in_at", start)
-      .lt("check_in_at", end)
-      .or(
-        "is_unscheduled.eq.true,shift_branch_mismatch.eq.true,checkout_branch_mismatch.eq.true",
-      )
-      .order("check_in_at", { ascending: true })
-      .limit(200),
+    loadAllPages((from, to) =>
+      supabase
+        .from("shift_attendance_alerts")
+        .select("id, employee_id, branch_id, shift_assignment_id, detected_at")
+        .eq("status", "NO_SHOW_PENDING")
+        .order("detected_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
+    loadAllPages((from, to) =>
+      supabase
+        .from("attendance_sessions")
+        .select(
+          "id, employee_id, branch_id, check_in_at, updated_at, potential_missing_checkout, is_unscheduled, shift_branch_mismatch, checkout_branch_mismatch",
+        )
+        .eq("potential_missing_checkout", true)
+        .order("updated_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
+    loadAllPages((from, to) =>
+      supabase
+        .from("attendance_sessions")
+        .select(
+          "id, employee_id, branch_id, check_in_at, updated_at, potential_missing_checkout, is_unscheduled, shift_branch_mismatch, checkout_branch_mismatch",
+        )
+        .gte("check_in_at", start)
+        .lt("check_in_at", end)
+        .or(
+          "is_unscheduled.eq.true,shift_branch_mismatch.eq.true,checkout_branch_mismatch.eq.true",
+        )
+        .order("check_in_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
     listCorrectionRequests(supabase, "PENDING"),
     listLeaveRequests(supabase, "PENDING"),
     supabase.from("employees").select("id, full_name"),

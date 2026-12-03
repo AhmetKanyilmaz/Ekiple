@@ -6,19 +6,21 @@ import type {
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiProblem } from "../api/problem";
+import { loadAllPages } from "../supabase/load-all";
 
 export async function listLeaveRequests(
   supabase: SupabaseClient<Database>,
   status?: Database["public"]["Enums"]["leave_request_status"],
 ): Promise<LeaveRequest[]> {
-  let query = supabase
-    .from("leave_requests")
-    .select("*")
-    .order("created_at", { ascending: false })
-    .limit(200);
-  if (status) query = query.eq("status", status);
-
-  const requests = await query;
+  const requests = await loadAllPages((from, to) => {
+    let query = supabase
+      .from("leave_requests")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false });
+    if (status) query = query.eq("status", status);
+    return query.range(from, to);
+  });
   if (requests.error) throw new ApiProblem("INTERNAL_ERROR", 500);
   if (!requests.data.length) return [];
 

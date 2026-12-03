@@ -21,21 +21,35 @@ export function resolveWebNotificationDestination(
 ): string | null {
   if (!payload || typeof payload !== "object") return null;
   const value = payload as Record<string, unknown>;
+  if (hasDestinationOverride(value)) return null;
 
-  if (type === "SHIFT_REMINDER" && hasString(value, "shiftAssignmentId")) {
+  if (
+    type === "SHIFT_REMINDER" &&
+    hasAllowedTarget(value, "shift") &&
+    hasString(value, "shiftAssignmentId")
+  ) {
     return "/dashboard/schedule";
   }
   if (
     type === "NO_SHOW" &&
+    hasAllowedTarget(value, "no-show") &&
     hasString(value, "alertId") &&
     hasString(value, "shiftAssignmentId")
   ) {
     return "/dashboard/operations";
   }
-  if (correctionTypes.has(type) && hasString(value, "correctionRequestId")) {
+  if (
+    correctionTypes.has(type) &&
+    hasAllowedTarget(value, "correction") &&
+    hasString(value, "correctionRequestId")
+  ) {
     return "/dashboard/corrections";
   }
-  if (leaveTypes.has(type) && hasString(value, "leaveRequestId")) {
+  if (
+    leaveTypes.has(type) &&
+    hasAllowedTarget(value, "leave") &&
+    hasString(value, "leaveRequestId")
+  ) {
     return "/dashboard/leaves";
   }
   if (
@@ -57,4 +71,12 @@ export function resolveWebNotificationDestination(
 
 function hasString(value: Record<string, unknown>, key: string) {
   return typeof value[key] === "string" && value[key].trim().length > 0;
+}
+
+function hasAllowedTarget(value: Record<string, unknown>, expected: string) {
+  return value.target === undefined || value.target === expected;
+}
+
+function hasDestinationOverride(value: Record<string, unknown>) {
+  return ["url", "href", "path", "destination"].some((key) => key in value);
 }
