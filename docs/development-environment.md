@@ -46,6 +46,7 @@ değiştirilmemiştir.
 pnpm install --frozen-lockfile
 pnpm supabase:start
 pnpm db:reset
+pnpm db:verify-clean
 pnpm db:test
 pnpm check
 ```
@@ -55,12 +56,9 @@ pnpm check
 `pnpm exec supabase status -o env` çıktısından alınır. Secret/service-role
 anahtarı normal web, mobil veya request authorization yolunda kullanılmaz.
 
-Sentetik yerel demo hesabı:
-
-- E-posta: `owner@demo.local`
-- Parola: `CalisanDemo!2026`
-
-Bu bilgiler yalnızca yerel seed içindir ve deploy edilen ortamlarda kullanılmaz.
+`pnpm db:reset` varsayılan olarak boş bir veritabanı oluşturur; kullanıcı veya
+tenant verisi eklemez. İsteğe bağlı demo verileri `supabase/demo/` altında ayrı
+tutulur ve normal sıfırlama sırasında yüklenmez.
 
 Geliştirme sunucuları ayrı terminallerde çalıştırılır:
 
@@ -86,7 +84,12 @@ release öncesi gerçek iOS cihaz testi ayrıca zorunlu olacaktır.
 
 ## Supabase doğrulaması
 
-Migration'lar ve sentetik seed `pnpm db:reset` ile sıfırdan tekrar oynatılır.
+Migration'lar `pnpm db:reset` ile sıfırdan tekrar oynatılır; varsayılan seed veri
+eklemez. Sıfırlamanın hemen ardından, demo veya başka geliştirme verisi
+yüklemeden önce `pnpm db:verify-clean` çalıştırılır. Bu kontrol `auth.users`,
+`public.organizations`, `public.organization_memberships`, `public.branches` ve
+`public.employees` tablolarının boş olduğunu pgTAP ile doğrular.
+
 Tenant isolation ve constraint testleri `pnpm db:test` ile pgTAP üzerinde
 çalışır. `db reset` yalnızca bu repository'nin yerel ve atılabilir verisini
 siler; linked/remote projelerde çalıştırılmaz.
