@@ -4,6 +4,7 @@ import type { Notification } from "@workforce/contracts";
 import { useRouter } from "next/navigation";
 
 import { PageHeader } from "@/components/ui/page-header";
+import { resolveWebNotificationDestination } from "@/lib/notification/destination";
 
 export function NotificationList({
   notifications,
@@ -11,9 +12,17 @@ export function NotificationList({
   notifications: Notification[];
 }) {
   const router = useRouter();
-  async function markRead(id: string) {
-    await fetch(`/api/v1/notifications/${id}`, { method: "PATCH" });
-    router.refresh();
+  async function openNotification(item: Notification) {
+    const destination = resolveWebNotificationDestination(
+      item.notificationType,
+      item.payload,
+    );
+    try {
+      await fetch(`/api/v1/notifications/${item.id}`, { method: "PATCH" });
+    } finally {
+      if (destination) router.push(destination);
+      else router.refresh();
+    }
   }
   return (
     <div className="space-y-6">
@@ -31,7 +40,7 @@ export function NotificationList({
               aria-label={`${item.title}, ${item.readAt ? "okundu" : "okunmadı"}`}
               className={`block w-full border-b border-line p-5 text-left motion-safe:transition-colors last:border-0 hover:bg-slate-50 ${item.readAt ? "bg-white" : "bg-signal/5"}`}
               key={item.id}
-              onClick={() => markRead(item.id)}
+              onClick={() => void openNotification(item)}
               type="button"
             >
               <div className="flex items-start justify-between gap-3">
