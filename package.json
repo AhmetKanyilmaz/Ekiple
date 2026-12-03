@@ -20,6 +20,7 @@
     "supabase:status": "supabase status",
     "db:reset": "supabase db reset",
     "db:verify-clean": "supabase test db supabase/tests/clean_install_test.sql",
+    "demo:seed": "node scripts/demo/load-seed.mjs",
     "db:test": "supabase test db",
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
