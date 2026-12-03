@@ -23,6 +23,10 @@ declare
   org constant uuid := 'd3000000-0000-4000-8000-000000000001';
   owner_id constant uuid := 'd3000000-0000-4000-8000-000000001001';
   existing_settings jsonb;
+  fixture_user_id uuid;
+  fixture_email text;
+  existing_user auth.users%rowtype;
+  existing_identity auth.identities%rowtype;
   names text[] := array['Deniz Yılmaz', 'Ece Kaya', 'Mert Demir', 'Elif Aydın', 'Can Arslan', 'Selin Aksoy', 'Burak Çelik', 'Zeynep Şahin', 'Emre Koç', 'Derya Yıldız', 'Onur Güneş'];
   i integer;
   j integer;
@@ -56,24 +60,50 @@ begin
     return;
   end if;
 
-  -- No upserts: any reserved ID or email collision rolls back the whole load.
+  -- Task 3 may reconcile Auth before loading the tenant. Reuse only the exact
+  -- managed ID/email/organization mapping, without updating any credentials or
+  -- user/identity fields. Direct seed usage still creates missing Auth records.
   for i in 1..11 loop
-    insert into auth.users (
-      id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
-      confirmation_token, recovery_token, email_change_token_new, email_change,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at
-    ) values (
-      pg_temp.demo_uuid(1, i), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-      case when i = 1 then 'owner' else 'person-' || i end || '@workforce-demo.invalid',
-      extensions.crypt(gen_random_uuid()::text, extensions.gen_salt('bf')), reset_at - interval '180 days',
-      '', '', '', '',
-      jsonb_build_object('provider', 'email', 'providers', jsonb_build_array('email'), 'demo_managed', true, 'demo_organization_id', org),
-      jsonb_build_object('display_name', names[i]), reset_at - interval '180 days', reset_at
-    );
-    insert into auth.identities (id, provider_id, user_id, identity_data, provider, created_at, updated_at)
-    values (pg_temp.demo_uuid(23, i), pg_temp.demo_uuid(1, i)::text, pg_temp.demo_uuid(1, i),
-      jsonb_build_object('sub', pg_temp.demo_uuid(1, i), 'email', case when i = 1 then 'owner' else 'person-' || i end || '@workforce-demo.invalid', 'email_verified', true),
-      'email', reset_at - interval '180 days', reset_at);
+    fixture_user_id := pg_temp.demo_uuid(1, i);
+    fixture_email := case when i = 1 then 'owner' else 'person-' || i end || '@workforce-demo.invalid';
+    if exists(select 1 from auth.users where lower(email) = fixture_email and id <> fixture_user_id) then
+      raise exception 'Reserved demo email belongs to another Auth user';
+    end if;
+    select * into existing_user from auth.users where id = fixture_user_id for update;
+    if found then
+      if existing_user.raw_app_meta_data -> 'demo_managed' is distinct from 'true'::jsonb
+        or existing_user.raw_app_meta_data ->> 'demo_organization_id' is distinct from org::text
+        or lower(existing_user.email) is distinct from fixture_email then
+        raise exception 'Reserved demo Auth user is not the expected managed identity';
+      end if;
+    else
+      insert into auth.users (
+        id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+        confirmation_token, recovery_token, email_change_token_new, email_change,
+        raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+      ) values (
+        fixture_user_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', fixture_email,
+        extensions.crypt(gen_random_uuid()::text, extensions.gen_salt('bf')), reset_at - interval '180 days',
+        '', '', '', '',
+        jsonb_build_object('provider', 'email', 'providers', jsonb_build_array('email'), 'demo_managed', true, 'demo_organization_id', org),
+        jsonb_build_object('display_name', names[i]), reset_at - interval '180 days', reset_at
+      );
+    end if;
+    select * into existing_identity from auth.identities
+    where provider = 'email' and provider_id = fixture_user_id::text for update;
+    if found then
+      if existing_identity.user_id is distinct from fixture_user_id
+        or lower(existing_identity.identity_data ->> 'email') is distinct from fixture_email
+        or existing_identity.identity_data ->> 'sub' is distinct from fixture_user_id::text then
+        raise exception 'Reserved demo email identity does not match the managed Auth user';
+      end if;
+    else
+      -- Any unrelated reserved identity UUID collision remains an insertion error.
+      insert into auth.identities (id, provider_id, user_id, identity_data, provider, created_at, updated_at)
+      values (pg_temp.demo_uuid(23, i), fixture_user_id::text, fixture_user_id,
+        jsonb_build_object('sub', fixture_user_id, 'email', fixture_email, 'email_verified', true),
+        'email', reset_at - interval '180 days', reset_at);
+    end if;
   end loop;
 
   insert into public.organizations (id, name, timezone, settings, created_by, created_at, updated_at)
