@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   MapPin,
   QrCode,
+  RadioTower,
   UsersRound,
 } from "lucide-react";
 
@@ -16,6 +17,7 @@ import type { DashboardIconName } from "./navigation";
 
 const iconMap = {
   overview: LayoutDashboard,
+  operations: RadioTower,
   branches: MapPin,
   employees: UsersRound,
   schedule: CalendarDays,

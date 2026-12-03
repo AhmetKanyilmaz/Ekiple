@@ -1,5 +1,6 @@
 export type DashboardIconName =
   | "overview"
+  | "operations"
   | "branches"
   | "employees"
   | "schedule"
@@ -18,6 +19,11 @@ export type DashboardNavItem = {
 };
 
 const operationalItems: DashboardNavItem[] = [
+  {
+    id: "operations",
+    href: "/dashboard/operations",
+    label: "Operasyon merkezi",
+  },
   { id: "branches", href: "/dashboard/branches", label: "Şubeler" },
   { id: "employees", href: "/dashboard/employees", label: "Çalışanlar" },
   { id: "schedule", href: "/dashboard/schedule", label: "Vardiya planı" },

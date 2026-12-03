@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   ArrowUpRight,
+  Activity,
   Building2,
   CalendarDays,
   CalendarRange,
@@ -358,6 +359,11 @@ export default async function DashboardPage() {
             {pendingReviewCount} bekleyen inceleme talebi
           </p>
           <div className="mt-5 grid gap-2">
+            <QuickLink
+              href="/dashboard/operations"
+              icon={<Activity aria-hidden="true" size={17} />}
+              label="Operasyon merkezini aç"
+            />
             <QuickLink
               href="/dashboard/corrections"
               icon={<ClipboardCheck aria-hidden="true" size={17} />}

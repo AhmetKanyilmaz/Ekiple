@@ -58,7 +58,7 @@ describe("resolveWebNotificationDestination", () => {
       }),
     ).toBeNull();
     expect(
-      resolveWebNotificationDestination("GENERAL", {
+      resolveWebNotificationDestination("ACCOUNT", {
         target: "payroll",
         url: "/dashboard/employees",
       }),

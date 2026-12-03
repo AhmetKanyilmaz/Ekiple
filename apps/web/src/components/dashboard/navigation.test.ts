@@ -13,10 +13,25 @@ describe("dashboard navigation", () => {
   it("gives managers the operational navigation while server authorization still controls writes", () => {
     const ids = getDashboardNavigation("MANAGER").map((item) => item.id);
 
+    expect(ids.slice(0, 2)).toEqual(["overview", "operations"]);
     expect(ids).toContain("branches");
     expect(ids).toContain("employees");
     expect(ids).toContain("schedule");
     expect(ids).toContain("documents");
+  });
+
+  it("shows the operations center to owners and managers but not employees", () => {
+    const operationsItem = {
+      id: "operations",
+      href: "/dashboard/operations",
+      label: "Operasyon merkezi",
+    };
+
+    expect(getDashboardNavigation("OWNER")).toContainEqual(operationsItem);
+    expect(getDashboardNavigation("MANAGER")).toContainEqual(operationsItem);
+    expect(getDashboardNavigation("EMPLOYEE")).not.toContainEqual(
+      operationsItem,
+    );
   });
 
   it("matches nested routes but not sibling prefixes", () => {
