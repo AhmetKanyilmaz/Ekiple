@@ -37,6 +37,77 @@ async function show(enabled = true) {
 }
 
 describe("shared demo notice", () => {
+  it.each(["network", "http"])(
+    "shows maintenance after an action %s failure and recovers on retry",
+    async (failure) => {
+      let failed = true;
+      vi.stubGlobal("fetch", (input: RequestInfo | URL) => {
+        if (String(input).endsWith("/api/v1/demo/status"))
+          return Promise.resolve(Response.json(ready));
+        if (!failed)
+          return Promise.resolve(Response.json({ data: { saved: true } }));
+        if (failure === "network")
+          return Promise.reject(new Error("private action secret"));
+        return Promise.resolve(
+          new Response("private action secret", { status: 503 }),
+        );
+      });
+      await act(async () =>
+        root.render(
+          <DemoExperience enabled>
+            <button
+              onClick={() => {
+                void fetch("/api/v1/employees", { method: "POST" }).catch(
+                  () => {},
+                );
+              }}
+            >
+              Çalışanı kaydet
+            </button>
+          </DemoExperience>,
+        ),
+      );
+      await act(async () => container.querySelector("button")?.click());
+      expect(container.textContent).toContain("Demo yenileniyor");
+      expect(container.textContent).not.toContain("private action secret");
+      expect(container.textContent).not.toContain("Çalışanı kaydet");
+      failed = false;
+      await act(async () => container.querySelector("button")?.click());
+      expect(container.textContent).toContain("Çalışanı kaydet");
+      expect(container.textContent).not.toContain("Demo yenileniyor");
+    },
+  );
+
+  it.each([
+    { enabled: true, url: "/api/v1/employees", code: 409 },
+    {
+      enabled: true,
+      url: "https://external.invalid/api/v1/employees",
+      code: 503,
+    },
+    { enabled: true, url: "/assets/example.json", code: 503 },
+    { enabled: false, url: "/api/v1/employees", code: 503 },
+  ])(
+    "leaves non-demo and non-backend failures with the caller ($url, $code, demo=$enabled)",
+    async ({ enabled, url, code }) => {
+      vi.stubGlobal("fetch", (input: RequestInfo | URL) =>
+        Promise.resolve(
+          String(input).endsWith("/api/v1/demo/status")
+            ? Response.json(ready)
+            : new Response("caller response", { status: code }),
+        ),
+      );
+      await show(enabled);
+      let response: Response | undefined;
+      await act(async () => {
+        response = await fetch(url);
+      });
+      expect(await response?.text()).toBe("caller response");
+      expect(container.textContent).toContain("Çalışanlar");
+      expect(container.textContent).not.toContain("Demo yenileniyor");
+    },
+  );
+
   it("keeps normal mode free of notices even when the status service is down", async () => {
     vi.stubGlobal("fetch", () =>
       Promise.reject(new Error("private database password")),

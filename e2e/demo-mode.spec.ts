@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { assertLocalDemoE2ETarget } from "../scripts/demo/e2e-target.mjs";
 
-// Opt in only against a disposable, locally hosted seeded demo + gateway.
+// Set DEMO_E2E=true and DEMO_E2E_DISPOSABLE=true only for a local seeded demo.
+// Pass the app's NEXT_PUBLIC_SUPABASE_URL (and SUPABASE_SERVER_URL if used).
 // Reset that local database before/after this suite using the demo seed workflow.
 // Never invoke demo:reset here: that command is intentionally remote-only.
 test.describe("demo mode", () => {
@@ -10,9 +12,8 @@ test.describe("demo mode", () => {
       process.env.DEMO_E2E !== "true",
       "Requires an explicitly configured disposable local demo (DEMO_E2E=true).",
     );
-    expect(["127.0.0.1", "localhost", "[::1]"]).toContain(
-      new URL(baseURL!).hostname,
-    );
+    // Must run before even the status preflight: localhost web alone is unsafe.
+    assertLocalDemoE2ETarget(baseURL, process.env);
     const status = await request.get("/api/v1/demo/status");
     expect(status.ok()).toBe(true);
     expect(await status.json()).toMatchObject({ enabled: true, shared: true });
@@ -57,6 +58,7 @@ test.describe("demo mode", () => {
     );
     const suffix = randomUUID().slice(0, 8);
     const employeeName = `Demo E2E ${suffix}`;
+    const managerName = `Demo E2E Yönetici ${suffix}`;
     const branchName = `Demo E2E Şube ${suffix}`;
     const today = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Europe/Istanbul",
@@ -78,11 +80,12 @@ test.describe("demo mode", () => {
       page.getByRole("status", { name: "Paylaşılan demo bilgisi" }),
     ).toBeVisible();
 
-    // A unique branch avoids overlapping assignments on the shared seed manager.
+    // Unique records keep this run separate from the shared fixture assignments.
     const branch = await page.request.post("/api/v1/branches", {
       data: { name: branchName },
     });
     expect(branch.status()).toBe(201);
+    const { data: createdBranch } = await branch.json();
     await page.getByRole("link", { name: "Çalışanlar", exact: true }).click();
     await page.getByRole("button", { name: "Yeni çalışan" }).click();
     await page.getByLabel("Ad soyad", { exact: true }).fill(employeeName);
@@ -95,11 +98,63 @@ test.describe("demo mode", () => {
       .getByLabel("Şube", { exact: true })
       .selectOption({ label: branchName });
     await page.getByRole("button", { name: "Çalışanı kaydet" }).click();
+    const employeeActivation = page.getByRole("dialog", {
+      name: employeeName,
+      exact: true,
+    });
+    await expect(employeeActivation).toBeVisible();
+    await employeeActivation
+      .getByRole("button", { name: "Pencereyi kapat" })
+      .click();
+    await expect(employeeActivation).toHaveCount(0);
     await expect(
       page.getByRole("article").filter({ hasText: employeeName }),
     ).toBeVisible();
 
-    const manager = page.getByRole("article").filter({ hasText: "Ece Kaya" });
+    // Seed managers have memberships but no employee rows. Create a unique
+    // employee without the form's automatic EMPLOYEE activation, then use the
+    // actual manager QR workflow and complete its synthetic activation.
+    const managerEmployee = await page.request.post("/api/v1/employees", {
+      data: {
+        primaryBranchId: createdBranch.id,
+        fullName: managerName,
+        employeeNumber: `DMGR-${suffix}`,
+        email: `demo-manager-${suffix}@workforce-demo.invalid`,
+        employmentStartDate: today,
+      },
+    });
+    expect(managerEmployee.status()).toBe(201);
+    const { data: createdManager } = await managerEmployee.json();
+    await page.reload();
+    const manager = page.getByRole("article").filter({
+      has: page.getByRole("heading", { name: managerName, exact: true }),
+    });
+    const activationResponse = page.waitForResponse(
+      (response) =>
+        response
+          .url()
+          .endsWith(`/api/v1/employees/${createdManager.id}/activation`) &&
+        response.request().method() === "POST",
+    );
+    await manager.getByRole("button", { name: "Yönetici QR'ı" }).click();
+    const activationResult = await activationResponse;
+    expect(activationResult.status()).toBe(201);
+    const { data: managerActivation } = await activationResult.json();
+    const { token } = JSON.parse(managerActivation.qrPayload);
+    const activated = await page.request.post(
+      "/api/v1/employee-activations/complete",
+      { data: { token, password: `DemoLocal!${suffix}2026` } },
+    );
+    expect(activated.ok()).toBe(true);
+    const managerDialog = page.getByRole("dialog", {
+      name: managerName,
+      exact: true,
+    });
+    await managerDialog
+      .getByRole("button", { name: "Pencereyi kapat" })
+      .click();
+    await expect(managerDialog).toHaveCount(0);
+    await page.reload();
     await manager.getByRole("button", { name: "Şube yetkisi ver" }).click();
     await manager
       .getByLabel("Şube", { exact: true })

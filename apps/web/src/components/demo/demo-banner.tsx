@@ -135,15 +135,66 @@ export function DemoExperience({
   children: ReactNode;
 }) {
   const { status, unavailable, refresh } = useDemoStatus(enabled);
+  const [actionUnavailable, setActionUnavailable] = useState(false);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const originalFetch = globalThis.fetch;
+    let active = true;
+    const safeFailure = (status = 503) =>
+      Response.json({ error: { code: "INTERNAL_ERROR" } }, { status });
+    const demoFetch: typeof fetch = async (input, init) => {
+      let applicationRequest = false;
+      try {
+        const url = new URL(
+          typeof input === "string" || input instanceof URL ? input : input.url,
+          window.location.href,
+        );
+        applicationRequest =
+          url.origin === window.location.origin &&
+          url.pathname.startsWith("/api/") &&
+          url.pathname !== "/api/v1/demo/status";
+      } catch {
+        // Let fetch retain its usual argument validation for unrelated callers.
+      }
+      try {
+        const response = await originalFetch.call(globalThis, input, init);
+        if (active && applicationRequest && response.status >= 500) {
+          setActionUnavailable(true);
+          return safeFailure(response.status);
+        }
+        return response;
+      } catch (error) {
+        const signal =
+          init?.signal ?? (input instanceof Request ? input.signal : undefined);
+        if (!active || !applicationRequest || signal?.aborted) throw error;
+        setActionUnavailable(true);
+        // Existing form handlers expect JSON even for unsuccessful responses.
+        // Do not leak raw network errors or cause an unhandled event rejection.
+        return safeFailure();
+      }
+    };
+    globalThis.fetch = demoFetch;
+    return () => {
+      active = false;
+      if (globalThis.fetch === demoFetch) globalThis.fetch = originalFetch;
+    };
+  }, [enabled]);
+
+  const maintenance = unavailable || actionUnavailable;
   return (
     <DemoModeContext value={enabled}>
       {enabled ? (
         <DemoBanner
-          resetsAt={unavailable ? null : (status?.resetsAt ?? null)}
+          resetsAt={maintenance ? null : (status?.resetsAt ?? null)}
         />
       ) : null}
-      {enabled && unavailable ? (
-        <DemoUnavailable retry={() => void refresh()} />
+      {enabled && maintenance ? (
+        <DemoUnavailable
+          retry={() => {
+            void refresh()?.then(() => setActionUnavailable(false));
+          }}
+        />
       ) : (
         children
       )}
