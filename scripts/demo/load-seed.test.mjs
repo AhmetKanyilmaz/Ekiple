@@ -58,7 +58,11 @@ do $$ begin
 end $$;
 `;
 
-async function loadDatabaseProbe(setupSql = "", assertionSql = "") {
+async function loadDatabaseProbe(
+  setupSql = "",
+  assertionSql = "",
+  retry = false,
+) {
   if (
     integrationContainer &&
     !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/.test(integrationContainer)
@@ -79,16 +83,19 @@ async function loadDatabaseProbe(setupSql = "", assertionSql = "") {
           )
         : spawn(command, args, options);
       const end = child.stdin.end.bind(child.stdin);
-      child.stdin.end = (sql) =>
-        end(
+      child.stdin.end = (sql) => {
+        const probeSql = sql
+          .replaceAll("d3000000", "d3980000")
+          .replaceAll("@workforce-demo.invalid", "@auth-probe.invalid");
+        return end(
           probeHelpers +
             setupSql +
-            sql
-              .replaceAll("d3000000", "d3980000")
-              .replaceAll("@workforce-demo.invalid", "@auth-probe.invalid") +
+            probeSql +
+            (retry ? probeSql : "") +
             assertionSql +
             "\nROLLBACK;\n",
         );
+      };
       return child;
     },
   });
@@ -276,6 +283,56 @@ test(
     await loadDatabaseProbe(
       reconciledUsers,
       fixtureAssertions + preservedUsersAssertion,
+    );
+  },
+);
+
+test(
+  "database: restores profiles after schema reset preserves Auth and safely retries",
+  { skip: !integrationDatabaseUrl },
+  async () => {
+    await loadDatabaseProbe(
+      reconciledUsers +
+        reconciledIdentities +
+        `
+      delete from public.profiles where id::text like 'd3980000%';
+      `,
+      fixtureAssertions +
+        preservedUsersAssertion +
+        `
+      do $$ begin
+        if (select count(*) from public.profiles where id::text like 'd3980000%') <> 11 then
+          raise exception 'Schema reset profiles were not restored';
+        end if;
+        if (select display_name from public.profiles where id = pg_temp.probe_uuid(1, 1)) <> 'Deniz Yılmaz' then
+          raise exception 'Restored profile has an unexpected display name';
+        end if;
+      end $$;
+      `,
+      true,
+    );
+  },
+);
+
+test(
+  "database: preserves existing reconciled profiles byte-for-byte",
+  { skip: !integrationDatabaseUrl },
+  async () => {
+    await loadDatabaseProbe(
+      reconciledUsers +
+        reconciledIdentities +
+        `
+      create temp table probe_profiles_before as
+      select id, to_jsonb(p) original from public.profiles p where id::text like 'd3980000%';
+      `,
+      fixtureAssertions +
+        `
+      do $$ begin
+        if exists(select 1 from probe_profiles_before b join public.profiles p using (id) where b.original is distinct from to_jsonb(p)) then
+          raise exception 'Existing profile was overwritten';
+        end if;
+      end $$;
+      `,
     );
   },
 );

@@ -106,6 +106,14 @@ begin
     end if;
   end loop;
 
+  -- Remote schema resets preserve Auth but remove profiles. Auth updates do not
+  -- fire the insert-only profile trigger; backfill only the validated fixed IDs.
+  -- An existing profile belongs to its Auth ID and must remain unchanged.
+  insert into public.profiles (id, display_name)
+  select pg_temp.demo_uuid(1, ordinal), names[ordinal]
+  from generate_series(1, 11) ordinal
+  on conflict (id) do nothing;
+
   insert into public.organizations (id, name, timezone, settings, created_by, created_at, updated_at)
   values (org, 'Mavi Fincan Demo', 'Europe/Istanbul',
     jsonb_build_object('demo_managed', true, 'demo_fixture_version', 1, 'demo_reset_at', reset_at), owner_id, reset_at - interval '180 days', reset_at);
