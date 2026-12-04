@@ -84,7 +84,9 @@ jobs:
         run: pnpm check
 
       - name: Test release artifact tooling
-        run: pnpm release:test
+        run: |
+          pnpm release:test
+          node --test deploy/windows/tests/*.test.mjs
 
       - name: Install Playwright browser
         run: pnpm exec playwright install --with-deps chromium

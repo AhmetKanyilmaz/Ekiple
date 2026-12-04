@@ -27,3 +27,19 @@ test("Windows appliance records immutable upstream image references", async () =
     );
   }
 });
+
+test("upstream reference is accompanied by its license and required gateway files", async () => {
+  const directory = new URL("../config/supabase/", import.meta.url);
+  for (const name of [
+    "LICENSE",
+    "docker-compose.upstream.yml",
+    "api/envoy/envoy.yaml",
+    "api/envoy/cds.yaml",
+    "api/envoy/lds.template.yaml",
+    "api/envoy/docker-entrypoint.sh",
+    "db/roles.sql",
+    "db/jwt.sql",
+  ]) {
+    assert.ok((await readFile(new URL(name, directory))).length > 0, name);
+  }
+});
