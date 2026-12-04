@@ -63,7 +63,7 @@ jobs:
         shell: bash
         run: |
           pnpm audit --audit-level high
-          if git grep -n -E 'sb_secret_|BEGIN (RSA|OPENSSH|EC) PRIVATE KEY' -- ':!pnpm-lock.yaml' ':!.github/workflows/ci.yml'; then
+          if git grep -n -E 'sb_secret_[A-Za-z0-9_-]{20,}|-----BEGIN (RSA |OPENSSH |EC )?PRIVATE KEY-----' -- ':!pnpm-lock.yaml' ':!.github/workflows/ci.yml'; then
             echo "Potential secret material is tracked."
             exit 1
           fi
@@ -83,13 +83,20 @@ jobs:
       - name: Run quality gate
         run: pnpm check
 
+      - name: Test release artifact tooling
+        run: pnpm release:test
+
       - name: Install Playwright browser
         run: pnpm exec playwright install --with-deps chromium
 
+      - name: Load browser test fixtures into the disposable CI database
+        run: docker exec -i supabase_db_calisan-yonetim2 psql -U postgres -d postgres --single-transaction -v ON_ERROR_STOP=1 < e2e/fixtures.sql
+
       - name: Run web end-to-end tests
         env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ env.API_URL }}
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
+          SUPABASE_INTERNAL_URL: ${{ env.API_URL }}
+          SUPABASE_PUBLIC_URL: ${{ env.API_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
           SUPABASE_SECRET_KEY: ${{ env.SECRET_KEY }}
           APP_URL: http://127.0.0.1:3000
           QR_SIGNING_SECRET: ci-only-qr-signing-secret-with-32-characters

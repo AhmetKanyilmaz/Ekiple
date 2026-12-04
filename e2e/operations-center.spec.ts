@@ -35,10 +35,11 @@ test("owner opens the operations center from overview and filters the queue", as
 });
 
 test("manager can open operations while employee direct access returns to overview", async ({
+  baseURL,
   browser,
 }) => {
   const managerContext = await browser.newContext({
-    baseURL: "http://127.0.0.1:3000",
+    baseURL,
   });
   const managerPage = await managerContext.newPage();
   await login(managerPage, "manager@demo.local");
@@ -52,7 +53,7 @@ test("manager can open operations while employee direct access returns to overvi
   await managerContext.close();
 
   const employeeContext = await browser.newContext({
-    baseURL: "http://127.0.0.1:3000",
+    baseURL,
   });
   const employeePage = await employeeContext.newPage();
   await login(employeePage, "employee@demo.local");

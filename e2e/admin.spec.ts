@@ -1,33 +1,17 @@
 import { expect, test } from "@playwright/test";
 
-test("a new business owner can create an organization account", async ({
-  page,
-}) => {
-  const suffix = Date.now().toString();
-  const organizationName = `E2E İşletme ${suffix}`;
-
+test("public registration cannot create an organization", async ({ page }) => {
   await page.goto("/register");
-  await page.getByLabel("Şirket adı").fill(organizationName);
-  await page.getByLabel("Adınız ve soyadınız").fill("E2E İşletme Sahibi");
-  await page
-    .getByLabel("E-posta adresiniz")
-    .fill(`e2e-owner-${suffix}@demo.local`);
-  await page.getByLabel("Parola", { exact: true }).fill("E2eOwner!2026");
-  await page.getByLabel("Parola (tekrar)").fill("E2eOwner!2026");
-  await page.getByRole("button", { name: "Şirket hesabı oluştur" }).click();
-
-  await page.waitForURL("**/dashboard", { timeout: 20_000 });
-  const desktopSidebar = page.locator("aside");
-  await expect(desktopSidebar.getByText(organizationName)).toBeVisible();
   await expect(
-    desktopSidebar.getByText("İşletme sahibi", { exact: true }),
+    page.getByRole("heading", { name: "Açık kayıt kapalı" }),
   ).toBeVisible();
-
-  const secondOrganization = await page.request.post(
-    "/api/v1/organizations/bootstrap",
-    { data: { organizationName: "İkinci İşletme" } },
-  );
-  expect(secondOrganization.status()).toBe(409);
+  await expect(
+    page.getByRole("button", { name: "Şirket hesabı oluştur" }),
+  ).toHaveCount(0);
+  const response = await page.request.post("/api/v1/organizations/bootstrap", {
+    data: { organizationName: "İkinci İşletme" },
+  });
+  expect(response.status()).toBe(403);
 });
 
 test("owner can activate an employee and open core administration views", async ({

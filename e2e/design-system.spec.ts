@@ -159,6 +159,7 @@ test("owner overview presents workforce planning summaries below live operations
 });
 
 test("manager overview excludes a shift from a branch outside their scope", async ({
+  baseURL,
   browser,
   page,
 }) => {
@@ -178,13 +179,13 @@ test("manager overview excludes a shift from a branch outside their scope", asyn
     };
     hiddenBranchId = branchResult.data.id;
 
-    const tomorrow = new Date();
-    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    const shiftDate = new Date();
+    shiftDate.setUTCDate(shiftDate.getUTCDate() + 2);
     const shiftResponse = await page.request.post("/api/v1/shifts", {
       data: {
         employeeId: "50000000-0000-4000-8000-000000000002",
         branchId: hiddenBranchId,
-        plannedLocalDate: tomorrow.toISOString().slice(0, 10),
+        plannedLocalDate: shiftDate.toISOString().slice(0, 10),
         startTime: "09:00",
         endTime: "17:00",
         expectedBreakMinutes: 30,
@@ -200,7 +201,7 @@ test("manager overview excludes a shift from a branch outside their scope", asyn
     hiddenShiftId = shiftResult.data.id;
 
     const managerContext = await browser.newContext({
-      baseURL: "http://127.0.0.1:3000",
+      baseURL,
     });
     try {
       const managerPage = await managerContext.newPage();
@@ -231,6 +232,7 @@ test("manager overview excludes a shift from a branch outside their scope", asyn
 });
 
 test("employee leave request raises the owner review count and notification", async ({
+  baseURL,
   browser,
   page,
 }) => {
@@ -248,7 +250,7 @@ test("employee leave request raises the owner review count and notification", as
   ).length;
 
   const employeeContext = await browser.newContext({
-    baseURL: "http://127.0.0.1:3000",
+    baseURL,
   });
   const employeePage = await employeeContext.newPage();
   await loginAsEmployee(employeePage);
@@ -362,7 +364,9 @@ test("authentication surfaces fit a 320px viewport", async ({ page }) => {
   ).toBeLessThanOrEqual(320);
 
   await page.goto("/register");
-  await expect(page.locator("form")).toHaveAttribute("method", "post");
+  await expect(
+    page.getByRole("heading", { name: "Açık kayıt kapalı" }),
+  ).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);

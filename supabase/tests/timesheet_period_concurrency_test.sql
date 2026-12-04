@@ -97,7 +97,7 @@ $$;
 
 select extensions.dblink_connect(
   'timesheet_race',
-  'host=supabase_db_calisan-yonetim2 port=5432 dbname=postgres user=postgres password=postgres'
+  format('host=%s port=%s dbname=%L user=postgres password=postgres', inet_server_addr(), inet_server_port(), current_database())
 );
 select is(
   extensions.dblink_send_query(

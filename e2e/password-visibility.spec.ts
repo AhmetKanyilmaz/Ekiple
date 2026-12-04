@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-for (const route of ["/login", "/register", "/invite"]) {
+for (const route of ["/login", "/invite"]) {
   test(`password visibility preserves input without submitting on ${route}`, async ({
     page,
   }) => {
