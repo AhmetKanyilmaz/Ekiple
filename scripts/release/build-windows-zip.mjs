@@ -8,7 +8,19 @@ export const FIXED_RELEASE_FILES = [
   "LICENSE",
   "deploy/windows/compose.yaml",
   "deploy/windows/compose.public.yaml",
-  "deploy/windows/config/gateway.yml",
+  "deploy/windows/config/supabase/LICENSE",
+  "deploy/windows/config/supabase/api/envoy/envoy.yaml",
+  "deploy/windows/config/supabase/api/envoy/cds.yaml",
+  "deploy/windows/config/supabase/api/envoy/lds.template.yaml",
+  "deploy/windows/config/supabase/api/envoy/docker-entrypoint.sh",
+  "deploy/windows/config/supabase/realtime/docker-entrypoint.sh",
+  "deploy/windows/config/supabase/db/realtime.sql",
+  "deploy/windows/config/supabase/db/webhooks.sql",
+  "deploy/windows/config/supabase/db/roles.sql",
+  "deploy/windows/config/supabase/db/jwt.sql",
+  "deploy/windows/config/supabase/db/_supabase.sql",
+  "deploy/windows/config/supabase/db/logs.sql",
+  "deploy/windows/config/supabase/db/pooler.sql",
   "deploy/windows/env.template",
   "deploy/windows/versions.json",
   "deploy/windows/README-KURULUM.txt",
@@ -24,7 +36,7 @@ export const FIXED_RELEASE_FILES = [
 const DENIED_PATH =
   /(?:^|\/)(?:\.env(?:\.|$)|volumes|backups|node_modules|demo|\.git)(?:\/|$)/i;
 const SECRET_CONTENT =
-  /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\bsb_secret_[a-z0-9_-]{12,}|\beyJ[a-zA-Z0-9_-]{20,}\.[a-zA-Z0-9_-]{20,}\.[a-zA-Z0-9_-]{10,}|\bpostgres(?:ql)?:\/\/[^\s/:@]+:[^@\s$]{8,}@|\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b|\bAKIA[0-9A-Z]{16}\b|\b[A-Z][A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|PRIVATE_KEY)\s*[:=]\s*(?!\$\{|<|your[_-]|replace|change.?me|example)[A-Za-z0-9_./+=:-]{12,}/i;
+  /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\bsb_secret_[a-z0-9_-]{12,}|\beyJ[a-zA-Z0-9_-]{20,}\.[a-zA-Z0-9_-]{20,}\.[a-zA-Z0-9_-]{10,}|\bpostgres(?:ql)?:\/\/[^\s/:@]+:[^@\s$]{8,}@|\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b|\bAKIA[0-9A-Z]{16}\b|\b[A-Z][A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|PRIVATE_KEY)[ \t]*[:=][ \t]*(?!\$\{|<|your[_-]|replace|change.?me|example)[A-Za-z0-9_./+=:-]{12,}/i;
 const WINDOWS_TEXT = /\.(?:bat|ps1|txt)$/i;
 const RELEASE_VERSION = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const compareText = (left, right) => (left < right ? -1 : left > right ? 1 : 0);

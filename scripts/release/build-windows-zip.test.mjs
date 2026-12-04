@@ -193,3 +193,34 @@ test("ZIP builder rejects database credentials and common release tokens", async
     await rm(output, { recursive: true, force: true });
   }
 });
+
+test("ZIP secret scan accepts the real appliance configuration files", async () => {
+  const root = await fixture();
+  const output = await mkdtemp(path.join(os.tmpdir(), "ekiple-release-out-"));
+  const sourceRoot = path.resolve(import.meta.dirname, "../..");
+  try {
+    for (const relativePath of FIXED_RELEASE_FILES.filter(
+      (name) =>
+        name.startsWith("deploy/windows/config/supabase/") ||
+        [
+          "deploy/windows/compose.yaml",
+          "deploy/windows/compose.public.yaml",
+          "deploy/windows/env.template",
+        ].includes(name),
+    )) {
+      await writeFile(
+        path.join(root, relativePath),
+        await readFile(path.join(sourceRoot, relativePath)),
+      );
+    }
+    await buildWindowsZip({
+      root,
+      outputDirectory: output,
+      version: "v1.2.3",
+      imageDigest,
+    });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await rm(output, { recursive: true, force: true });
+  }
+});

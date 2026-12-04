@@ -1,0 +1,28 @@
+services:
+  web:
+    ports: !reset []
+  api-gw:
+    ports: !reset []
+  tunnel:
+    image: cloudflare/cloudflared:2026.11.1@sha256:e613aadbc2d9511785d2e67a86b0c8ac18dd63a3f9af0d06faf04cbfdcb35f2d
+    profiles: [public]
+    restart: unless-stopped
+    command:
+      [
+        "tunnel",
+        "--no-autoupdate",
+        "run",
+        "--token-file",
+        "/run/secrets/tunnel_token",
+      ]
+    secrets:
+      - tunnel_token
+    depends_on:
+      web:
+        condition: service_healthy
+      api-gw:
+        condition: service_healthy
+
+secrets:
+  tunnel_token:
+    file: ${TUNNEL_TOKEN_FILE:?A protected tunnel token file is required}

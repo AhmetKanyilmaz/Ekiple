@@ -1,0 +1,85 @@
+$modulePath = Join-Path $PSScriptRoot '..\modules\Ekiple.Secrets.psm1'
+Import-Module $modulePath -Force
+
+function Test-TokenSignature([string] $Token, [string] $Secret, [string] $Role) {
+    $parts = $Token.Split('.')
+    $hmac = [Security.Cryptography.HMACSHA256]::new([Text.Encoding]::UTF8.GetBytes($Secret))
+    try { $signature = [Convert]::ToBase64String($hmac.ComputeHash([Text.Encoding]::UTF8.GetBytes("$($parts[0]).$($parts[1])"))).TrimEnd('=').Replace('+', '-').Replace('/', '_') }
+    finally { $hmac.Dispose() }
+    $payload = $parts[1].Replace('-', '+').Replace('_', '/')
+    while ($payload.Length % 4) { $payload += '=' }
+    $claims = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($payload)) | ConvertFrom-Json
+    return ($parts[2] -ceq $signature -and $claims.role -ceq $Role -and $claims.exp -gt [DateTimeOffset]::UtcNow.ToUnixTimeSeconds())
+}
+
+Describe 'Installation secret generation' {
+    It 'creates independent secrets and valid role-specific signed tokens' {
+        $secrets = New-EkipleSecretSet
+        $secrets.PostgresPassword.Length | Should BeGreaterThan 30
+        $secrets.JwtSecret.Length | Should BeGreaterThan 30
+        ($secrets.QrSecret -ne $secrets.JobSecret) | Should Be $true
+        ($secrets.AnonKey -ne $secrets.ServiceRoleKey) | Should Be $true
+        $secrets.AnonKey.Split('.').Count | Should Be 3
+        $secrets.ServiceRoleKey.Split('.').Count | Should Be 3
+        (Test-TokenSignature $secrets.AnonKey $secrets.JwtSecret 'anon') | Should Be $true
+        (Test-TokenSignature $secrets.ServiceRoleKey $secrets.JwtSecret 'service_role') | Should Be $true
+    }
+
+    It 'creates a protected secret file only once and reuses it on resume' {
+        $secretPath = Join-Path $TestDrive 'secrets.env'
+        New-EkipleSecrets -Path $secretPath
+        $first = [IO.File]::ReadAllBytes($secretPath)
+        New-EkipleSecrets -Path $secretPath
+        $second = [IO.File]::ReadAllBytes($secretPath)
+        ([Convert]::ToBase64String($first) -eq [Convert]::ToBase64String($second)) | Should Be $true
+        (Get-Acl -LiteralPath $secretPath).AreAccessRulesProtected | Should Be $true
+    }
+
+    It 'refuses a damaged secret file rather than silently generating new keys' {
+        $secretPath = Join-Path $TestDrive 'damaged.env'
+        New-EkipleSecrets -Path $secretPath
+        [IO.File]::WriteAllText($secretPath, '')
+        { New-EkipleSecrets -Path $secretPath } | Should Throw
+    }
+
+    It 'rejects a protected file granting access to everyone' {
+        $secretPath = Join-Path $TestDrive 'exposed.env'
+        New-EkipleSecrets -Path $secretPath
+        $acl = Get-Acl -LiteralPath $secretPath
+        $everyone = New-Object Security.Principal.SecurityIdentifier('S-1-1-0')
+        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($everyone, 'Read', 'Allow')))
+        [IO.File]::SetAccessControl($secretPath, $acl)
+        { New-EkipleSecrets -Path $secretPath } | Should Throw
+    }
+
+    It 'accepts base64url values containing capital I under Turkish locale' {
+        $secretPath = Join-Path $TestDrive 'turkish.env'
+        New-EkipleSecrets -Path $secretPath
+        $text = [IO.File]::ReadAllText($secretPath) -creplace '(?m)^DASHBOARD_PASSWORD=[^\r\n]+', ('DASHBOARD_PASSWORD=' + ('I' * 43))
+        [IO.File]::WriteAllText($secretPath, $text)
+        { New-EkipleSecrets -Path $secretPath } | Should Not Throw
+    }
+
+    It 'rejects changed signing keys instead of resuming with unusable tokens' {
+        $secretPath = Join-Path $TestDrive 'wrong-signature.env'
+        New-EkipleSecrets -Path $secretPath
+        $text = [IO.File]::ReadAllText($secretPath) -creplace '(?m)^JWT_SECRET=[^\r\n]+', ('JWT_SECRET=' + ('A' * 43))
+        [IO.File]::WriteAllText($secretPath, $text)
+        { New-EkipleSecrets -Path $secretPath } | Should Throw
+    }
+
+    It 'rejects mismatched aliases and duplicate secret entries' {
+        $secretPath = Join-Path $TestDrive 'duplicate.env'
+        New-EkipleSecrets -Path $secretPath
+        [IO.File]::AppendAllText($secretPath, "SUPABASE_SECRET_KEY=wrong`n")
+        { New-EkipleSecrets -Path $secretPath } | Should Throw
+    }
+
+    It 'rejects weak existing secrets' {
+        $secretPath = Join-Path $TestDrive 'weak.env'
+        New-EkipleSecrets -Path $secretPath
+        $text = [IO.File]::ReadAllText($secretPath) -creplace '(?m)^POSTGRES_PASSWORD=[^\r\n]+', 'POSTGRES_PASSWORD=short'
+        [IO.File]::WriteAllText($secretPath, $text)
+        { New-EkipleSecrets -Path $secretPath } | Should Throw
+    }
+}

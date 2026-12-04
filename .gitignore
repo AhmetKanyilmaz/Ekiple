@@ -41,6 +41,7 @@ Thumbs.db
 
 # Local tooling
 .turbo/
+.superpowers/
 .worktrees/
 *.tsbuildinfo
 next-env.d.ts
