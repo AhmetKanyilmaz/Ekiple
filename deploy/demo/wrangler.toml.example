@@ -1,0 +1,20 @@
+# Copy to wrangler.toml only for the dedicated demo gateway deployment.
+name = "workforce-demo-public-gateway"
+main = "auth-gateway.mjs"
+compatibility_date = "2026-12-01"
+
+[vars]
+DEMO_APP_ORIGIN = "https://demo.example.com"
+
+# Supply SUPABASE_SERVER_URL and SUPABASE_PUBLISHABLE_KEY as Worker secrets.
+# Never configure SUPABASE_SECRET_KEY / service-role credentials on this Worker.
+# The URL must be the dedicated https://<20-character-project-ref>.supabase.co
+# origin. Configure the web deployment using web.env.example in this directory.
+# Deployment acceptance: disable public signup in the dedicated Supabase Auth
+# project settings (including anonymous/OTP signup), and disable outbound email
+# and SMS delivery. Test direct-origin signup as well as this gateway.
+# Supabase sessions expose standard JWT issuer/user claims. They are not secrets
+# that this gateway can hide. The hosted Auth origin remains discoverable and
+# a direct request there can bypass this Worker's owner credential restrictions.
+# Resolve that provider-origin access risk before claiming the owner is protected
+# against arbitrary direct-origin clients. No JWT rewriting is performed here.

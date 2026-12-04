@@ -1,13 +1,15 @@
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { AuthShell } from "@/components/auth/auth-shell";
 import { createClient } from "@/lib/supabase/server";
+import { getDemoPolicy } from "@/lib/demo/policy";
 
 import { RegisterForm } from "./register-form";
 
 export default async function RegisterPage({
   searchParams,
 }: PageProps<"/register">) {
+  if (getDemoPolicy().enabled) notFound();
   const supabase = await createClient();
   const {
     data: { user },

@@ -10,6 +10,7 @@ import { handleRouteError, successResponse } from "@/lib/api/response";
 import { parseJsonBody } from "@/lib/api/validation";
 import { loadAuthorizationRequest } from "@/lib/auth/authorization-context";
 import { requireRole } from "@/lib/auth/role";
+import { getDemoPolicy } from "@/lib/demo/policy";
 import {
   createOpaqueToken,
   hashOpaqueToken,
@@ -52,6 +53,10 @@ export async function POST(request: Request, { params }: RouteContext) {
       throw new ApiProblem("CONFLICT", 409);
     }
 
+    const demo = getDemoPolicy();
+    if (demo.enabled && !employee.email.toLowerCase().endsWith(".invalid")) {
+      throw new ApiProblem("FORBIDDEN", 403);
+    }
     const admin = createAdminClient();
 
     if (!employee.membership) {
@@ -60,6 +65,14 @@ export async function POST(request: Request, { params }: RouteContext) {
           email: employee.email,
           email_confirm: false,
           user_metadata: { display_name: employee.fullName },
+          ...(demo.enabled
+            ? {
+                app_metadata: {
+                  demo_managed: true,
+                  demo_organization_id: authorizationContext.organization.id,
+                },
+              }
+            : {}),
         });
 
       if (createError || !created.user) {

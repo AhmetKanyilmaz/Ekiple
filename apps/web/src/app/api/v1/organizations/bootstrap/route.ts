@@ -5,11 +5,13 @@ import { resolveRequestId } from "@/lib/api/request-id";
 import { handleRouteError, successResponse } from "@/lib/api/response";
 import { parseJsonBody } from "@/lib/api/validation";
 import { createAuthenticatedRequestClient } from "@/lib/auth/request-client";
+import { assertDemoOperationAllowed } from "@/lib/demo/policy";
 
 export async function POST(request: Request) {
   const requestId = resolveRequestId(request.headers);
 
   try {
+    assertDemoOperationAllowed("organization.bootstrap");
     const input = await parseJsonBody(request, createOwnerOrganizationSchema);
     const { supabase } = await createAuthenticatedRequestClient(request);
     const { data, error } = await supabase.rpc("create_owner_organization", {

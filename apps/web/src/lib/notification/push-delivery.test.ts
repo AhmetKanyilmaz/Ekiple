@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("server-only", () => ({}));
+
 import type { Database } from "@workforce/contracts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -11,9 +13,29 @@ afterEach(() => {
   if (originalAccessToken === undefined) delete process.env.EXPO_ACCESS_TOKEN;
   else process.env.EXPO_ACCESS_TOKEN = originalAccessToken;
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe("deliverPendingPushNotifications", () => {
+  it("leaves in-app records and pending deliveries untouched in demo mode", async () => {
+    vi.stubEnv("DEMO_MODE", "true");
+    vi.stubEnv("DEMO_OWNER_USER_ID", "d3000000-0000-4000-8000-000000001001");
+    vi.stubEnv("EXPO_ACCESS_TOKEN", "configured-but-disabled");
+    const rpc = vi.fn().mockResolvedValue({ data: [], error: null });
+    const fetchImpl = vi.fn<typeof fetch>();
+    const client = { rpc } as unknown as SupabaseClient<Database>;
+    await expect(
+      deliverPendingPushNotifications(client, fetchImpl),
+    ).resolves.toEqual({
+      status: "DISABLED",
+      claimed: 0,
+      delivered: 0,
+      retry: 0,
+      failed: 0,
+    });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
   it("does not claim work when push is disabled", async () => {
     delete process.env.EXPO_ACCESS_TOKEN;
     const rpc = vi.fn();

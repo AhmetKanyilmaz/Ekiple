@@ -3,6 +3,7 @@ import { resolveRequestId } from "@/lib/api/request-id";
 import { handleRouteError, successResponse } from "@/lib/api/response";
 import { loadAuthorizationRequest } from "@/lib/auth/authorization-context";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { publicStorageUrl } from "@/lib/supabase/storage-url";
 
 export async function GET(
   request: Request,
@@ -24,7 +25,10 @@ export async function GET(
       .storage.from("leave-documents")
       .createSignedUrl(result.data.storage_path, 60, { download: true });
     if (signed.error) throw new ApiProblem("INTERNAL_ERROR", 500);
-    return successResponse({ url: signed.data.signedUrl }, requestId);
+    return successResponse(
+      { url: publicStorageUrl(signed.data.signedUrl) },
+      requestId,
+    );
   } catch (error) {
     return handleRouteError(error, requestId);
   }

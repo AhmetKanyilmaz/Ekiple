@@ -6,6 +6,7 @@ import { handleRouteError, successResponse } from "@/lib/api/response";
 import { parseJsonBody } from "@/lib/api/validation";
 import { loadAuthorizationRequest } from "@/lib/auth/authorization-context";
 import { requireRole } from "@/lib/auth/role";
+import { assertDemoOperationAllowed } from "@/lib/demo/policy";
 import { getServerEnvironment } from "@/lib/env/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
@@ -36,6 +37,8 @@ export async function POST(request: Request, { params }: RouteContext) {
     );
     if (!employee.email) throw new ApiProblem("FORBIDDEN", 403);
     if (employee.membership) throw new ApiProblem("CONFLICT", 409);
+
+    assertDemoOperationAllowed("invite.deliver");
 
     const admin = createAdminClient();
     const { APP_URL } = getServerEnvironment();

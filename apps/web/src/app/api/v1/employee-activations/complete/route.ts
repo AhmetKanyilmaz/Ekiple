@@ -4,6 +4,7 @@ import { ApiProblem } from "@/lib/api/problem";
 import { resolveRequestId } from "@/lib/api/request-id";
 import { handleRouteError, successResponse } from "@/lib/api/response";
 import { parseJsonBody } from "@/lib/api/validation";
+import { assertDemoOperationAllowed } from "@/lib/demo/policy";
 import { enforceRateLimit, requestNetworkKey } from "@/lib/qr/rate-limit";
 import {
   createOpaqueToken,
@@ -58,6 +59,15 @@ export async function POST(request: Request) {
         .eq("claim_hash", claimHash)
         .is("used_at", null);
     };
+
+    try {
+      assertDemoOperationAllowed("owner.credentials", {
+        targetUserId: activation.user_id,
+      });
+    } catch (error) {
+      await releaseClaim();
+      throw error;
+    }
 
     const { data: employee, error: employeeError } = await admin
       .from("employees")

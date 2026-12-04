@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { ApiProblem } from "../api/problem";
+import { getDemoPolicy } from "../demo/policy";
 import { sendExpoPushBatch, type ExpoPushMessage } from "./expo-push";
 
 const claimedDeliverySchema = z.object({
@@ -18,7 +19,7 @@ export async function deliverPendingPushNotifications(
   supabase: SupabaseClient<Database>,
   fetchImpl: typeof fetch = fetch,
 ) {
-  if (!process.env.EXPO_ACCESS_TOKEN) {
+  if (getDemoPolicy().enabled || !process.env.EXPO_ACCESS_TOKEN) {
     return emptyResult("DISABLED" as const);
   }
 

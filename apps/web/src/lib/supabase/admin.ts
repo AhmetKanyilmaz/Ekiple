@@ -11,7 +11,9 @@ export function createAdminClient() {
   const serverEnvironment = getServerEnvironment();
 
   return createClient<Database>(
-    publicEnvironment.NEXT_PUBLIC_SUPABASE_URL,
+    serverEnvironment.DEMO_MODE
+      ? serverEnvironment.SUPABASE_SERVER_URL!
+      : publicEnvironment.NEXT_PUBLIC_SUPABASE_URL,
     serverEnvironment.SUPABASE_SECRET_KEY,
     {
       auth: {

@@ -6,6 +6,7 @@ import { handleRouteError, successResponse } from "@/lib/api/response";
 import { loadAuthorizationRequest } from "@/lib/auth/authorization-context";
 import { createDocumentDownload } from "@/lib/document/service";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { publicStorageUrl } from "@/lib/supabase/storage-url";
 
 export async function GET(
   request: Request,
@@ -16,8 +17,13 @@ export async function GET(
     const parsed = documentIdSchema.safeParse((await params).documentId);
     if (!parsed.success) throw new ApiProblem("INVALID_REQUEST", 400);
     const { supabase } = await loadAuthorizationRequest(request);
+    const download = await createDocumentDownload(
+      supabase,
+      createAdminClient(),
+      parsed.data,
+    );
     return successResponse(
-      await createDocumentDownload(supabase, createAdminClient(), parsed.data),
+      { ...download, url: publicStorageUrl(download.url) },
       requestId,
     );
   } catch (error) {
