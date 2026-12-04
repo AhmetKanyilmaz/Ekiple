@@ -98,19 +98,17 @@ secrets are server-only and must never be added to a mobile build or committed.
 Email invitations and verification require a production SMTP provider. Configure
 `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`,
 `SMTP_ADMIN_EMAIL`, and `SMTP_SENDER_NAME` in the self-hosted Supabase
-environment. Add bot protection/edge rate limits before opening registration to
-the public internet. Employees continue to use the one-time QR flow below and
+environment. Add edge rate limits for authentication and public activation
+endpoints. Employees continue to use the one-time QR flow below and
 do not need an email inbox.
 
-## Owner self-registration
+## First owner setup
 
-1. The owner opens `/register` and enters the company name, personal name,
-   email address, and a strong password.
-2. Supabase Auth sends the verification message through the configured SMTP
-   provider.
-3. The verification callback creates the organization and active `OWNER`
-   membership atomically from the authenticated user identity.
-4. Client-supplied user, organization, and role identifiers are never accepted.
+Public registration is closed. The first owner is created using a short-lived,
+one-use `/setup/<token>` link issued locally by the installation process. The
+Windows installer that issues this link is not yet available; manual
+self-hosting therefore requires an operator to set up token issuance securely.
+Do not expose a raw setup token in logs or share it publicly.
 
 ## Employee onboarding without email
 
@@ -136,7 +134,7 @@ password; revoke/regenerate it if disclosure is suspected.
    is `55321`; use the gateway port chosen by the production self-host stack.
 4. Install `cloudflared` as a system service using the one-time command shown by
    the dashboard. Store its token outside the repository.
-5. Configure the URL/environment values above and rebuild both clients.
+5. Configure the runtime URL/environment values above and restart the services.
 6. Confirm that the phone can load both HTTPS hosts over mobile data.
 
 Do not publish Studio, Mailpit, PostgreSQL, or Docker management endpoints. Add

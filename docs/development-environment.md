@@ -67,13 +67,10 @@ pnpm dev:web
 pnpm dev:mobile
 ```
 
-Android Emulator içinden host makineye erişirken `.env.local` içindeki Expo
-URL'lerinde `127.0.0.1` yerine `10.0.2.2` kullanılır:
-
-```dotenv
-EXPO_PUBLIC_SUPABASE_URL=http://10.0.2.2:55321
-EXPO_PUBLIC_API_URL=http://10.0.2.2:3000
-```
+Mobil uygulama bağlantıyı açılışta QR kodu veya sunucu adresinden alır;
+derleme sırasında `EXPO_PUBLIC_*` sunucu ayarları kullanılmaz. Android
+emülatörünün host makineye erişebilmesi için sunucunun bağlantı bildiriminde
+uygun erişilebilir adresler yapılandırılmalıdır.
 
 ## iOS doğrulama yolu
 
