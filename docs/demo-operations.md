@@ -163,3 +163,22 @@ prove hosted connectivity, or execute remote resets. External provisioning, the
 two manual reset acceptance runs, browser acceptance, provider risk sign-off and
 public deployment remain explicit release prerequisites. This repository change
 does not assert that a live demo or functioning hourly schedule has been deployed.
+
+## Acceptance record — 2026-12-04
+
+- `pnpm check`: PASS (format, lint, typecheck, 279 tests and production build).
+- `pnpm demo:test`: PASS (53 passed, 10 intentionally skipped).
+- `pnpm db:verify-clean`: FAIL as expected for a non-empty local database: 11 Auth
+  users, 1 organization, 11 memberships, 2 branches and 8 employees were present.
+  No reset was performed because it would destroy that local state.
+- `pnpm db:test` and `pnpm e2e`: NOT RUN in this acceptance pass; the required
+  clean disposable local database was unavailable. Earlier Task 6 database tests
+  reported 11 failures among 538 assertions against the dirty local state.
+- Protected remote resets, OWNER browser smoke, provider risk sign-off and public
+  deployment: NOT RUN; no configured protected environment or credentials were
+  available in this worktree.
+
+Decision: NO-GO for publishing the shared demo. Local code/test gates pass, but
+clean-database acceptance and all protected hosted acceptance criteria remain
+open. Preserve the existing local database; rerun the documented acceptance only
+against an explicitly disposable, empty database and provisioned demo environment.
