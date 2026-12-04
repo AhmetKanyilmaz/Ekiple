@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 
 // Set DEMO_E2E=true and DEMO_E2E_DISPOSABLE=true only for a local seeded demo.
-// Pass the app's NEXT_PUBLIC_SUPABASE_URL (and SUPABASE_SERVER_URL if used).
+// Pass the app's SUPABASE_PUBLIC_URL, SUPABASE_INTERNAL_URL and SUPABASE_SERVER_URL if used.
 // Run pnpm e2e:demo: this owns a fresh localhost:3106 Next server and refuses reuse.
 // Reset that local database before/after this suite using the demo seed workflow.
 // Never invoke demo:reset here: that command is intentionally remote-only.

@@ -8,7 +8,11 @@ export function assertLocalDemoE2ETarget(baseURL, environment) {
       "Local demo E2E requires explicit disposable-environment acknowledgement.",
     );
   }
-  const origins = [baseURL, environment.NEXT_PUBLIC_SUPABASE_URL];
+  const origins = [
+    baseURL,
+    environment.SUPABASE_PUBLIC_URL,
+    environment.SUPABASE_INTERNAL_URL,
+  ];
   if (environment.SUPABASE_SERVER_URL)
     origins.push(environment.SUPABASE_SERVER_URL);
   for (const origin of origins) {

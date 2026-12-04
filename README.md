@@ -198,10 +198,7 @@ ortamda çalıştırır.
 Web production image'i repository kökünden oluşturulur:
 
 ```bash
-docker build \
-  --build-arg NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co \
-  --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key \
-  -t calisan-yonetimi-web .
+docker build -t calisan-yonetimi-web .
 docker run --rm -p 3000:3000 --env-file apps/web/.env.local calisan-yonetimi-web
 ```
 

@@ -8,8 +8,9 @@ import {
 const local = {
   DEMO_E2E: "true",
   DEMO_E2E_DISPOSABLE: "true",
-  NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:55321",
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "local-test-key",
+  SUPABASE_PUBLIC_URL: "http://127.0.0.1:55321",
+  SUPABASE_INTERNAL_URL: "http://127.0.0.1:55321",
+  SUPABASE_PUBLISHABLE_KEY: "local-test-key",
 };
 
 test("fresh demo server cannot reuse a localhost app with a different backend", () => {
@@ -22,7 +23,7 @@ test("fresh demo server cannot reuse a localhost app with a different backend", 
     /next dev --hostname 127\.0\.0\.1 --port 3106$/,
   );
   assert.equal(
-    config.webServer.env.NEXT_PUBLIC_SUPABASE_URL,
+    config.webServer.env.SUPABASE_PUBLIC_URL,
     "http://127.0.0.1:55321",
   );
   assert.equal(
@@ -49,7 +50,7 @@ test("refuses hosted backend before producing any server launch configuration", 
     () =>
       createDemoE2EConfig({
         ...local,
-        NEXT_PUBLIC_SUPABASE_URL: "https://hosted.supabase.co",
+        SUPABASE_PUBLIC_URL: "https://hosted.supabase.co",
       }),
     /local/i,
   );
@@ -86,7 +87,7 @@ test("rejects overridden or missing server binding before test requests", () => 
           ...config.webServer,
           env: {
             ...config.webServer.env,
-            NEXT_PUBLIC_SUPABASE_URL: "https://hosted.supabase.co",
+            SUPABASE_PUBLIC_URL: "https://hosted.supabase.co",
           },
         },
         local,

@@ -74,29 +74,29 @@ ENABLE_EMAIL_SIGNUP=true
 ENABLE_EMAIL_AUTOCONFIRM=false
 ```
 
-Application build/runtime values:
+Application runtime values:
 
 ```env
-# Web browser bundle and server
+# Web server (public values are exposed through runtime configuration)
 DEMO_MODE=false
-NEXT_PUBLIC_SUPABASE_URL=https://auth.example.com
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=replace-with-publishable-key
+SUPABASE_INTERNAL_URL=http://gateway:8000
+SUPABASE_PUBLIC_URL=https://auth.example.com
+SUPABASE_PUBLISHABLE_KEY=replace-with-publishable-key
 SUPABASE_SECRET_KEY=replace-with-secret-key
 APP_URL=https://panel.example.com
 QR_SIGNING_SECRET=replace-with-random-32-byte-secret
 INTERNAL_JOB_SECRET=replace-with-a-different-random-32-byte-secret
 
-# Mobile build
-EXPO_PUBLIC_SUPABASE_URL=https://auth.example.com
-EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=replace-with-publishable-key
-EXPO_PUBLIC_API_URL=https://panel.example.com
 ```
+
+The mobile app receives the installation's public connection information from
+its QR code or server URL; it does not embed these values during the build.
 
 `SUPABASE_SECRET_KEY`, tunnel credentials, database passwords, and signing
 secrets are server-only and must never be added to a mobile build or committed.
 
-Owner self-registration requires a production SMTP provider and email
-confirmation. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`,
+Email invitations and verification require a production SMTP provider. Configure
+`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`,
 `SMTP_ADMIN_EMAIL`, and `SMTP_SENDER_NAME` in the self-hosted Supabase
 environment. Add bot protection/edge rate limits before opening registration to
 the public internet. Employees continue to use the one-time QR flow below and

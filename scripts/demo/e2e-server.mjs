@@ -26,10 +26,11 @@ export function createDemoE2EConfig(environment) {
           ),
         ),
         // Explicit process values take precedence over Next's .env files.
-        NEXT_PUBLIC_SUPABASE_URL: environment.NEXT_PUBLIC_SUPABASE_URL,
+        SUPABASE_PUBLIC_URL: environment.SUPABASE_PUBLIC_URL,
+        SUPABASE_INTERNAL_URL: environment.SUPABASE_INTERNAL_URL,
+        SUPABASE_PUBLISHABLE_KEY: environment.SUPABASE_PUBLISHABLE_KEY,
         SUPABASE_SERVER_URL:
-          environment.SUPABASE_SERVER_URL ||
-          environment.NEXT_PUBLIC_SUPABASE_URL,
+          environment.SUPABASE_SERVER_URL || environment.SUPABASE_INTERNAL_URL,
         APP_URL: baseURL,
         DEMO_MODE: "true",
       },
@@ -47,7 +48,9 @@ export function assertFreshDemoE2EServer(actualBaseURL, server, environment) {
     server.command !== expected.command ||
     server.url !== expected.url ||
     [
-      "NEXT_PUBLIC_SUPABASE_URL",
+      "SUPABASE_PUBLIC_URL",
+      "SUPABASE_INTERNAL_URL",
+      "SUPABASE_PUBLISHABLE_KEY",
       "SUPABASE_SERVER_URL",
       "APP_URL",
       "DEMO_MODE",
