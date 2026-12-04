@@ -1,5 +1,41 @@
 # On-premise self-hosting
 
+## Temiz kurulum ve canlı demo ayrımı
+
+Kendi işletmenizin kurulumu `DEMO_MODE=false` ile çalışır. Migration'lar ve
+varsayılan reset temiz başlar; şirket, kullanıcı veya demo verisi oluşturmaz.
+Normal kurulum `supabase/demo/seed.sql` dosyasını yüklemez. Hazır demo hesabı veya
+ortak parola yoktur; mevcut kaynak kod kurulumunda ilk owner aşağıdaki kayıt
+akışını kullanır.
+
+[Canlı Demo](../README.md#canlı-demo) ayrı ve paylaşılan sentetik bir ortamdır;
+saatlik sıfırlanır ve gerçek veri için kullanılamaz. URL ve yayımlanmış giriş
+yönergesi Task 8 kabulü ile dış dağıtım yetkisi tamamlanana kadar hazır değildir.
+Demo seed/reset işlerini gerçek işletme veritabanınıza bağlamayın.
+
+[Windows ZIP ve Android APK](../README.md#windows-zip-ve-android-apk) bölümü
+gelecekteki release varlıklarının şablonlarını içerir. Planlanan Windows paketi
+de temiz başlayacak; ilk owner genel kayıt yerine kurucunun tek kullanımlık
+kurulum bağlantısıyla oluşturulacak. Aşağıdaki kaynak kod/sunucu işletim
+yönergeleri, henüz yayımlanmamış Windows kurucusunun kullanım kılavuzu değildir.
+
+### Yalnız demo dağıtımında kullanılan ayarlar
+
+Normal kurulumda `.env.example` ve `apps/web/.env.example` içindeki
+`DEMO_MODE=false` değerini koruyun. Ayrı demo web deployment'ında `DEMO_MODE`
+etkinleştirilir ve `DEMO_OWNER_USER_ID` sunucu ortamında tanımlanır. Reset işi için
+GitHub `public-demo` environment'ında yalnız şu adlar kullanılır; değer veya
+secret bu belgede verilmez:
+
+- Environment variables: `DEMO_SUPABASE_URL`, `DEMO_OWNER_EMAIL`.
+- Environment secrets: `DEMO_PROJECT_REF`, `EXPECTED_DEMO_PROJECT_REF`,
+  `PRODUCTION_PROJECT_REF`, `DEMO_DATABASE_URL`, `DEMO_SERVICE_ROLE_KEY`,
+  `DEMO_OWNER_PASSWORD`.
+
+Hedef doğrulama, saatlik reset, Auth/Storage uzlaştırma ve hata sonrası tekrar
+çalıştırma için [demo operasyon kılavuzuna](demo-operations.md) bakın. Bu değerler
+normal self-host ortamına, istemci bundle'ına, APK'ya veya release ZIP'ine konmaz.
+
 ## Supported topology
 
 The business computer is the server. Cloudflare Tunnel provides stable HTTPS
@@ -42,6 +78,7 @@ Application build/runtime values:
 
 ```env
 # Web browser bundle and server
+DEMO_MODE=false
 NEXT_PUBLIC_SUPABASE_URL=https://auth.example.com
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=replace-with-publishable-key
 SUPABASE_SECRET_KEY=replace-with-secret-key

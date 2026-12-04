@@ -16,6 +16,82 @@ import { demoEnvironment, processBoundary } from "./test-support.mjs";
 
 const config = readDemoResetConfig(demoEnvironment());
 
+test("README separates the pending shared demo from clean Windows ZIP and APK downloads", async () => {
+  const readme = await readFile(
+    new URL("../../README.md", import.meta.url),
+    "utf8",
+  );
+  const demo = readme.split(/^## Canlı Demo\r?$/m)[1]?.split(/^## /m)[0];
+  assert.ok(demo, "README must expose a Canlı Demo entry point");
+  assert.match(demo, /<DEMO_WEB_URL>/);
+  assert.match(demo, /owner@workforce-demo\.invalid/);
+  assert.match(demo, /saatlik|saatte bir/i);
+  assert.match(demo, /paylaşılan/i);
+  assert.match(demo, /sentetik/i);
+  assert.match(demo, /gerçek veri girmeyin/i);
+  assert.match(demo, /Task 8/);
+  assert.match(demo, /\[Windows ZIP\]\(#windows-zip-ve-android-apk\)/);
+  assert.match(demo, /\[Android APK\]\(#windows-zip-ve-android-apk\)/);
+  assert.match(readme, /^## Windows ZIP ve Android APK$/m);
+  assert.match(readme, /Ekiple-Windows-x64-vX\.Y\.Z\.zip/);
+  assert.match(readme, /Ekiple-Android-vX\.Y\.Z\.apk/);
+  assert.match(
+    readme,
+    /https:\/\/github\.com\/<OWNER>\/<REPO>\/releases\/download\/vX\.Y\.Z\//,
+  );
+  assert.doesNotMatch(
+    readme,
+    /CalisanDemo!2026|(?:owner|manager|employee)@demo\.local/,
+  );
+});
+
+test("self-host instructions keep demo seed and credentials outside the default installation", async () => {
+  const selfHost = await readFile(
+    new URL("../../docs/self-hosting.md", import.meta.url),
+    "utf8",
+  );
+  assert.match(selfHost, /DEMO_MODE=false/);
+  assert.match(selfHost, /supabase\/demo\/seed\.sql[^\n]*yüklemez/);
+  assert.match(selfHost, /temiz/i);
+  assert.doesNotMatch(
+    selfHost,
+    /(?:psql|\biwr\b|\bsource\b)[^\n]*supabase\/demo\/seed\.sql/,
+  );
+  assert.doesNotMatch(
+    selfHost,
+    /CalisanDemo!2026|(?:owner|manager|employee)@demo\.local/,
+  );
+});
+
+test("environment templates default to ordinary mode and list deployment-only names without assignments", async () => {
+  const deploymentOnly = [
+    "DEMO_OWNER_USER_ID",
+    "DEMO_PROJECT_REF",
+    "EXPECTED_DEMO_PROJECT_REF",
+    "PRODUCTION_PROJECT_REF",
+    "DEMO_DATABASE_URL",
+    "DEMO_SUPABASE_URL",
+    "DEMO_SERVICE_ROLE_KEY",
+    "DEMO_OWNER_EMAIL",
+    "DEMO_OWNER_PASSWORD",
+  ];
+  for (const path of ["../../.env.example", "../../apps/web/.env.example"]) {
+    const example = await readFile(new URL(path, import.meta.url), "utf8");
+    assert.match(example, /^DEMO_MODE=false$/m);
+    for (const key of deploymentOnly) {
+      assert.match(example, new RegExp(`^#.*\\b${key}\\b`, "m"));
+      assert.doesNotMatch(
+        example,
+        new RegExp(`^\\s*(?:#\\s*)?${key}\\s*=`, "m"),
+      );
+    }
+    assert.doesNotMatch(
+      example,
+      /@(?:demo\.local|workforce-demo\.invalid)|CalisanDemo!2026/,
+    );
+  }
+});
+
 // Project the real YAML AST from the pinned formatter, without a second parser
 // dependency. Reject unsupported YAML constructs instead of ignoring them.
 async function workflow(name) {

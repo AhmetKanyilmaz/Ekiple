@@ -7,6 +7,48 @@ Expo/React Native, veri ve kimlik katmanı Supabase PostgreSQL/Auth ile çalış
 > Proje V1 özelliklerini içerir ve yerel geliştirme/kabul testi için hazırdır.
 > Kullanıcı arayüzü Türkçedir; kod ve teknik tanımlayıcılar İngilizcedir.
 
+## Canlı Demo
+
+Canlı demo henüz yayımlanmadı. Bağlantı şablonu: `<DEMO_WEB_URL>`.
+Task 8 kabul kontrolleri ve ayrı demo ortamı için dış hesap/dağıtım yetkisi
+tamamlanınca doğrulanmış HTTPS adresi ve giriş yönergesi burada yayımlanacak.
+
+Demo, `Demo Kafe Zinciri` adlı sentetik işletmede paylaşılan `OWNER` hesabıyla
+ürünü denemek içindir. Sabit sentetik owner e-postası
+`owner@workforce-demo.invalid` adresidir; yayımlanmış bir giriş parolası henüz
+yoktur. Normal kurulum için bu hesabı kullanmayın.
+
+Demo verisi saatlik olarak sıfırlanır; değişiklikler kalıcı değildir. Başka
+ziyaretçiler aynı hesabı ve verileri eşzamanlı kullanabilir. **Gerçek veri girmeyin**;
+kişisel bilgi veya gerçek belge yüklemeyin. Reset sırasında kısa süreli bakım ve
+yeniden giriş gerekebilir. Demoda yeni şirket kaydı ve gerçek e-posta/SMS/push
+teslimatı kapalıdır.
+
+Kendi işletmeniz için [Windows ZIP](#windows-zip-ve-android-apk) ve
+[Android APK](#windows-zip-ve-android-apk) sürüm bölümüne bakın. İndirilen self-host
+paketi temiz başlar; paylaşılan demo şirketini, verisini veya hesabını içermez.
+Demo işletimi için [ayrı operasyon kılavuzu](docs/demo-operations.md) bulunur.
+
+## Windows ZIP ve Android APK
+
+Bu bölüm gelecekteki GitHub Release indirmeleri için ayrılmıştır; Windows paketi
+ve APK henüz yayımlanmış veya kabul testinden geçmiş ürünler olarak sunulmaz.
+Planlanan varlık adları ve **çalışan indirme bağlantısı olmayan** URL şablonları:
+
+```text
+https://github.com/<OWNER>/<REPO>/releases/download/vX.Y.Z/Ekiple-Windows-x64-vX.Y.Z.zip
+https://github.com/<OWNER>/<REPO>/releases/download/vX.Y.Z/Ekiple-Android-vX.Y.Z.apk
+https://github.com/<OWNER>/<REPO>/releases/download/vX.Y.Z/SHA256SUMS.txt
+```
+
+`<OWNER>`, `<REPO>` ve `vX.Y.Z` yayımlanan sürümün gerçek değerleriyle değiştirilecek.
+Windows 10/11 x64 için planlanan ZIP, Docker Desktop/WSL2 tabanlı temiz kurulum
+yapar; demo seed'i yüklemez. İlk işletme sahibi, kurucunun açacağı tek kullanımlık
+kurulum bağlantısıyla kendi şirketini oluşturur. Genel Android APK ise kurulum
+QR'ı veya sunucu adresiyle işletmenin kendi sunucusuna bağlanır.
+Bu dağıtım, aşağıdaki mevcut kaynak koddan geliştirme kurulumundan ayrıdır.
+[Self-hosting kılavuzu](docs/self-hosting.md) mevcut sunucu işletimini anlatır.
+
 ## Öne çıkan özellikler
 
 - Şirket sahibinin doğrulanmış e-postasıyla güvenli self-service kayıt ve
@@ -73,6 +115,7 @@ corepack enable
 pnpm install --frozen-lockfile
 pnpm supabase:start
 pnpm db:reset
+pnpm db:verify-clean
 ```
 
 Supabase değerlerini görmek için:
@@ -85,6 +128,8 @@ pnpm exec supabase status -o env
 `apps/web/.env.example` dosyasını `apps/web/.env.local`,
 `apps/mobile/.env.example` dosyasını `apps/mobile/.env.local` olarak kopyalayın.
 Yerel `PUBLISHABLE_KEY` ve `SECRET_KEY` değerlerini ilgili alanlara yazın.
+Web ortamında `DEMO_MODE=false` bırakın. Varsayılan sıfırlama hiçbir şirket,
+kullanıcı veya demo kaydı oluşturmaz; `supabase/demo/seed.sql` yüklenmez.
 `QR_SIGNING_SECRET` ile `INTERNAL_JOB_SECRET` için birbirinden farklı, en az 32
 karakterlik rastgele değerler kullanın. Gerçek secret'ları commit etmeyin.
 
@@ -101,19 +146,6 @@ pnpm dev:mobile
 Yeni bir işletme sahibi `http://127.0.0.1:3000/register` adresinden şirket
 hesabını oluşturabilir. Yerel geliştirmede e-posta doğrulaması kapalıdır;
 yayınlanan ortamda doğrulama ve production SMTP zorunlu tutulmalıdır.
-
-## Sentetik demo hesapları
-
-Tüm hesapların parolası yalnız yerel ve disposable seed için
-`CalisanDemo!2026` değeridir.
-
-| Rol      | E-posta               | Kullanım                                       |
-| -------- | --------------------- | ---------------------------------------------- |
-| Owner    | `owner@demo.local`    | Tüm yönetim paneli                             |
-| Manager  | `manager@demo.local`  | Merkez Şube kapsamı ve çalışan mobil senaryosu |
-| Employee | `employee@demo.local` | Mobil devam ve talep akışları                  |
-
-Bu hesapları veya parolayı yayınlanan bir ortama taşımayın.
 
 ## QR ekranı ve kabul akışı
 

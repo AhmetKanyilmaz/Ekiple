@@ -6,6 +6,12 @@ domain ve mimari kararlarını içerir. Belgeler uygulama geliştirmesine başla
 
 ## Belgeler
 
+- [Canlı Demo ve paylaşılan sentetik ortam](../README.md#canlı-demo) — saatlik
+  sıfırlama, yayın durumu ve temiz kurulumdan farkı
+- [Windows ZIP ve Android APK sürüm bölümü](../README.md#windows-zip-ve-android-apk)
+  — gelecekteki indirme şablonları; henüz yayımlanmış paket yok
+- [Self-hosting ve temiz kurulum](self-hosting.md)
+- [Demo operasyonları](demo-operations.md) — yalnız ayrı demo ortamı için
 - [Ürün gereksinimleri](product-requirements.md)
 - [Mimari](architecture.md)
 - [Domain modeli](domain-model.md)
