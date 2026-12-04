@@ -10,6 +10,7 @@ export type DashboardIconName =
   | "reports"
   | "announcements"
   | "documents"
+  | "installation"
   | "notifications";
 
 export type DashboardNavItem = {
@@ -45,6 +46,13 @@ export function getDashboardNavigation(role: "OWNER" | "MANAGER" | "EMPLOYEE") {
   ];
 
   if (role !== "EMPLOYEE") items.push(...operationalItems);
+  if (role === "OWNER") {
+    items.push({
+      id: "installation",
+      href: "/dashboard/installation",
+      label: "Mobil bağlantı",
+    });
+  }
   items.push({
     id: "notifications",
     href: "/dashboard/notifications",

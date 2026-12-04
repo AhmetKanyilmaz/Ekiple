@@ -84,4 +84,22 @@ describe("dashboard navigation", () => {
       ),
     ).toBe(false);
   });
+
+  it("shows installation connection settings to owners only", () => {
+    expect(getDashboardNavigation("OWNER")).toContainEqual({
+      id: "installation",
+      href: "/dashboard/installation",
+      label: "Mobil bağlantı",
+    });
+    expect(
+      getDashboardNavigation("MANAGER").some(
+        (item) => item.id === "installation",
+      ),
+    ).toBe(false);
+    expect(
+      getDashboardNavigation("EMPLOYEE").some(
+        (item) => item.id === "installation",
+      ),
+    ).toBe(false);
+  });
 });

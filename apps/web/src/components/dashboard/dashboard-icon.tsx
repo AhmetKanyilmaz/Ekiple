@@ -10,6 +10,7 @@ import {
   MapPin,
   QrCode,
   RadioTower,
+  Smartphone,
   UsersRound,
 } from "lucide-react";
 
@@ -27,6 +28,7 @@ const iconMap = {
   reports: ChartNoAxesCombined,
   announcements: Megaphone,
   documents: FileText,
+  installation: Smartphone,
   notifications: Bell,
 } satisfies Record<DashboardIconName, typeof LayoutDashboard>;
 

@@ -7,6 +7,7 @@ export * from "./employee-import";
 export * from "./employee-document";
 export * from "./auth";
 export * from "./leave";
+export * from "./installation";
 export * from "./notification";
 export * from "./organization";
 export * from "./qr";
