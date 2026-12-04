@@ -1,0 +1,73 @@
+name: Public demo reset
+
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-demo-reset
+  cancel-in-progress: false
+
+jobs:
+  reset:
+    name: Reset dedicated public demo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: public-demo
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6.1.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.0.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check workflow and reset sources
+        run: pnpm exec prettier --check .github/workflows scripts/demo
+
+      - name: Run local demo tests
+        run: pnpm demo:test
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Verify installed toolchain
+        shell: bash
+        run: |
+          test "$(node --version)" = "v22.20.0"
+          test "$(pnpm --version)" = "12.5.1"
+          test "$(pnpm exec supabase --version)" = "2.117.0"
+          psql --version
+
+      # Only this step receives the public-demo environment's credentials.
+      # Keep subprocess output suppressed by reset.mjs; never upload dumps.
+      - name: Reset and independently verify demo
+        shell: bash
+        env:
+          DEMO_PROJECT_REF: ${{ secrets.DEMO_PROJECT_REF }}
+          EXPECTED_DEMO_PROJECT_REF: ${{ secrets.EXPECTED_DEMO_PROJECT_REF }}
+          PRODUCTION_PROJECT_REF: ${{ secrets.PRODUCTION_PROJECT_REF }}
+          DEMO_DATABASE_URL: ${{ secrets.DEMO_DATABASE_URL }}
+          DEMO_SUPABASE_URL: ${{ vars.DEMO_SUPABASE_URL }}
+          DEMO_SERVICE_ROLE_KEY: ${{ secrets.DEMO_SERVICE_ROLE_KEY }}
+          DEMO_OWNER_EMAIL: ${{ vars.DEMO_OWNER_EMAIL }}
+          DEMO_OWNER_PASSWORD: ${{ secrets.DEMO_OWNER_PASSWORD }}
+        run: |
+          pnpm demo:reset
+          pnpm demo:verify

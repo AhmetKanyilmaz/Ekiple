@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { parsers } from "prettier/plugins/yaml";
 
 import { readDemoResetConfig } from "./config.mjs";
 import {
@@ -14,6 +15,152 @@ import {
 import { demoEnvironment, processBoundary } from "./test-support.mjs";
 
 const config = readDemoResetConfig(demoEnvironment());
+
+// Project the real YAML AST from the pinned formatter, without a second parser
+// dependency. Reject unsupported YAML constructs instead of ignoring them.
+async function workflow(name) {
+  const source = await readFile(
+    new URL(`../../.github/workflows/${name}`, import.meta.url),
+    "utf8",
+  );
+  function value(node) {
+    if (!node) return null;
+    assert.ok(
+      !node.anchor && !node.tag,
+      "Workflow aliases/tags are not supported",
+    );
+    if (["mapping", "flowMapping"].includes(node.type)) {
+      const entries = node.children.map((item) => item.children.map(value));
+      assert.equal(new Set(entries.map(([key]) => key)).size, entries.length);
+      return Object.fromEntries(entries);
+    }
+    if (["sequence", "flowSequence"].includes(node.type))
+      return node.children.map(value);
+    if (
+      [
+        "mappingKey",
+        "mappingValue",
+        "sequenceItem",
+        "flowSequenceItem",
+        "documentBody",
+      ].includes(node.type)
+    )
+      return value(node.children[0]);
+    if (node.type === "plain") {
+      if (node.value === "false") return false;
+      if (node.value === "true") return true;
+      return node.value;
+    }
+    assert.ok(
+      ["quoteSingle", "quoteDouble", "blockLiteral", "blockFolded"].includes(
+        node.type,
+      ),
+      `Unsupported YAML node ${node.type}`,
+    );
+    return node.value;
+  }
+  const ast = parsers.yaml.parse(source);
+  assert.equal(ast.children.length, 1);
+  return value(
+    ast.children[0].children.find((node) => node.type === "documentBody"),
+  );
+}
+
+test("remote reset is scheduled, serialized, protected, and verified with least privilege", async () => {
+  const reset = await workflow("demo-reset.yml");
+  assert.deepEqual(Object.keys(reset.on).sort(), [
+    "schedule",
+    "workflow_dispatch",
+  ]);
+  assert.deepEqual(reset.on.schedule, [{ cron: "7 * * * *" }]);
+  assert.deepEqual(reset.permissions, { contents: "read" });
+  assert.deepEqual(reset.concurrency, {
+    group: "public-demo-reset",
+    "cancel-in-progress": false,
+  });
+  assert.deepEqual(Object.keys(reset.jobs), ["reset"]);
+  const job = reset.jobs.reset;
+  assert.equal(job.environment, "public-demo");
+  assert.equal(job.permissions, undefined);
+  assert.equal(reset.env, undefined);
+  assert.equal(job.env, undefined);
+  const steps = job.steps;
+  for (const step of steps.filter((step) => step.uses)) {
+    assert.match(step.uses, /@(?:v\d+\.\d+\.\d+|[a-f0-9]{40})$/);
+    assert.doesNotMatch(step.uses, /upload-artifact/);
+  }
+  assert.equal(
+    steps.find((step) => step.uses?.startsWith("actions/checkout@")).with[
+      "persist-credentials"
+    ],
+    false,
+  );
+  assert.equal(
+    steps.find((step) => step.uses?.startsWith("actions/setup-node@")).with[
+      "node-version-file"
+    ],
+    ".node-version",
+  );
+  const install = steps.findIndex(
+    (step) => step.run === "pnpm install --frozen-lockfile",
+  );
+  const tests = steps.findIndex((step) => step.run === "pnpm demo:test");
+  const remote = steps.findIndex((step) =>
+    step.run?.includes("pnpm demo:reset"),
+  );
+  assert.ok(install >= 0 && tests > install && remote > tests);
+  assert.deepEqual(steps[remote].run.trim().split("\n"), [
+    "pnpm demo:reset",
+    "pnpm demo:verify",
+  ]);
+  assert.equal(steps[remote].shell, "bash");
+  assert.deepEqual(steps[remote].env, {
+    DEMO_PROJECT_REF: "${{ secrets.DEMO_PROJECT_REF }}",
+    EXPECTED_DEMO_PROJECT_REF: "${{ secrets.EXPECTED_DEMO_PROJECT_REF }}",
+    PRODUCTION_PROJECT_REF: "${{ secrets.PRODUCTION_PROJECT_REF }}",
+    DEMO_DATABASE_URL: "${{ secrets.DEMO_DATABASE_URL }}",
+    DEMO_SUPABASE_URL: "${{ vars.DEMO_SUPABASE_URL }}",
+    DEMO_SERVICE_ROLE_KEY: "${{ secrets.DEMO_SERVICE_ROLE_KEY }}",
+    DEMO_OWNER_EMAIL: "${{ vars.DEMO_OWNER_EMAIL }}",
+    DEMO_OWNER_PASSWORD: "${{ secrets.DEMO_OWNER_PASSWORD }}",
+  });
+  for (const [index, step] of steps.entries()) {
+    if (index !== remote)
+      assert.doesNotMatch(
+        JSON.stringify(step),
+        /secrets\.|pnpm demo:(reset|verify)/,
+      );
+    assert.equal(step["continue-on-error"], undefined);
+  }
+  const packageJson = JSON.parse(
+    await readFile(new URL("../../package.json", import.meta.url), "utf8"),
+  );
+  assert.equal(packageJson.devDependencies.supabase, "2.117.0");
+  assert.equal(
+    (
+      await readFile(new URL("../../.node-version", import.meta.url), "utf8")
+    ).trim(),
+    "22.20.0",
+  );
+  assert.ok(
+    steps.some((step) =>
+      step.run?.includes('test "$(pnpm exec supabase --version)" = "2.117.0"'),
+    ),
+  );
+});
+
+test("ordinary CI runs demo tests in a job with no remote environment or secrets", async () => {
+  const ci = await workflow("ci.yml");
+  const job = ci.jobs["demo-local"];
+  assert.ok(job, "CI must include the isolated local demo test job");
+  assert.equal(job.environment, undefined);
+  assert.equal(job.env, undefined);
+  assert.doesNotMatch(JSON.stringify(ci), /secrets\.|pnpm demo:(reset|verify)/);
+  assert.ok(
+    job.steps.some((step) => step.run === "pnpm install --frozen-lockfile"),
+  );
+  assert.ok(job.steps.some((step) => step.run === "pnpm demo:test"));
+});
 
 function phases(failure) {
   const calls = [];
