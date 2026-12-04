@@ -13,7 +13,8 @@ import { useEffect, useState } from "react";
 import { Text, TextInput, View } from "react-native";
 
 import { apiRequest } from "../../lib/api";
-import { supabase } from "../../lib/supabase";
+import { getApiOrigin } from "../../lib/installation-config";
+import { getSupabaseClient } from "../../lib/supabase";
 import { PressableSurface } from "../../ui/PressableSurface";
 import { StatusBadge } from "../../ui/StatusBadge";
 import { toneForStatus } from "../../ui/status";
@@ -125,9 +126,16 @@ export function LeaveScreen({ isActive }: { isActive: boolean }) {
       setMessage("Belge en fazla 5 MB olabilir.");
       return;
     }
-    const apiUrl = process.env.EXPO_PUBLIC_API_URL;
-    const { data } = await supabase.auth.getSession();
-    if (!apiUrl || !data.session) {
+    let apiUrl = "";
+    let accessToken: string | null = null;
+    try {
+      apiUrl = getApiOrigin();
+      const { data } = await getSupabaseClient().auth.getSession();
+      accessToken = data.session?.access_token ?? null;
+    } catch {
+      accessToken = null;
+    }
+    if (!accessToken) {
       setMessage("Oturum veya sunucu bağlantısı bulunamadı.");
       return;
     }
@@ -139,7 +147,7 @@ export function LeaveScreen({ isActive }: { isActive: boolean }) {
         `${apiUrl}/api/v1/leaves/${id}/documents`,
         {
           method: "POST",
-          headers: { authorization: `Bearer ${data.session.access_token}` },
+          headers: { authorization: `Bearer ${accessToken}` },
           body: form,
         },
       );

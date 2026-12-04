@@ -5,7 +5,8 @@ import {
   type AuthorizationContext,
 } from "@workforce/contracts";
 
-import { supabase } from "./supabase";
+import { getApiOrigin } from "./installation-config";
+import { getSupabaseClient } from "./supabase";
 
 export class MobileApiError extends Error {
   constructor(
@@ -20,8 +21,8 @@ export async function apiRequest<T>(
   path: string,
   init?: RequestInit,
 ): Promise<T> {
-  const apiUrl = process.env.EXPO_PUBLIC_API_URL;
-  if (!apiUrl) throw new Error("Mobile API environment is not configured.");
+  const apiUrl = getApiOrigin();
+  const supabase = getSupabaseClient();
   const { data } = await supabase.auth.getSession();
   if (!data.session) throw new MobileApiError("AUTH_REQUIRED", 401);
 

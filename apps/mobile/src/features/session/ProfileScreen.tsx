@@ -5,7 +5,8 @@ import {
 import { useState } from "react";
 import { Alert, StyleSheet, Text, View } from "react-native";
 
-import { supabase } from "../../lib/supabase";
+import { clearInstallationConfig } from "../../lib/installation-config";
+import { getSupabaseClient } from "../../lib/supabase";
 import { disablePushNotifications } from "../../lib/push-notifications";
 import { Icon } from "../../ui/Icon";
 import { InfoRow } from "../../ui/InfoRow";
@@ -19,6 +20,7 @@ export function ProfileScreen({
   context,
   employee,
   onDocumentsPress,
+  onResetServerPress,
 }: {
   context: AuthorizationContext;
   employee: {
@@ -28,6 +30,7 @@ export function ProfileScreen({
     status: "ACTIVE" | "INACTIVE";
   } | null;
   onDocumentsPress: () => void;
+  onResetServerPress: () => void;
 }) {
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -47,7 +50,7 @@ export function ProfileScreen({
     }
 
     setPending(true);
-    const { error } = await supabase.auth.updateUser({ password });
+    const { error } = await getSupabaseClient().auth.updateUser({ password });
     setPending(false);
     setMessage(
       error
@@ -71,7 +74,22 @@ export function ProfileScreen({
     ]);
   }
 
-  async function signOutSafely() {
+  function confirmResetServer() {
+    Alert.alert(
+      "Sunucu bağlantısı sıfırlansın mı?",
+      "Oturum kapatılır ve bu cihazdaki sunucu adresi silinir. Yeniden kullanmak için yeni sunucunun QR kodunu okutmanız gerekir.",
+      [
+        { text: "Vazgeç", style: "cancel" },
+        {
+          text: "Bağlantıyı sıfırla",
+          style: "destructive",
+          onPress: () => void signOutSafely(true),
+        },
+      ],
+    );
+  }
+
+  async function signOutSafely(resetServer = false) {
     setPending(true);
     const pushResult = await disablePushNotifications();
     if (pushResult === "failed") {
@@ -81,10 +99,15 @@ export function ProfileScreen({
       );
       return;
     }
-    const { error } = await supabase.auth.signOut();
+    const { error } = await getSupabaseClient().auth.signOut();
     if (error) {
       setPending(false);
       setMessage("Çıkış yapılamadı. Biraz sonra tekrar deneyin.");
+      return;
+    }
+    if (resetServer) {
+      await clearInstallationConfig();
+      onResetServerPress();
     }
   }
 
@@ -204,6 +227,14 @@ export function ProfileScreen({
           <Icon color={colors.danger} name="log-out" size={18} />
           <Text style={ui.dangerButtonText}>Çıkış yap</Text>
         </View>
+      </PressableSurface>
+      <PressableSurface
+        accessibilityLabel="Sunucu bağlantısını sıfırla"
+        disabled={pending}
+        onPress={confirmResetServer}
+        style={ui.secondaryButton}
+      >
+        <Text style={ui.dangerButtonText}>Sunucu bağlantısını sıfırla</Text>
       </PressableSurface>
     </View>
   );

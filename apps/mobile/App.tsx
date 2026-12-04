@@ -1,5 +1,8 @@
 import type { Session } from "@supabase/supabase-js";
-import type { AuthorizationContext } from "@workforce/contracts";
+import type {
+  AuthorizationContext,
+  InstallationManifestV1,
+} from "@workforce/contracts";
 import {
   IBMPlexSans_400Regular,
   IBMPlexSans_500Medium,
@@ -16,9 +19,11 @@ import {
 } from "react-native-safe-area-context";
 
 import { LoginScreen } from "./src/features/auth/LoginScreen";
+import { ConnectionScreen } from "./src/features/connection/ConnectionScreen";
 import { SessionScreen } from "./src/features/session/SessionScreen";
 import { fetchAuthorizationContext } from "./src/lib/api";
-import { supabase } from "./src/lib/supabase";
+import { loadInstallationConfig } from "./src/lib/installation-config";
+import { getSupabaseClient } from "./src/lib/supabase";
 import { colors, fonts } from "./src/ui/tokens";
 
 export default function App() {
@@ -29,11 +34,27 @@ export default function App() {
     IBMPlexSans_700Bold,
   });
   const [isLoading, setIsLoading] = useState(true);
+  const [installation, setInstallation] = useState<
+    InstallationManifestV1 | null | undefined
+  >(undefined);
   const [context, setContext] = useState<AuthorizationContext | null>(null);
   const [sessionError, setSessionError] = useState<string | null>(null);
 
   useEffect(() => {
+    setInstallation(loadInstallationConfig());
+  }, []);
+
+  useEffect(() => {
+    if (installation === undefined) return;
+    if (!installation) {
+      setContext(null);
+      setSessionError(null);
+      setIsLoading(false);
+      return;
+    }
+
     let isMounted = true;
+    setIsLoading(true);
 
     async function applySession(session: Session | null) {
       if (!session) {
@@ -72,6 +93,7 @@ export default function App() {
       }
     }
 
+    const supabase = getSupabaseClient();
     supabase.auth.getSession().then(({ data }) => applySession(data.session));
     const {
       data: { subscription },
@@ -83,16 +105,26 @@ export default function App() {
       isMounted = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [installation]);
 
   if (!fontsLoaded) return <AppLoadingView label="Uygulama hazırlanıyor…" />;
 
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-      {isLoading ? (
+      {installation === undefined || isLoading ? (
         <AppLoadingView label="Oturum doğrulanıyor…" />
+      ) : !installation ? (
+        <ConnectionScreen
+          onConnected={(manifest) => {
+            setIsLoading(true);
+            setInstallation(manifest);
+          }}
+        />
       ) : context ? (
-        <SessionScreen context={context} />
+        <SessionScreen
+          context={context}
+          onResetServer={() => setInstallation(null)}
+        />
       ) : (
         <View style={styles.screen}>
           {sessionError ? (

@@ -17,7 +17,8 @@ import {
   View,
 } from "react-native";
 
-import { supabase } from "../../lib/supabase";
+import { getApiOrigin } from "../../lib/installation-config";
+import { getSupabaseClient } from "../../lib/supabase";
 import { BrandMark } from "../../ui/BrandMark";
 import { PressableSurface } from "../../ui/PressableSurface";
 import { PasswordInput } from "../../ui/PasswordInput";
@@ -67,8 +68,10 @@ export function ActivationScreen({ onCancel }: { onCancel: () => void }) {
       return;
     }
 
-    const apiUrl = process.env.EXPO_PUBLIC_API_URL;
-    if (!apiUrl) {
+    let apiUrl: string;
+    try {
+      apiUrl = getApiOrigin();
+    } catch {
       setMessage("Sunucu bağlantısı yapılandırılmamış.");
       return;
     }
@@ -99,7 +102,7 @@ export function ActivationScreen({ onCancel }: { onCancel: () => void }) {
         return;
       }
 
-      const { error } = await supabase.auth.signInWithPassword({
+      const { error } = await getSupabaseClient().auth.signInWithPassword({
         email: completed.data.email,
         password,
       });

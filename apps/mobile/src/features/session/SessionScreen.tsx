@@ -36,7 +36,13 @@ type EmployeeSummary = {
   status: "ACTIVE" | "INACTIVE";
 };
 
-export function SessionScreen({ context }: { context: AuthorizationContext }) {
+export function SessionScreen({
+  context,
+  onResetServer,
+}: {
+  context: AuthorizationContext;
+  onResetServer: () => void;
+}) {
   const [tab, setTab] = useState<TabId>("home");
   const [announcementId, setAnnouncementId] = useState<string | null>(null);
   const [showDocuments, setShowDocuments] = useState(false);
@@ -108,6 +114,7 @@ export function SessionScreen({ context }: { context: AuthorizationContext }) {
         context={context}
         employee={profileEmployee}
         onDocumentsPress={() => setShowDocuments(true)}
+        onResetServerPress={onResetServer}
       />
     );
   }

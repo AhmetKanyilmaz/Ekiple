@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 
-import { supabase } from "../../lib/supabase";
+import { getSupabaseClient } from "../../lib/supabase";
 import { BrandMark } from "../../ui/BrandMark";
 import { Icon } from "../../ui/Icon";
 import { PressableSurface } from "../../ui/PressableSurface";
@@ -29,7 +29,7 @@ export function LoginScreen() {
     setIsSubmitting(true);
     setErrorMessage(null);
 
-    const { error } = await supabase.auth.signInWithPassword({
+    const { error } = await getSupabaseClient().auth.signInWithPassword({
       email: email.trim(),
       password,
     });
