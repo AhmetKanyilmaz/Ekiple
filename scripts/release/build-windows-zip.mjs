@@ -27,6 +27,7 @@ export const FIXED_RELEASE_FILES = [
   "deploy/windows/Kurulumu Baslat.bat",
   "deploy/windows/Ekiple-Yonetim.ps1",
   "deploy/windows/modules/Ekiple.Install.psm1",
+  "deploy/windows/modules/Ekiple.Migrations.psm1",
   "deploy/windows/modules/Ekiple.Secrets.psm1",
   "deploy/windows/modules/Ekiple.Health.psm1",
   "deploy/windows/modules/Ekiple.Operations.psm1",
