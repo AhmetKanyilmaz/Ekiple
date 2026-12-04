@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import "@fontsource-variable/ibm-plex-sans";
 import "./globals.css";
+import { DemoExperience } from "@/components/demo/demo-banner";
+import { getDemoPolicy } from "@/lib/demo/policy";
 
 export const metadata: Metadata = {
   title: "Ekiple | Ekip ve çalışma yönetimi",
@@ -20,7 +22,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           }}
         />
       </head>
-      <body className="font-sans antialiased">{children}</body>
+      <body className="font-sans antialiased">
+        <DemoExperience enabled={getDemoPolicy().enabled}>
+          {children}
+        </DemoExperience>
+      </body>
     </html>
   );
 }
