@@ -56,7 +56,37 @@ export async function reconcileDemoAuth(config, client) {
         if (error) throw new Error();
       }
     }
-    const existing = new Set(users.map((user) => user.id));
+    const existing = new Map(users.map((user) => [user.id, user]));
+    const finalEmails = new Set(fixtures.map((fixture) => fixture.email));
+    const occupiedEmails = new Set(
+      users.map((user) => user.email?.toLowerCase()),
+    );
+    // Release final addresses held by the wrong fixed user before restoring any
+    // fixture. This breaks swaps/cycles without touching credentials. A retry
+    // skips users already staged, since their temporary email is not a final one.
+    for (const fixture of fixtures) {
+      const email = existing.get(fixture.id)?.email?.toLowerCase();
+      if (!finalEmails.has(email) || email === fixture.email) continue;
+      let suffix = 0;
+      let temporaryEmail;
+      do {
+        temporaryEmail = `reset-${fixture.id}${suffix ? `-${suffix}` : ""}@workforce-demo.invalid`;
+        suffix++;
+      } while (occupiedEmails.has(temporaryEmail));
+      occupiedEmails.add(temporaryEmail);
+      const { data, error } = await admin.updateUserById(fixture.id, {
+        email: temporaryEmail,
+        email_confirm: true,
+      });
+      if (
+        error ||
+        data?.user?.id !== fixture.id ||
+        data.user.email !== temporaryEmail ||
+        data.user.app_metadata?.demo_managed !== true ||
+        data.user.app_metadata?.demo_organization_id !== organizationId
+      )
+        throw new Error();
+    }
     for (const fixture of fixtures) {
       const attributes = {
         email: fixture.email,

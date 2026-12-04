@@ -10,12 +10,22 @@ const organizationId = "d3000000-0000-4000-8000-000000000001";
 const ownerId = "d3000000-0000-4000-8000-000000001001";
 const managed = { demo_managed: true, demo_organization_id: organizationId };
 
-function authBoundary(initial = [], { failure, wrongId = false } = {}) {
+function authBoundary(
+  initial = [],
+  { failure, wrongId = false, failUpdateAt } = {},
+) {
   const users = new Map(
     initial.map((user) => [user.id, structuredClone(user)]),
   );
   const mutations = [];
   const pages = [];
+  let updateAttempts = 0;
+  const emailConflict = (id, email) =>
+    email &&
+    [...users.values()].some(
+      (user) =>
+        user.id !== id && user.email?.toLowerCase() === email.toLowerCase(),
+    );
   const result = (method, user) => {
     if (failure === method)
       return { data: { user: null }, error: new Error(config.ownerPassword) };
@@ -42,6 +52,11 @@ function authBoundary(initial = [], { failure, wrongId = false } = {}) {
     },
     async createUser(attributes) {
       mutations.push(["create", attributes]);
+      if (emailConflict(attributes.id, attributes.email))
+        return {
+          data: { user: null },
+          error: new Error("Email already exists"),
+        };
       const user = {
         ...attributes,
         id: wrongId ? "wrong-id" : attributes.id,
@@ -53,6 +68,15 @@ function authBoundary(initial = [], { failure, wrongId = false } = {}) {
     },
     async updateUserById(id, attributes) {
       mutations.push(["update", id, attributes]);
+      updateAttempts++;
+      if (
+        updateAttempts === failUpdateAt ||
+        emailConflict(id, attributes.email)
+      )
+        return {
+          data: { user: null },
+          error: new Error("Update failed or email already exists"),
+        };
       const user = { ...users.get(id), ...attributes, id };
       if (!failure) users.set(id, user);
       return result("update", user);
@@ -113,6 +137,150 @@ test("restores managed users and removes extra managed users, with identical res
   assert.deepEqual([...fake.users.values()], baseline);
 });
 
+test("restores fixed-user email conflicts, swaps, and cycles before final credential updates", async () => {
+  const person2 = "d3000000-0000-4000-8000-000000001002";
+  const person3 = "d3000000-0000-4000-8000-000000001003";
+  for (const initial of [
+    [
+      { id: person2, email: "changed@workforce-demo.invalid" },
+      { id: person3, email: "person-2@workforce-demo.invalid" },
+    ],
+    [
+      { id: person2, email: "person-3@workforce-demo.invalid" },
+      { id: person3, email: "person-2@workforce-demo.invalid" },
+    ],
+    [
+      { id: ownerId, email: "person-2@workforce-demo.invalid" },
+      { id: person2, email: "person-3@workforce-demo.invalid" },
+      { id: person3, email: "owner@workforce-demo.invalid" },
+    ],
+  ]) {
+    const fake = authBoundary(
+      initial.map((user) => ({
+        ...user,
+        app_metadata: managed,
+        password: "unchanged-until-final",
+      })),
+    );
+    await reconcileDemoAuth(config, fake.client);
+    assert.equal(fake.users.get(ownerId).email, "owner@workforce-demo.invalid");
+    assert.equal(
+      fake.users.get(person2).email,
+      "person-2@workforce-demo.invalid",
+    );
+    assert.equal(
+      fake.users.get(person3).email,
+      "person-3@workforce-demo.invalid",
+    );
+    const staging = fake.mutations.filter(
+      ([method, , attrs]) =>
+        method === "update" && !Object.hasOwn(attrs, "password"),
+    );
+    assert.ok(staging.length > 0);
+    const temporary = new Set(staging.map(([, , attrs]) => attrs.email));
+    assert.equal(temporary.size, staging.length);
+    for (const [, id, attrs] of staging) {
+      assert.ok(initial.some((user) => user.id === id));
+      assert.deepEqual(Object.keys(attrs).sort(), ["email", "email_confirm"]);
+      assert.match(attrs.email, /@workforce-demo\.invalid$/);
+      assert.equal(
+        [
+          "owner@workforce-demo.invalid",
+          "person-2@workforce-demo.invalid",
+          "person-3@workforce-demo.invalid",
+        ].includes(attrs.email),
+        false,
+      );
+    }
+    const baseline = structuredClone([...fake.users.values()]);
+    await reconcileDemoAuth(config, fake.client);
+    assert.deepEqual([...fake.users.values()], baseline);
+  }
+});
+
+test("retries after partial email staging without changing credentials in the staging phase", async () => {
+  const person2 = "d3000000-0000-4000-8000-000000001002";
+  const person3 = "d3000000-0000-4000-8000-000000001003";
+  const initial = [
+    {
+      id: person2,
+      email: "person-3@workforce-demo.invalid",
+      app_metadata: managed,
+      password: "old-person2",
+    },
+    {
+      id: person3,
+      email: "person-2@workforce-demo.invalid",
+      app_metadata: managed,
+      password: "old-person3",
+    },
+  ];
+  const fake = authBoundary(initial, { failUpdateAt: 2 });
+  await assert.rejects(reconcileDemoAuth(config, fake.client), /Auth/);
+  assert.equal(fake.users.size, 2);
+  assert.equal(
+    fake.users.get(person2).email,
+    `reset-${person2}@workforce-demo.invalid`,
+  );
+  assert.equal(fake.users.get(person2).password, "old-person2");
+  assert.deepEqual(fake.users.get(person2).app_metadata, managed);
+  assert.deepEqual(fake.users.get(person3), initial[1]);
+  await reconcileDemoAuth(config, fake.client);
+  assert.equal(fake.users.size, 11);
+  assert.equal(
+    fake.users.get(person2).email,
+    "person-2@workforce-demo.invalid",
+  );
+  assert.equal(
+    fake.users.get(person3).email,
+    "person-3@workforce-demo.invalid",
+  );
+  assert.notEqual(fake.users.get(person2).password, "old-person2");
+});
+
+test("chooses deterministic unused staging addresses when another fixed user owns the base address", async () => {
+  const person2 = "d3000000-0000-4000-8000-000000001002";
+  const person3 = "d3000000-0000-4000-8000-000000001003";
+  const person4 = "d3000000-0000-4000-8000-000000001004";
+  const initial = [
+    {
+      id: person2,
+      email: "person-3@workforce-demo.invalid",
+      app_metadata: managed,
+    },
+    {
+      id: person3,
+      email: "person-2@workforce-demo.invalid",
+      app_metadata: managed,
+    },
+    {
+      id: person4,
+      email: `reset-${person2}@workforce-demo.invalid`,
+      app_metadata: managed,
+    },
+  ];
+  const stagingRuns = [];
+  for (let i = 0; i < 2; i++) {
+    const fake = authBoundary(initial);
+    await reconcileDemoAuth(config, fake.client);
+    stagingRuns.push(
+      fake.mutations.filter(
+        ([method, , attrs]) =>
+          method === "update" && !Object.hasOwn(attrs, "password"),
+      ),
+    );
+    assert.equal(
+      fake.users.get(person4).email,
+      "person-4@workforce-demo.invalid",
+    );
+  }
+  assert.deepEqual(stagingRuns[0], stagingRuns[1]);
+  assert.equal(
+    stagingRuns[0][0][2].email,
+    `reset-${person2}-1@workforce-demo.invalid`,
+  );
+});
+
 test("scans every Auth page before making changes and preserves unrelated users", async () => {
   const initial = Array.from({ length: 100 }, (_, i) => ({
     id: `extra-${i}`,
@@ -142,6 +310,16 @@ test("fails closed for reserved untagged IDs and another organization's markers"
   ]) {
     const fake = authBoundary([
       { id: ownerId, email: config.ownerEmail, app_metadata },
+      {
+        id: "d3000000-0000-4000-8000-000000001002",
+        email: "person-3@workforce-demo.invalid",
+        app_metadata: managed,
+      },
+      {
+        id: "d3000000-0000-4000-8000-000000001003",
+        email: "person-2@workforce-demo.invalid",
+        app_metadata: managed,
+      },
     ]);
     await assert.rejects(reconcileDemoAuth(config, fake.client));
     assert.equal(fake.mutations.length, 0);
