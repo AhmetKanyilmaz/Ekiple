@@ -95,7 +95,7 @@ describe("demo server boundaries", () => {
     expect(requestClient).not.toHaveBeenCalled();
   });
 
-  it("preserves normal bootstrap", async () => {
+  it("closes normal company bootstrap outside the installation setup link", async () => {
     vi.stubEnv("DEMO_MODE", "false");
     const response = await bootstrap(
       new Request("https://demo.example.com/api/v1/organizations/bootstrap", {
@@ -104,8 +104,9 @@ describe("demo server boundaries", () => {
         body: JSON.stringify({ organizationName: "New Company" }),
       }),
     );
-    expect(response.status).toBe(201);
-    expect((await response.json()).data.organizationId).toBe("new-org");
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("REGISTRATION_DISABLED");
+    expect(requestClient).not.toHaveBeenCalled();
   });
 
   it("never sends invite email in demo mode", async () => {

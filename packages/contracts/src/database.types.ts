@@ -2034,6 +2034,14 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      complete_initial_owner: {
+        Args: {
+          p_digest: string;
+          p_organization_name: string;
+          p_user_id: string;
+        };
+        Returns: string;
+      };
       adjust_leave_balance: {
         Args: {
           p_amount_days: number;
@@ -2185,6 +2193,10 @@ export type Database = {
         Returns: string;
       };
       create_owner_organization: { Args: { p_name: string }; Returns: string };
+      issue_installation_token: {
+        Args: { p_digest: string; p_expires_at: string; p_purpose: string };
+        Returns: string;
+      };
       create_qr_entry_point: {
         Args: { p_branch_id: string; p_name: string };
         Returns: string;
@@ -2407,6 +2419,10 @@ export type Database = {
       withdraw_announcement: {
         Args: { p_announcement_id: string; p_reason: string };
         Returns: undefined;
+      };
+      validate_installation_token: {
+        Args: { p_digest: string };
+        Returns: string;
       };
     };
     Enums: {

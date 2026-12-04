@@ -1,14 +1,11 @@
 import { notFound, redirect } from "next/navigation";
+import Link from "next/link";
 
 import { AuthShell } from "@/components/auth/auth-shell";
 import { createClient } from "@/lib/supabase/server";
 import { getDemoPolicy } from "@/lib/demo/policy";
 
-import { RegisterForm } from "./register-form";
-
-export default async function RegisterPage({
-  searchParams,
-}: PageProps<"/register">) {
+export default async function RegisterPage() {
   if (getDemoPolicy().enabled) notFound();
   const supabase = await createClient();
   const {
@@ -17,16 +14,22 @@ export default async function RegisterPage({
 
   if (user) redirect("/onboarding");
 
-  const params = await searchParams;
-
   return (
     <AuthShell
-      context="Şirketinizi birkaç adımda çalışmaya hazır hale getirin."
-      description="Kendi e-posta adresinizle işletme sahibi hesabınızı açın."
-      title="Şirket hesabı oluşturun"
-      wide
+      context="Ekiple işletme alanınız güvenli kurulumla başlar."
+      description="Yeni şirketler yalnızca yerel kurulum sırasında oluşturulabilir."
+      title="Açık kayıt kapalı"
     >
-      <RegisterForm confirmationError={params.error === "confirmation"} />
+      <div className="mt-8 space-y-4">
+        <p className="text-sm leading-6 text-slate-600">
+          Şirketinizin ilk yönetici hesabı, kurulum bilgisayarında oluşturulan
+          süreli ve tek kullanımlık bağlantıyla açılır. Bu sayfadan yeni şirket
+          veya yönetici hesabı oluşturulamaz.
+        </p>
+        <Link className="primary-button block w-full text-center" href="/login">
+          Giriş sayfasına dön
+        </Link>
+      </div>
     </AuthShell>
   );
 }

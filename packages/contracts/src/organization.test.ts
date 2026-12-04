@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   createOwnerOrganizationSchema,
+  installationBootstrapSchema,
   ownerSignUpSchema,
 } from "./organization";
 
@@ -45,6 +46,43 @@ describe("owner organization registration contracts", () => {
         role: "OWNER",
         organizationId: "00000000-0000-4000-8000-000000000001",
         userId: "00000000-0000-4000-8000-000000000002",
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("installation bootstrap contract", () => {
+  const validInput = {
+    token: "a".repeat(43),
+    organizationName: "Example Cafe",
+    fullName: "Owner Name",
+    email: " OWNER@EXAMPLE.COM ",
+    password: "StrongPass!2026",
+    passwordConfirmation: "StrongPass!2026",
+  };
+
+  it("normalizes the email and accepts a 32-byte base64url token", () => {
+    expect(installationBootstrapSchema.parse(validInput)).toMatchObject({
+      token: "a".repeat(43),
+      email: "owner@example.com",
+    });
+  });
+
+  it("rejects mismatched passwords, malformed tokens, and extra fields", () => {
+    expect(
+      installationBootstrapSchema.safeParse({
+        ...validInput,
+        passwordConfirmation: "Different!2026",
+      }).success,
+    ).toBe(false);
+    expect(
+      installationBootstrapSchema.safeParse({ ...validInput, token: "short" })
+        .success,
+    ).toBe(false);
+    expect(
+      installationBootstrapSchema.safeParse({
+        ...validInput,
+        organizationId: "00000000-0000-4000-8000-000000000001",
       }).success,
     ).toBe(false);
   });

@@ -3,11 +3,7 @@ import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { createClient } from "@/lib/supabase/server";
 
-import { OrganizationSetup } from "./organization-setup";
-
-export default async function OnboardingPage({
-  searchParams,
-}: PageProps<"/onboarding">) {
+export default async function OnboardingPage() {
   const supabase = await createClient();
   const {
     data: { user },
@@ -24,22 +20,18 @@ export default async function OnboardingPage({
 
   if (activeMembership) redirect("/dashboard");
 
-  const params = await searchParams;
-  const pendingName =
-    typeof user.user_metadata.pending_organization_name === "string"
-      ? user.user_metadata.pending_organization_name
-      : "";
-
   return (
     <AuthShell
-      context="İşletmenizin güvenli çalışma alanını hazırlayın."
-      description="Bu işlem sizi şirket hesabının sahibi yapar. Yetki, doğrulanmış oturumunuzdan belirlenir."
-      title="Çalışma alanınızı hazırlayın"
+      context="Ekiple işletme alanınız güvenli kurulumla başlar."
+      description="Yeni şirket hesabı yalnızca yerel kurulum bağlantısıyla oluşturulabilir."
+      title="Kurulum bağlantısı gerekiyor"
     >
-      <OrganizationSetup
-        autoStart={params.create === "1"}
-        defaultOrganizationName={pendingName}
-      />
+      <p className="mt-7 text-sm leading-6 text-slate-600">
+        İlk yönetici hesabınızı oluşturmak için kurulum bilgisayarında üretilen
+        süreli bağlantıyı açın. Bu oturumda şirket oluşturma devre dışıdır.
+        Kurulum bağlantısı elinizde değilse kurulumu yöneten kişiden yeni bir
+        bağlantı isteyin.
+      </p>
     </AuthShell>
   );
 }
