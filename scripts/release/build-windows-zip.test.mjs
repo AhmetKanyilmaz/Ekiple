@@ -140,3 +140,56 @@ test("ZIP builder rejects invalid versions and missing appliance files", async (
     await rm(output, { recursive: true, force: true });
   }
 });
+
+test("ZIP builder rejects database credentials and common release tokens", async () => {
+  const root = await fixture();
+  const output = await mkdtemp(path.join(os.tmpdir(), "ekiple-release-out-"));
+  try {
+    const target = path.join(root, "deploy/windows/env.template");
+    await writeFile(
+      target,
+      "DATABASE_URL=postgresql://admin:actual-password-123@db.example/app\n",
+    );
+    await assert.rejects(
+      () =>
+        buildWindowsZip({
+          root,
+          outputDirectory: output,
+          version: "v1.2.3",
+          imageDigest,
+        }),
+      /secret-like content/i,
+    );
+    await writeFile(
+      target,
+      "QR_SIGNING_SECRET=production-signing-secret-value\n",
+    );
+    await assert.rejects(
+      () =>
+        buildWindowsZip({
+          root,
+          outputDirectory: output,
+          version: "v1.2.3",
+          imageDigest,
+        }),
+      /secret-like content/i,
+    );
+    await writeFile(
+      target,
+      "GITHUB_TOKEN=ghp_abcdefghijklmnopqrstuvwxyz0123456789ABCDEF\n",
+    );
+    await assert.rejects(
+      () =>
+        buildWindowsZip({
+          root,
+          outputDirectory: output,
+          version: "v1.2.3",
+          imageDigest,
+        }),
+      /secret-like content/i,
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await rm(output, { recursive: true, force: true });
+  }
+});

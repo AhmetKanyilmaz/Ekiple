@@ -76,6 +76,29 @@ test("APK verification accepts matching package, version, and protected fingerpr
   );
 });
 
+test("APK verification rejects multiple signer certificates", async () => {
+  await assert.rejects(
+    () =>
+      verifyApk({
+        path: "release.apk",
+        expectedPackage: "com.ekiple.app",
+        expectedVersion: "1.2.3",
+        expectedCertificateSha256: "A1".repeat(32),
+        execFile: async (command) =>
+          command === "aapt"
+            ? {
+                stdout: "package: name='com.ekiple.app' versionName='1.2.3'",
+                stderr: "",
+              }
+            : {
+                stdout: `Signer #1 certificate SHA-256 digest: ${"A1".repeat(32)}\nSigner #2 certificate SHA-256 digest: ${"A1".repeat(32)}`,
+                stderr: "",
+              },
+      }),
+    /exactly one signer/i,
+  );
+});
+
 test("APK verification rejects package, version, fingerprint mismatch, or unsigned output", async () => {
   const apk = {
     path: "release.apk",

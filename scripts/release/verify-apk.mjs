@@ -40,13 +40,17 @@ export async function verifyApk({
     "--print-certs",
     path,
   ]);
-  const fingerprintMatch = signature.match(
-    /Signer #1 certificate SHA-256 digest:\s*([0-9a-f:]+)/i,
-  );
+  const signerFingerprints = [
+    ...signature.matchAll(
+      /Signer #\d+ certificate SHA-256 digest:\s*([0-9a-f:]+)/gi,
+    ),
+  ];
   const normalize = (value) => value.replaceAll(":", "").toLowerCase();
-  if (!fingerprintMatch)
+  if (signerFingerprints.length !== 1)
+    throw new Error("APK must have exactly one signer certificate.");
+  if (!signerFingerprints[0])
     throw new Error("APK is unsigned or has no readable signer certificate.");
-  if (normalize(fingerprintMatch[1]) !== normalize(expectedFingerprint)) {
+  if (normalize(signerFingerprints[0][1]) !== normalize(expectedFingerprint)) {
     throw new Error(
       "APK signing certificate does not match protected release metadata.",
     );
