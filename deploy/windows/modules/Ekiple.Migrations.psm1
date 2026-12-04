@@ -65,4 +65,50 @@ COMMIT;
     return $template.Replace('__VERSION__', $version).Replace('__HASH__', $hash).Replace('__SQL__', $sql)
 }
 
-Export-ModuleMember -Function Get-EkipleMigrationFiles, Get-EkipleMigrationScript
+function Invoke-EkipleMigrations {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $Directory,
+        [Parameter(Mandatory = $true)][string] $Container,
+        [string] $Database = 'postgres'
+    )
+    if ($Container -cnotmatch '^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$') { throw 'Invalid Docker container name.' }
+    if ($Database -cnotmatch '^[A-Za-z_][A-Za-z0-9_]{0,62}$') { throw 'Invalid database name.' }
+    $files = @(Get-EkipleMigrationFiles -Directory $Directory)
+    # Validate every input before making the first database change.
+    $scripts = @($files | ForEach-Object { Get-EkipleMigrationScript -Path $_.FullName })
+    $docker = (Get-Command docker.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    for ($index = 0; $index -lt $files.Count; $index++) {
+        $start = New-Object Diagnostics.ProcessStartInfo
+        $start.FileName = $docker
+        $start.Arguments = "exec -i $Container psql -X -U postgres -d $Database"
+        $start.UseShellExecute = $false
+        $start.CreateNoWindow = $true
+        $start.RedirectStandardInput = $true
+        $start.RedirectStandardOutput = $true
+        $start.RedirectStandardError = $true
+        $process = New-Object Diagnostics.Process
+        $process.StartInfo = $start
+        try {
+            if (-not $process.Start()) { throw 'Could not start Docker.' }
+            $stdout = $process.StandardOutput.ReadToEndAsync()
+            $stderr = $process.StandardError.ReadToEndAsync()
+            $bytes = [Text.UTF8Encoding]::new($false).GetBytes($scripts[$index])
+            $process.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+            $process.StandardInput.Close()
+            if (-not $process.WaitForExit(600000)) {
+                $process.Kill()
+                throw "Timed out applying migration $($files[$index].Name)."
+            }
+            if ($process.ExitCode -ne 0) {
+                $detail = $stderr.GetAwaiter().GetResult()
+                throw "Migration $($files[$index].Name) failed: $detail"
+            }
+            $null = $stdout.GetAwaiter().GetResult()
+            $null = $stderr.GetAwaiter().GetResult()
+        }
+        finally { $process.Dispose() }
+    }
+}
+
+Export-ModuleMember -Function Get-EkipleMigrationFiles, Get-EkipleMigrationScript, Invoke-EkipleMigrations

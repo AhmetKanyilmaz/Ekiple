@@ -35,4 +35,9 @@ Describe 'Migration scripts' {
         [IO.File]::WriteAllText((Join-Path $dir '20260921173044_duplicate.sql'), 'select 3;')
         { Get-EkipleMigrationFiles -Directory $dir } | Should Throw
     }
+
+    It 'rejects unsafe container names before invoking Docker' {
+        Get-Command Invoke-EkipleMigrations -ErrorAction Stop | Should Not BeNullOrEmpty
+        { Invoke-EkipleMigrations -Directory $TestDrive -Container 'db;malicious' } | Should Throw
+    }
 }
