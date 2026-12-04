@@ -1,5 +1,7 @@
 import { execFile as execFileCallback } from "node:child_process";
 import { promisify } from "node:util";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const execFileDefault = promisify(execFileCallback);
 
@@ -49,4 +51,24 @@ export async function verifyApk({
       "APK signing certificate does not match protected release metadata.",
     );
   }
+}
+
+if (
+  process.argv[1] &&
+  fileURLToPath(import.meta.url) === path.resolve(process.argv[1])
+) {
+  const option = (name) => {
+    const index = process.argv.indexOf(name);
+    return index < 0 ? undefined : process.argv[index + 1];
+  };
+  const apkPath = option("--path");
+  const releaseVersion = option("--version") ?? process.env.RELEASE_VERSION;
+  await verifyApk({
+    path: apkPath,
+    expectedPackage: option("--package") ?? "com.ekiple.app",
+    expectedVersion: releaseVersion?.replace(/^v/, ""),
+  });
+  process.stdout.write(
+    "APK package, version, and signing certificate verified.\n",
+  );
 }
