@@ -1,19 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { assertLocalDemoE2ETarget } from "../scripts/demo/e2e-target.mjs";
 
 // Set DEMO_E2E=true and DEMO_E2E_DISPOSABLE=true only for a local seeded demo.
 // Pass the app's NEXT_PUBLIC_SUPABASE_URL (and SUPABASE_SERVER_URL if used).
+// Run pnpm e2e:demo: this owns a fresh localhost:3106 Next server and refuses reuse.
 // Reset that local database before/after this suite using the demo seed workflow.
 // Never invoke demo:reset here: that command is intentionally remote-only.
 test.describe("demo mode", () => {
-  test.beforeEach(async ({ baseURL, request }) => {
+  test.beforeEach(async ({ baseURL, request }, testInfo) => {
     test.skip(
       process.env.DEMO_E2E !== "true",
       "Requires an explicitly configured disposable local demo (DEMO_E2E=true).",
     );
     // Must run before even the status preflight: localhost web alone is unsafe.
-    assertLocalDemoE2ETarget(baseURL, process.env);
+    const { assertFreshDemoE2EServer } =
+      await import("../scripts/demo/e2e-server.mjs");
+    assertFreshDemoE2EServer(baseURL, testInfo.config.webServer, process.env);
     const status = await request.get("/api/v1/demo/status");
     expect(status.ok()).toBe(true);
     expect(await status.json()).toMatchObject({ enabled: true, shared: true });

@@ -30,10 +30,11 @@
     "lint": "pnpm -r --if-present lint",
     "test": "pnpm -r --if-present test",
     "e2e": "node scripts/run-e2e.mjs",
+    "e2e:demo": "playwright test --config playwright.demo.config.mjs",
     "e2e:ui": "node scripts/run-e2e.mjs --ui",
     "screenshots": "node scripts/capture-screenshots.mjs",
-    "format": "prettier --write package.json pnpm-workspace.yaml .github apps packages e2e scripts deploy README.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md docs/self-hosting.md playwright.config.ts",
-    "format:check": "prettier --check package.json pnpm-workspace.yaml .github apps packages e2e scripts deploy README.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md docs/self-hosting.md playwright.config.ts",
+    "format": "prettier --write package.json pnpm-workspace.yaml .github apps packages e2e scripts deploy README.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md docs/self-hosting.md playwright.config.ts playwright.demo.config.mjs",
+    "format:check": "prettier --check package.json pnpm-workspace.yaml .github apps packages e2e scripts deploy README.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md docs/self-hosting.md playwright.config.ts playwright.demo.config.mjs",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "devDependencies": {
