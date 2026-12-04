@@ -1,13 +1,13 @@
 import { createBrowserClient } from "@supabase/ssr";
 import type { Database } from "@workforce/contracts";
 
-import { getPublicEnvironment } from "@/lib/env/public";
+import { getBrowserSupabaseConfig } from "@/lib/env/runtime-config";
 
 export function createClient() {
-  const environment = getPublicEnvironment();
+  const environment = getBrowserSupabaseConfig();
 
   return createBrowserClient<Database>(
-    environment.NEXT_PUBLIC_SUPABASE_URL,
-    environment.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    environment.supabaseOrigin,
+    environment.publishableKey,
   );
 }

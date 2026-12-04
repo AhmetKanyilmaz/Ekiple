@@ -11,10 +11,6 @@ COPY packages/config/package.json packages/config/package.json
 RUN pnpm install --filter @workforce/web... --frozen-lockfile
 
 FROM dependencies AS builder
-ARG NEXT_PUBLIC_SUPABASE_URL
-ARG NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL
-ENV NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 COPY . .
 RUN cd apps/web && ./node_modules/.bin/next build
 

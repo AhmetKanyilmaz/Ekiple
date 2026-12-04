@@ -3,7 +3,7 @@ import type { Database } from "@workforce/contracts";
 import type { User } from "@supabase/supabase-js";
 
 import { ApiProblem } from "@/lib/api/problem";
-import { getPublicEnvironment } from "@/lib/env/public";
+import { getServerSupabaseConfig } from "@/lib/env/runtime-config";
 import { createClient as createServerClient } from "@/lib/supabase/server";
 
 const bearerTokenPattern = /^Bearer\s+(.+)$/i;
@@ -14,10 +14,10 @@ export async function createAuthenticatedRequestClient(request?: Request) {
 
   if (bearerMatch) {
     const accessToken = bearerMatch[1];
-    const environment = getPublicEnvironment();
+    const environment = getServerSupabaseConfig();
     const supabase = createClient<Database>(
-      environment.NEXT_PUBLIC_SUPABASE_URL,
-      environment.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+      environment.internalUrl,
+      environment.publishableKey,
       {
         auth: {
           autoRefreshToken: false,

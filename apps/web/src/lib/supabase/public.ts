@@ -1,13 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@workforce/contracts";
 
-import { getPublicEnvironment } from "@/lib/env/public";
+import { getServerSupabaseConfig } from "@/lib/env/runtime-config";
 
 export function createPublicClient() {
-  const environment = getPublicEnvironment();
+  const environment = getServerSupabaseConfig();
   return createClient<Database>(
-    environment.NEXT_PUBLIC_SUPABASE_URL,
-    environment.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    environment.internalUrl,
+    environment.publishableKey,
     {
       auth: {
         autoRefreshToken: false,

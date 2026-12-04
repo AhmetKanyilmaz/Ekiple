@@ -2,15 +2,15 @@ import { createServerClient } from "@supabase/ssr";
 import type { Database } from "@workforce/contracts";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { getPublicEnvironment } from "@/lib/env/public";
+import { getServerSupabaseConfig } from "@/lib/env/runtime-config";
 
 export async function updateSession(request: NextRequest) {
-  const environment = getPublicEnvironment();
+  const environment = getServerSupabaseConfig();
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient<Database>(
-    environment.NEXT_PUBLIC_SUPABASE_URL,
-    environment.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    environment.internalUrl,
+    environment.publishableKey,
     {
       cookies: {
         getAll() {

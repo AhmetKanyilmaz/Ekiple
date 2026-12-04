@@ -1,7 +1,7 @@
 import "server-only";
 
 import { ApiProblem } from "../api/problem";
-import { getPublicEnvironment } from "../env/public";
+import { getServerSupabaseConfig } from "../env/runtime-config";
 import { getDemoEnvironment } from "../env/server";
 
 /** Admin signs against the upstream; downloads must use the public gateway. */
@@ -14,7 +14,7 @@ export function publicStorageUrl(signedUrl: string): string {
   ) {
     throw new ApiProblem("INTERNAL_ERROR", 500);
   }
-  const gateway = new URL(getPublicEnvironment().NEXT_PUBLIC_SUPABASE_URL);
+  const gateway = new URL(getServerSupabaseConfig().publicUrl);
   gateway.pathname = signed.pathname;
   gateway.search = signed.search;
   return gateway.toString();

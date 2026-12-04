@@ -1,9 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/env/public", () => ({
-  getPublicEnvironment: () => ({
-    NEXT_PUBLIC_SUPABASE_URL: "https://demo-api.example.com",
+vi.mock("@/lib/env/runtime-config", () => ({
+  getServerSupabaseConfig: () => ({
+    appUrl: "https://demo.example.com",
+    internalUrl: "https://demo-api.example.com",
+    publicUrl: "https://demo-api.example.com",
+    publishableKey: "sb_publishable_test",
+    secretKey: "sb_secret_server_test",
   }),
 }));
 
