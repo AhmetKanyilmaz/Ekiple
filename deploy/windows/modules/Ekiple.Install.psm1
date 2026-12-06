@@ -1,5 +1,40 @@
 Set-StrictMode -Version Latest
 
+function Initialize-EkipleLanFiles {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $InstallDirectory,
+        [Parameter(Mandatory = $true)][string] $DataDirectory,
+        [Parameter(Mandatory = $true)][string] $HostAddress,
+        [Parameter(Mandatory = $true)][string] $Image,
+        [Parameter(Mandatory = $true)][guid] $InstallationId,
+        [Parameter(Mandatory = $true)][string] $InstallationName,
+        [Parameter(Mandatory = $true)][string] $Version,
+        [ValidateRange(1,65535)][int] $WebPort = 3000,
+        [ValidateRange(1,65535)][int] $ApiPort = 8000
+    )
+    $installRoot = [IO.Path]::GetFullPath($InstallDirectory)
+    $dataRoot = [IO.Path]::GetFullPath($DataDirectory)
+    if (-not [IO.Directory]::Exists($installRoot) -or -not [IO.Directory]::Exists($dataRoot) -or
+        $installRoot -eq [IO.Path]::GetPathRoot($installRoot)) { throw 'Existing non-root installation and data directories are required.' }
+    $config = New-EkipleLanConfig -DataDirectory $dataRoot -HostAddress $HostAddress -Image $Image -InstallationId $InstallationId -InstallationName $InstallationName -Version $Version -WebPort $WebPort -ApiPort $ApiPort
+    Invoke-EkipleBasicPreflight -DataDirectory $dataRoot
+    Import-Module (Join-Path $PSScriptRoot 'Ekiple.Secrets.psm1') -ErrorAction Stop
+    $configPath = Join-Path $installRoot 'installation.env'
+    $secretPath = Join-Path $installRoot 'secrets.env'
+    $actions = [ordered]@{
+        prerequisites = { }
+        configuration = { Write-EkipleLanConfig -Path $configPath -Config $config }
+        secrets = { New-EkipleSecrets -Path $secretPath }
+    }
+    $required = @{ configuration = $configPath; secrets = $secretPath }
+    $validators = @{
+        configuration = { Write-EkipleLanConfig -Path $configPath -Config $config -ValidateExisting }
+        secrets = { Test-EkipleExistingSecrets -Path $secretPath }
+    }
+    Invoke-EkipleInstallPlan -StatePath (Join-Path $installRoot 'install-state.json') -LockPath (Join-Path $installRoot 'install.lock') -Actions $actions -RequiredFiles $required -FileValidators $validators
+}
+
 function Invoke-EkipleBasicPreflight {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string] $DataDirectory)
@@ -60,7 +95,8 @@ function Write-EkipleLanConfig {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)][string] $Path,
-        [Parameter(Mandatory = $true)][System.Collections.IDictionary] $Config
+        [Parameter(Mandatory = $true)][System.Collections.IDictionary] $Config,
+        [switch] $ValidateExisting
     )
     $keys = @('EKIPLE_DATA_DIR', 'EKIPLE_IMAGE', 'EKIPLE_BIND_IP', 'EKIPLE_WEB_PORT', 'EKIPLE_API_PORT', 'EKIPLE_PROJECT_ID', 'APP_URL', 'SUPABASE_PUBLIC_URL', 'SITE_URL', 'API_EXTERNAL_URL', 'ADDITIONAL_REDIRECT_URLS', 'INSTALLATION_ID', 'INSTALLATION_NAME', 'APP_VERSION')
     if ($Config.Count -ne $keys.Count) { throw 'Invalid configuration keys.' }
@@ -79,6 +115,7 @@ function Write-EkipleLanConfig {
         if ([IO.File]::ReadAllText($target, [Text.Encoding]::UTF8) -cne $content) { throw 'Existing configuration differs; refusing to overwrite it.' }
         return
     }
+    if ($ValidateExisting) { throw 'Existing installation configuration is missing.' }
     $temporary = "$target.$([guid]::NewGuid().ToString('N')).tmp"
     try {
         $stream = [IO.File]::Open($temporary, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
@@ -175,7 +212,8 @@ function Invoke-EkipleInstallPlan {
         [Parameter(Mandatory = $true)][string] $StatePath,
         [Parameter(Mandatory = $true)][string] $LockPath,
         [Parameter(Mandatory = $true)][System.Collections.Specialized.OrderedDictionary] $Actions,
-        [System.Collections.IDictionary] $RequiredFiles = @{}
+        [System.Collections.IDictionary] $RequiredFiles = @{},
+        [System.Collections.IDictionary] $FileValidators = @{}
     )
     $order = @('prerequisites', 'configuration', 'secrets', 'images', 'database', 'migrations', 'bootstrap', 'services', 'health', 'startup')
     if ($Actions.Count -eq 0 -or $Actions.Count -gt $order.Count) { throw 'Invalid installation plan.' }
@@ -186,6 +224,9 @@ function Invoke-EkipleInstallPlan {
     }
     foreach ($key in $RequiredFiles.Keys) {
         if (-not $Actions.Contains($key) -or $RequiredFiles[$key] -isnot [string] -or [string]::IsNullOrWhiteSpace($RequiredFiles[$key])) { throw 'Invalid required installation file.' }
+    }
+    foreach ($key in $FileValidators.Keys) {
+        if (-not $RequiredFiles.Contains($key) -or $FileValidators[$key] -isnot [scriptblock]) { throw 'Invalid installation file validator.' }
     }
     Invoke-EkipleInstallLock -Path $LockPath -Action {
         $stateFile = [IO.Path]::GetFullPath($StatePath)
@@ -201,6 +242,7 @@ function Invoke-EkipleInstallPlan {
                 if ($RequiredFiles.Contains($completedStep) -and -not [IO.File]::Exists([IO.Path]::GetFullPath($RequiredFiles[$completedStep]))) {
                     throw "Required file for checkpoint $completedStep is missing; refusing to resume."
                 }
+                if ($FileValidators.Contains($completedStep)) { $null = & $FileValidators[$completedStep] }
             }
         }
         foreach ($key in $Actions.Keys) {
@@ -210,6 +252,7 @@ function Invoke-EkipleInstallPlan {
                 if ($RequiredFiles.Contains($key) -and -not [IO.File]::Exists([IO.Path]::GetFullPath($RequiredFiles[$key]))) {
                     throw "Required file for checkpoint $key was not created."
                 }
+                if ($FileValidators.Contains($key)) { $null = & $FileValidators[$key] }
             }
         }
     }
@@ -272,4 +315,4 @@ function Invoke-EkipleCheckpoint {
     }
 }
 
-Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, New-EkipleLanConfig, Write-EkipleLanConfig, Invoke-EkipleBasicPreflight
+Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, New-EkipleLanConfig, Write-EkipleLanConfig, Invoke-EkipleBasicPreflight, Initialize-EkipleLanFiles

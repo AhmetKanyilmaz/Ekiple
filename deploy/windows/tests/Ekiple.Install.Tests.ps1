@@ -160,6 +160,18 @@ Describe 'Installation plan execution' {
         $script:count | Should Be 1
         [IO.File]::ReadAllText($config) | Should Be 'original'
     }
+
+    It 'validates completed files before running any later steps' {
+        $state = Join-Path $TestDrive 'tampered-artifact.json'
+        $config = Join-Path $TestDrive 'tampered.env'
+        [IO.File]::WriteAllText($state, '{"version":1,"completed":["prerequisites","configuration"]}')
+        [IO.File]::WriteAllText($config, 'changed')
+        $script:ran = $false
+        $actions = [ordered]@{ prerequisites = { }; configuration = { }; secrets = { $script:ran = $true } }
+        $validators = @{ configuration = { throw 'configuration changed' } }
+        { Invoke-EkipleInstallPlan -StatePath $state -LockPath (Join-Path $TestDrive 'tampered.lock') -Actions $actions -RequiredFiles @{ configuration = $config } -FileValidators $validators } | Should Throw 'configuration changed'
+        $script:ran | Should Be $false
+    }
 }
 
 Describe 'Container runtime readiness' {
@@ -284,6 +296,14 @@ Describe 'Installation configuration persistence' {
         [IO.File]::Exists($path) | Should Be $false
     }
 
+    It 'never creates a missing file in validation-only mode' {
+        $path = Join-Path $TestDrive 'missing-validate.env'
+        $config = New-EkipleLanConfig -DataDirectory $TestDrive -HostAddress '192.168.1.9' -Image ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)) -InstallationId ([guid]::NewGuid()) -InstallationName 'Test Kafe' -Version '1.2.3'
+        try { Write-EkipleLanConfig -Path $path -Config $config -ValidateExisting; throw 'validation unexpectedly succeeded' }
+        catch { $_.Exception.Message | Should Match 'missing' }
+        [IO.File]::Exists($path) | Should Be $false
+    }
+
     It 'round-trips apostrophes and dollar signs through Docker Compose without interpolation' -Skip:($null -eq (Get-Command docker -ErrorAction SilentlyContinue)) {
         $path = Join-Path $TestDrive 'quoted.env'
         $composePath = Join-Path $TestDrive 'compose-test.yaml'
@@ -295,5 +315,37 @@ Describe 'Installation configuration persistence' {
         if ($LASTEXITCODE -ne 0) { throw 'Docker Compose could not parse the generated configuration.' }
         # Compose's normalized JSON escapes a literal dollar as $$ for re-interpolation.
         ($json | ConvertFrom-Json).services.test.environment.TEST_NAME | Should Be 'Ahmet''s $$Cafe'
+    }
+}
+
+Describe 'Initialize local installation files' {
+    It 'creates and validates local configuration and secrets without replacing them on resume' {
+        Mock Invoke-EkipleBasicPreflight -ModuleName Ekiple.Install -MockWith { }
+        $install = Join-Path $TestDrive 'local-install'
+        $data = Join-Path $TestDrive 'local-data'
+        [IO.Directory]::CreateDirectory($install) | Out-Null
+        [IO.Directory]::CreateDirectory($data) | Out-Null
+        $parameters = @{ InstallDirectory = $install; DataDirectory = $data; HostAddress = '192.168.1.9'; Image = ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)); InstallationId = [guid]'eb1e7878-9625-4c36-ae48-c1d33c899e00'; InstallationName = 'Test Kafe'; Version = '1.2.3' }
+        Initialize-EkipleLanFiles @parameters
+        $config = Join-Path $install 'installation.env'
+        $secret = Join-Path $install 'secrets.env'
+        [IO.File]::Exists($config) | Should Be $true
+        [IO.File]::Exists($secret) | Should Be $true
+        $first = [Convert]::ToBase64String([IO.File]::ReadAllBytes($secret))
+        Initialize-EkipleLanFiles @parameters
+        [Convert]::ToBase64String([IO.File]::ReadAllBytes($secret)) | Should Be $first
+        [IO.File]::Delete($secret)
+        { Initialize-EkipleLanFiles @parameters } | Should Throw
+        [IO.File]::Exists($secret) | Should Be $false
+    }
+
+    It 'creates no installation files when prerequisites fail' {
+        Mock Invoke-EkipleBasicPreflight -ModuleName Ekiple.Install -MockWith { throw 'preflight failed' }
+        $install = Join-Path $TestDrive 'failed-install'
+        $data = Join-Path $TestDrive 'failed-data'
+        [IO.Directory]::CreateDirectory($install) | Out-Null
+        [IO.Directory]::CreateDirectory($data) | Out-Null
+        { Initialize-EkipleLanFiles -InstallDirectory $install -DataDirectory $data -HostAddress '192.168.1.9' -Image ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)) -InstallationId ([guid]::NewGuid()) -InstallationName 'Test Kafe' -Version '1.2.3' } | Should Throw 'preflight failed'
+        @(Get-ChildItem -LiteralPath $install -Force).Count | Should Be 0
     }
 }

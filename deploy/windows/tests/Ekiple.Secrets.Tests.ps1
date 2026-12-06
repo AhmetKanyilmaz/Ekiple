@@ -13,6 +13,13 @@ function Test-TokenSignature([string] $Token, [string] $Secret, [string] $Role) 
 }
 
 Describe 'Installation secret generation' {
+    It 'never creates a missing secret file when validating an existing installation' {
+        $secretPath = Join-Path $TestDrive 'missing-existing.env'
+        Get-Command Test-EkipleExistingSecrets -ErrorAction Stop | Should Not BeNullOrEmpty
+        { Test-EkipleExistingSecrets -Path $secretPath } | Should Throw
+        [IO.File]::Exists($secretPath) | Should Be $false
+    }
+
     It 'creates an independent bootstrap token with a matching SHA-256 digest' {
         $first = New-EkipleBootstrapToken
         $second = New-EkipleBootstrapToken

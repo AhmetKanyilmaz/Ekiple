@@ -66,12 +66,12 @@ function Test-EkipleJwt([string] $Token, [string] $Secret, [string] $Role) {
     catch { return $false }
 }
 
-function New-EkipleSecrets {
+function Test-EkipleExistingSecrets {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string] $Path)
 
     $target = [IO.Path]::GetFullPath($Path)
-    if ([IO.File]::Exists($target)) {
+    if (-not [IO.File]::Exists($target)) { throw 'Existing secret file is missing.' }
         $existing = Get-Acl -LiteralPath $target
         if (-not $existing.AreAccessRulesProtected) { throw 'Existing secret file has inherited permissions.' }
         $allowedSids = @([Security.Principal.WindowsIdentity]::GetCurrent().User.Value, 'S-1-5-18', 'S-1-5-32-544')
@@ -97,8 +97,13 @@ function New-EkipleSecrets {
             -not (Test-EkipleJwt $values.SERVICE_ROLE_KEY $values.JWT_SECRET 'service_role')) {
             throw 'Existing secret file has inconsistent keys or invalid tokens.'
         }
-        return
-    }
+}
+
+function New-EkipleSecrets {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $Path)
+    $target = [IO.Path]::GetFullPath($Path)
+    if ([IO.File]::Exists($target)) { Test-EkipleExistingSecrets -Path $target; return }
     $parent = [IO.Path]::GetDirectoryName($target)
     if (-not [IO.Directory]::Exists($parent)) { throw 'The protected secret directory does not exist.' }
 
@@ -146,4 +151,4 @@ function New-EkipleSecrets {
     }
 }
 
-Export-ModuleMember -Function New-EkipleSecretSet, New-EkipleSecrets, New-EkipleBootstrapToken
+Export-ModuleMember -Function New-EkipleSecretSet, New-EkipleSecrets, New-EkipleBootstrapToken, Test-EkipleExistingSecrets
