@@ -172,6 +172,15 @@ Describe 'Installation plan execution' {
         { Invoke-EkipleInstallPlan -StatePath $state -LockPath (Join-Path $TestDrive 'tampered.lock') -Actions $actions -RequiredFiles @{ configuration = $config } -FileValidators $validators } | Should Throw 'configuration changed'
         $script:ran | Should Be $false
     }
+
+    It 'can validate an earlier plan prefix after later steps have completed' {
+        $state = Join-Path $TestDrive 'longer-state.json'
+        [IO.File]::WriteAllText($state, '{"version":1,"completed":["prerequisites","configuration","secrets","images"]}')
+        $script:ran = $false
+        $actions = [ordered]@{ prerequisites = { $script:ran = $true }; configuration = { $script:ran = $true }; secrets = { $script:ran = $true } }
+        { Invoke-EkipleInstallPlan -StatePath $state -LockPath (Join-Path $TestDrive 'longer.lock') -Actions $actions } | Should Not Throw
+        $script:ran | Should Be $false
+    }
 }
 
 Describe 'Container runtime readiness' {

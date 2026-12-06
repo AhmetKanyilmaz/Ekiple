@@ -260,7 +260,7 @@ function Invoke-EkipleInstallPlan {
             catch { throw 'Installation state cannot be read.' }
             if ($null -eq $state -or $state.version -ne 1 -or $state.completed -isnot [array] -or
                 @($state.PSObject.Properties.Name | Where-Object { $_ -notin @('version', 'completed') }).Count -gt 0 -or
-                $state.completed.Count -gt $Actions.Count) { throw 'Invalid installation state.' }
+                $state.completed.Count -gt $order.Count) { throw 'Invalid installation state.' }
             for ($i = 0; $i -lt $state.completed.Count; $i++) {
                 if ($state.completed[$i] -cne $order[$i]) { throw 'Installation state has skipped or unordered checkpoints.' }
                 $completedStep = $state.completed[$i]
