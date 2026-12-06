@@ -1,0 +1,38 @@
+Import-Module (Join-Path $PSScriptRoot '..\modules\Ekiple.Install.psm1') -Force
+
+Describe 'Resumable installation checkpoints' {
+    It 'records a completed step and does not run it again' {
+        $state = Join-Path $TestDrive 'resume.json'
+        $script:stepCount = 0
+        Invoke-EkipleCheckpoint -StatePath $state -Step 'secrets' -Action { $script:stepCount++ }
+        Invoke-EkipleCheckpoint -StatePath $state -Step 'secrets' -Action { $script:stepCount++ }
+        $script:stepCount | Should Be 1
+        (([IO.File]::ReadAllText($state) | ConvertFrom-Json).completed -contains 'secrets') | Should Be $true
+    }
+
+    It 'does not record a failed step and allows it to be retried' {
+        $state = Join-Path $TestDrive 'retry.json'
+        { Invoke-EkipleCheckpoint -StatePath $state -Step 'database' -Action { throw 'failure' } } | Should Throw
+        [IO.File]::Exists($state) | Should Be $false
+        Invoke-EkipleCheckpoint -StatePath $state -Step 'database' -Action { }
+        (([IO.File]::ReadAllText($state) | ConvertFrom-Json).completed -contains 'database') | Should Be $true
+    }
+
+    It 'refuses corrupt or unrecognized state rather than running commands' {
+        $state = Join-Path $TestDrive 'corrupt.json'
+        [IO.File]::WriteAllText($state, '{"version":1,"completed":["unknown"]}')
+        $script:stepCount = 0
+        { Invoke-EkipleCheckpoint -StatePath $state -Step 'database' -Action { $script:stepCount++ } } | Should Throw
+        $script:stepCount | Should Be 0
+    }
+
+    It 'retains earlier checkpoints when a subsequent step succeeds' {
+        $state = Join-Path $TestDrive 'multiple.json'
+        Invoke-EkipleCheckpoint -StatePath $state -Step 'secrets' -Action { }
+        Invoke-EkipleCheckpoint -StatePath $state -Step 'database' -Action { }
+        $completed = @(([IO.File]::ReadAllText($state) | ConvertFrom-Json).completed)
+        $completed.Count | Should Be 2
+        ($completed -contains 'secrets') | Should Be $true
+        ($completed -contains 'database') | Should Be $true
+    }
+}
