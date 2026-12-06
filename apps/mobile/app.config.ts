@@ -23,6 +23,9 @@ const fallbackConfig = {
     ],
     "expo-font",
     "expo-notifications",
+    "expo-sqlite",
+    "expo-status-bar",
+    "./plugins/with-hermes-path.cjs",
   ],
 };
 

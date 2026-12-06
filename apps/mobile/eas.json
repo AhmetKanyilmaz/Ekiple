@@ -7,6 +7,10 @@
     "production-apk": {
       "distribution": "internal",
       "credentialsSource": "remote",
+      "env": {
+        "EXPO_OWNER": "ahmet54",
+        "EXPO_PROJECT_ID": "1111cfb6-dba5-4a27-8ecf-81f750a9c909"
+      },
       "android": {
         "buildType": "apk"
       }
