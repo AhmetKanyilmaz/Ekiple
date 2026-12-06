@@ -367,4 +367,17 @@ Describe 'Initialize local installation files' {
         { Initialize-EkipleLanFiles -InstallDirectory $install -DataDirectory $data -HostAddress '192.168.1.9' -Image ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)) -InstallationId ([guid]::NewGuid()) -InstallationName 'Test Kafe' -Version '1.2.3' } | Should Throw 'preflight failed'
         @(Get-ChildItem -LiteralPath $install -Force).Count | Should Be 0
     }
+
+    It 'refuses a nonempty data directory when there is no prior installation state' {
+        Mock Invoke-EkipleBasicPreflight -ModuleName Ekiple.Install -MockWith { }
+        $install = Join-Path $TestDrive 'existing-install'
+        $data = Join-Path $TestDrive 'existing-data'
+        [IO.Directory]::CreateDirectory($install) | Out-Null
+        [IO.Directory]::CreateDirectory($data) | Out-Null
+        $marker = Join-Path $data 'existing.txt'
+        [IO.File]::WriteAllText($marker, 'keep existing data')
+        { Initialize-EkipleLanFiles -InstallDirectory $install -DataDirectory $data -HostAddress '192.168.1.9' -Image ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)) -InstallationId ([guid]::NewGuid()) -InstallationName 'Test Kafe' -Version '1.2.3' } | Should Throw 'not empty'
+        [IO.File]::ReadAllText($marker) | Should Be 'keep existing data'
+        @(Get-ChildItem -LiteralPath $install -Force).Count | Should Be 0
+    }
 }

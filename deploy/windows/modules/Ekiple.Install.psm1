@@ -17,6 +17,13 @@ function Initialize-EkipleLanFiles {
     $dataRoot = [IO.Path]::GetFullPath($DataDirectory)
     if (-not [IO.Directory]::Exists($installRoot) -or -not [IO.Directory]::Exists($dataRoot) -or
         $installRoot -eq [IO.Path]::GetPathRoot($installRoot)) { throw 'Existing non-root installation and data directories are required.' }
+    if (([IO.File]::GetAttributes($dataRoot) -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Data directory must not be a symbolic link or junction.' }
+    $statePath = Join-Path $installRoot 'install-state.json'
+    if (-not [IO.File]::Exists($statePath)) {
+        $entries = [IO.Directory]::EnumerateFileSystemEntries($dataRoot).GetEnumerator()
+        try { if ($entries.MoveNext()) { throw 'Data directory is not empty; refusing a new installation.' } }
+        finally { $entries.Dispose() }
+    }
     $config = New-EkipleLanConfig -DataDirectory $dataRoot -HostAddress $HostAddress -Image $Image -InstallationId $InstallationId -InstallationName $InstallationName -Version $Version -WebPort $WebPort -ApiPort $ApiPort
     Invoke-EkipleBasicPreflight -DataDirectory $dataRoot
     Import-Module (Join-Path $PSScriptRoot 'Ekiple.Secrets.psm1') -ErrorAction Stop
@@ -32,7 +39,7 @@ function Initialize-EkipleLanFiles {
         configuration = { Write-EkipleLanConfig -Path $configPath -Config $config -ValidateExisting }
         secrets = { Test-EkipleExistingSecrets -Path $secretPath }
     }
-    Invoke-EkipleInstallPlan -StatePath (Join-Path $installRoot 'install-state.json') -LockPath (Join-Path $installRoot 'install.lock') -Actions $actions -RequiredFiles $required -FileValidators $validators
+    Invoke-EkipleInstallPlan -StatePath $statePath -LockPath (Join-Path $installRoot 'install.lock') -Actions $actions -RequiredFiles $required -FileValidators $validators
 }
 
 function Invoke-EkipleBasicPreflight {
