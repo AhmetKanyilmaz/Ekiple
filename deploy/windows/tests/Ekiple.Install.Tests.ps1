@@ -710,3 +710,18 @@ Describe 'Release metadata validation' {
         { Get-EkipleReleaseInfo -Path $path } | Should Throw
     }
 }
+
+Describe 'Safe user-facing installer errors' {
+    It 'explains known prerequisite failures without exposing internal details' {
+        $message = Get-EkipleSafeErrorMessage -Message 'Docker Desktop is unavailable or not running.'
+        $message | Should Match 'Docker Desktop'
+        $message | Should Match 'calis'
+    }
+
+    It 'does not copy unknown error content or a setup token into the message' {
+        $sensitive = 'unexpected error https://example/setup/super-secret-token'
+        $message = Get-EkipleSafeErrorMessage -Message $sensitive
+        $message.Contains('super-secret-token') | Should Be $false
+        $message.Contains('example') | Should Be $false
+    }
+}

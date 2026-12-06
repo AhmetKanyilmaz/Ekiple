@@ -25,7 +25,8 @@ try {
 }
 catch {
     # Do not print exception text: external tools or browser errors can contain secrets or a setup URL.
-    Write-Host 'Kurulum tamamlanamadi. Paket, disk, WSL, Docker Desktop ve ag ayarlarini kontrol edin.'
+    if (Get-Command Get-EkipleSafeErrorMessage -ErrorAction SilentlyContinue) { Write-Host (Get-EkipleSafeErrorMessage -Message $_.Exception.Message) }
+    else { Write-Host 'Kurulum tamamlanamadi. Paket ve sistem gereksinimlerini kontrol edin.' }
     Write-Host 'Mevcut kurulum verileri otomatik olarak silinmez veya sifirlanmaz.'
     exit 1
 }

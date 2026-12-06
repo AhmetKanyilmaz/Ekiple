@@ -3,6 +3,28 @@ Import-Module (Join-Path $PSScriptRoot 'Ekiple.Migrations.psm1') -ErrorAction St
 Import-Module (Join-Path $PSScriptRoot 'Ekiple.Secrets.psm1') -ErrorAction Stop
 Import-Module (Join-Path $PSScriptRoot 'Ekiple.Health.psm1') -ErrorAction Stop
 
+function Get-EkipleSafeErrorMessage {
+    [CmdletBinding()]
+    param([AllowEmptyString()][string] $Message)
+    switch -CaseSensitive ($Message) {
+        'Docker Desktop is unavailable or not running.' { return 'Docker Desktop bulunamadi veya calismiyor. Acip tekrar deneyin.' }
+        'A running Linux Docker engine is required.' { return 'Docker Desktop icinde Linux container motorunu baslatin.' }
+        'WSL is unavailable. Install and initialize WSL before continuing.' { return 'WSL hazir degil. WSL kurulumunu ve yeniden baslatma adimlarini tamamlayin.' }
+        'Ekiple requires Windows 10 or 11 on x64.' { return 'Windows 10/11 x64 gerekir.' }
+        'Ekiple requires at least 4 GiB of memory.' { return 'En az 4 GB bellek gerekir.' }
+        'Ekiple requires at least 40 GiB of free disk space.' { return 'Veri diskinde en az 40 GB bos alan gerekir.' }
+        'The data drive must be a verified SSD.' { return 'Veri klasoru dogrulanabilen bir SSD uzerinde olmali.' }
+        'Unable to verify the data drive is an SSD.' { return 'Veri diskinin SSD oldugu dogrulanamadi.' }
+        'Data directory is not empty; refusing a new installation.' { return 'Veri klasoru bos degil. Mevcut dosyalar korunuyor; bos bir klasor secin.' }
+        'Existing data directory is missing; refusing to recreate it.' { return 'Mevcut veri klasoru bulunamadi. Yedegi veya disk baglantisini kontrol edin.' }
+        'Existing installation uses a different release; update is not automatic.' { return 'Mevcut kurulum farkli surum kullaniyor; otomatik guncelleme henuz kullanilamiyor.' }
+        'Docker Compose pull failed.' { return 'Uygulama imajlari indirilemedi. Internet ve Docker erisimini kontrol edin.' }
+        'Docker Compose start-db failed.' { return 'Veritabani servisleri baslatilamadi. Docker durumunu kontrol edin.' }
+        'Docker Compose start-app failed.' { return 'Uygulama servisleri baslatilamadi. Docker durumunu ve portlari kontrol edin.' }
+        default { return 'Kurulum tamamlanamadi. Paket, disk, WSL, Docker Desktop ve ag ayarlarini kontrol edin.' }
+    }
+}
+
 function Get-EkipleReleaseInfo {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string] $Path)
@@ -626,4 +648,4 @@ function Invoke-EkipleCheckpoint {
     }
 }
 
-Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, Assert-EkipleSsd, New-EkipleInstallDirectory, New-EkipleLanConfig, Write-EkipleLanConfig, Read-EkipleLanConfig, Invoke-EkipleBasicPreflight, Initialize-EkipleLanFiles, Confirm-EkipleDataOwnership, Get-EkipleComposeArguments, Invoke-EkipleCompose, Start-EkipleLanDatabase, Start-EkipleLanBootstrap, Invoke-EkipleLocalInstaller, Get-EkipleReleaseInfo
+Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, Assert-EkipleSsd, New-EkipleInstallDirectory, New-EkipleLanConfig, Write-EkipleLanConfig, Read-EkipleLanConfig, Invoke-EkipleBasicPreflight, Initialize-EkipleLanFiles, Confirm-EkipleDataOwnership, Get-EkipleComposeArguments, Invoke-EkipleCompose, Start-EkipleLanDatabase, Start-EkipleLanBootstrap, Invoke-EkipleLocalInstaller, Get-EkipleReleaseInfo, Get-EkipleSafeErrorMessage
