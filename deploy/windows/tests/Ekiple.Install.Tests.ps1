@@ -50,3 +50,22 @@ Describe 'Windows installation requirements' {
         { Assert-EkipleHostRequirements -ProductType 1 -Version '10.0.22631' -Architecture 'AMD64' -MemoryBytes 8GB -FreeBytes (40GB - 1) } | Should Throw
     }
 }
+
+Describe 'Single installer lock' {
+    It 'prevents two installation processes running concurrently' {
+        $lockPath = Join-Path $TestDrive 'installer.lock'
+        $script:innerRan = $false
+        Invoke-EkipleInstallLock -Path $lockPath -Action {
+            { Invoke-EkipleInstallLock -Path $lockPath -Action { $script:innerRan = $true } } | Should Throw
+        }
+        $script:innerRan | Should Be $false
+    }
+
+    It 'releases the lock when a step fails' {
+        $lockPath = Join-Path $TestDrive 'retry.lock'
+        { Invoke-EkipleInstallLock -Path $lockPath -Action { throw 'failed' } } | Should Throw
+        $script:retryRan = $false
+        Invoke-EkipleInstallLock -Path $lockPath -Action { $script:retryRan = $true }
+        $script:retryRan | Should Be $true
+    }
+}

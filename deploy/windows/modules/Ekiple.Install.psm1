@@ -1,5 +1,19 @@
 Set-StrictMode -Version Latest
 
+function Invoke-EkipleInstallLock {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $Path,
+        [Parameter(Mandatory = $true)][scriptblock] $Action
+    )
+    $target = [IO.Path]::GetFullPath($Path)
+    if (-not [IO.Directory]::Exists([IO.Path]::GetDirectoryName($target))) { throw 'Lock directory does not exist.' }
+    try { $lock = [IO.File]::Open($target, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
+    catch [IO.IOException] { throw 'Another installer is already running or the lock cannot be opened.' }
+    try { & $Action }
+    finally { $lock.Dispose() }
+}
+
 function Assert-EkipleHostRequirements {
     [CmdletBinding()]
     param(
@@ -57,4 +71,4 @@ function Invoke-EkipleCheckpoint {
     }
 }
 
-Export-ModuleMember -Function Invoke-EkipleCheckpoint, Assert-EkipleHostRequirements
+Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Assert-EkipleHostRequirements
