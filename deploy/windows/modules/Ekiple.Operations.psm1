@@ -1,0 +1,78 @@
+Set-StrictMode -Version Latest
+Import-Module (Join-Path $PSScriptRoot 'Ekiple.Install.psm1') -ErrorAction Stop
+Import-Module (Join-Path $PSScriptRoot 'Ekiple.Secrets.psm1') -ErrorAction Stop
+
+function Assert-EkipleBackupDirectory([string] $Directory) {
+    $root = [IO.Path]::GetFullPath($Directory)
+    if (-not [IO.Directory]::Exists($root)) { throw 'Backup directory does not exist.' }
+    New-EkipleInstallDirectory -Path $root
+    return $root
+}
+
+function Assert-EkipleBackupFile([string] $Path) {
+    if (-not [IO.File]::Exists($Path)) { throw 'Required backup file is missing.' }
+    if (([IO.File]::GetAttributes($Path) -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Backup files cannot be links.' }
+    $acl = Get-Acl -LiteralPath $Path -ErrorAction Stop
+    $allowed = @([Security.Principal.WindowsIdentity]::GetCurrent().User.Value, 'S-1-5-18', 'S-1-5-32-544')
+    if ($acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -notin $allowed) { throw 'Backup file has an unexpected owner.' }
+    foreach ($rule in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+        if ($rule.AccessControlType -eq 'Allow' -and $rule.IdentityReference.Value -notin $allowed) { throw 'Backup file grants access to an unexpected account.' }
+    }
+}
+
+function Get-EkipleBackupEntries([string] $Directory, [bool] $HasManifest) {
+    $root = Assert-EkipleBackupDirectory $Directory
+    $expected = @('database.dump', 'storage.tar', 'installation.env', 'secrets.env', 'release.json')
+    $expectedNames = if ($HasManifest) { @($expected) + @('manifest.json') } else { @($expected) }
+    $actual = @(Get-ChildItem -LiteralPath $root -Force -ErrorAction Stop)
+    if ($actual.Count -ne $expectedNames.Count) { throw 'Backup has missing or unexpected files.' }
+    foreach ($item in $actual) {
+        if ($item.PSIsContainer -or $item.Name -cnotin $expectedNames) { throw 'Backup has missing or unexpected files.' }
+        Assert-EkipleBackupFile -Path $item.FullName
+    }
+    $config = Read-EkipleLanConfig -Path (Join-Path $root 'installation.env')
+    Test-EkipleExistingSecrets -Path (Join-Path $root 'secrets.env')
+    $release = Get-EkipleReleaseInfo -Path (Join-Path $root 'release.json')
+    if ($config.APP_VERSION -cne $release.Version -or $config.EKIPLE_IMAGE -cne $release.Image) { throw 'Backup configuration and release metadata do not match.' }
+    $entries = foreach ($name in $expected) {
+        $path = Join-Path $root $name
+        $item = Get-Item -LiteralPath $path -ErrorAction Stop
+        if ($item.Length -le 0) { throw 'Backup contains an empty required file.' }
+        [pscustomobject]@{ path = $name; size = [long]$item.Length; sha256 = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() }
+    }
+    return [pscustomobject]@{ Root = $root; Version = $release.Version; Image = $release.Image; Files = @($entries) }
+}
+
+function New-EkipleBackupManifest {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $Directory)
+    $inventory = Get-EkipleBackupEntries -Directory $Directory -HasManifest $false
+    $target = Join-Path $inventory.Root 'manifest.json'
+    $temporary = "$target.$([guid]::NewGuid().ToString('N')).tmp"
+    $content = @{ version = 1; applicationVersion = $inventory.Version; image = $inventory.Image; files = $inventory.Files } | ConvertTo-Json -Depth 5 -Compress
+    try {
+        $stream = [IO.File]::Open($temporary, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+        try { $bytes = [Text.UTF8Encoding]::new($false).GetBytes($content); $stream.Write($bytes, 0, $bytes.Length); $stream.Flush($true) }
+        finally { $stream.Dispose() }
+        [IO.File]::Move($temporary, $target)
+    }
+    finally { if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) } }
+}
+
+function Test-EkipleBackupManifest {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $Directory)
+    $inventory = Get-EkipleBackupEntries -Directory $Directory -HasManifest $true
+    try { $manifest = [IO.File]::ReadAllText((Join-Path $inventory.Root 'manifest.json')) | ConvertFrom-Json -ErrorAction Stop }
+    catch { throw 'Backup manifest is invalid.' }
+    if ($null -eq $manifest -or $manifest.version -ne 1 -or $manifest.applicationVersion -cne $inventory.Version -or $manifest.image -cne $inventory.Image -or
+        $manifest.files -isnot [array] -or $manifest.files.Count -ne $inventory.Files.Count -or
+        @($manifest.PSObject.Properties.Name | Where-Object { $_ -notin @('version', 'applicationVersion', 'image', 'files') }).Count -gt 0) { throw 'Backup manifest does not match the installation.' }
+    foreach ($file in $inventory.Files) {
+        $matches = @($manifest.files | Where-Object { $_.path -ceq $file.path })
+        if ($matches.Count -ne 1 -or $matches[0].size -ne $file.size -or $matches[0].sha256 -cne $file.sha256 -or
+            @($matches[0].PSObject.Properties.Name | Where-Object { $_ -notin @('path', 'size', 'sha256') }).Count -gt 0) { throw 'Backup file integrity validation failed.' }
+    }
+}
+
+Export-ModuleMember -Function New-EkipleBackupManifest, Test-EkipleBackupManifest
