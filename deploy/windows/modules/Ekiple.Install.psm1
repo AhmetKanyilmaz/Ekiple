@@ -56,6 +56,43 @@ function New-EkipleLanConfig {
     }
 }
 
+function Write-EkipleLanConfig {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $Path,
+        [Parameter(Mandatory = $true)][System.Collections.IDictionary] $Config
+    )
+    $keys = @('EKIPLE_DATA_DIR', 'EKIPLE_IMAGE', 'EKIPLE_BIND_IP', 'EKIPLE_WEB_PORT', 'EKIPLE_API_PORT', 'EKIPLE_PROJECT_ID', 'APP_URL', 'SUPABASE_PUBLIC_URL', 'SITE_URL', 'API_EXTERNAL_URL', 'ADDITIONAL_REDIRECT_URLS', 'INSTALLATION_ID', 'INSTALLATION_NAME', 'APP_VERSION')
+    if ($Config.Count -ne $keys.Count) { throw 'Invalid configuration keys.' }
+    foreach ($key in $keys) { if (-not $Config.Contains($key) -or $Config[$key] -isnot [string]) { throw 'Invalid configuration value.' } }
+    $canonical = New-EkipleLanConfig -DataDirectory $Config.EKIPLE_DATA_DIR -HostAddress $Config.EKIPLE_BIND_IP -Image $Config.EKIPLE_IMAGE -InstallationId $Config.INSTALLATION_ID -InstallationName $Config.INSTALLATION_NAME -Version $Config.APP_VERSION -WebPort $Config.EKIPLE_WEB_PORT -ApiPort $Config.EKIPLE_API_PORT
+    foreach ($key in $keys) { if ($Config[$key] -cne $canonical[$key]) { throw 'Inconsistent installation configuration.' } }
+    $lines = foreach ($key in $keys) {
+        $value = $Config[$key]
+        if ($value -match '[\x00-\x1f\x7f]' -or $value.EndsWith('\') -or $value.Contains("\'")) { throw 'Unsafe configuration value.' }
+        "$key='" + $value.Replace("'", "\'") + "'"
+    }
+    $content = ($lines -join "`n") + "`n"
+    $target = [IO.Path]::GetFullPath($Path)
+    if (-not [IO.Directory]::Exists([IO.Path]::GetDirectoryName($target))) { throw 'Configuration directory does not exist.' }
+    if ([IO.File]::Exists($target)) {
+        if ([IO.File]::ReadAllText($target, [Text.Encoding]::UTF8) -cne $content) { throw 'Existing configuration differs; refusing to overwrite it.' }
+        return
+    }
+    $temporary = "$target.$([guid]::NewGuid().ToString('N')).tmp"
+    try {
+        $stream = [IO.File]::Open($temporary, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+        try {
+            $bytes = [Text.UTF8Encoding]::new($false).GetBytes($content)
+            $stream.Write($bytes, 0, $bytes.Length)
+            $stream.Flush($true)
+        }
+        finally { $stream.Dispose() }
+        [IO.File]::Move($temporary, $target)
+    }
+    finally { if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) } }
+}
+
 function Invoke-EkipleRuntimeProbe {
     param([string] $Executable, [string] $Arguments)
     $command = Get-Command $Executable -CommandType Application -ErrorAction Stop | Select-Object -First 1
@@ -219,4 +256,4 @@ function Invoke-EkipleCheckpoint {
     }
 }
 
-Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, New-EkipleLanConfig, Invoke-EkipleBasicPreflight
+Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, New-EkipleLanConfig, Write-EkipleLanConfig, Invoke-EkipleBasicPreflight

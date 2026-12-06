@@ -214,3 +214,50 @@ Describe 'Installation preflight' {
         { Invoke-EkipleBasicPreflight -DataDirectory $TestDrive } | Should Throw
     }
 }
+
+Describe 'Installation configuration persistence' {
+    It 'writes configuration once and accepts an identical resume without overwriting' {
+        $path = Join-Path $TestDrive 'installation.env'
+        $config = New-EkipleLanConfig -DataDirectory $TestDrive -HostAddress '192.168.1.9' -Image ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)) -InstallationId ([guid]'eb1e7878-9625-4c36-ae48-c1d33c899e00') -InstallationName 'Test Kafe' -Version '1.2.3'
+        Write-EkipleLanConfig -Path $path -Config $config
+        $first = [IO.File]::ReadAllText($path)
+        Write-EkipleLanConfig -Path $path -Config $config
+        [IO.File]::ReadAllText($path) | Should Be $first
+        $config.INSTALLATION_NAME = 'Other Kafe'
+        { Write-EkipleLanConfig -Path $path -Config $config } | Should Throw
+        [IO.File]::ReadAllText($path) | Should Be $first
+    }
+
+    It 'rejects unexpected keys and newline injection without creating a file' {
+        $path = Join-Path $TestDrive 'bad-config.env'
+        $config = New-EkipleLanConfig -DataDirectory $TestDrive -HostAddress '192.168.1.9' -Image ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)) -InstallationId ([guid]::NewGuid()) -InstallationName 'Test Kafe' -Version '1.2.3'
+        $config['EXTRA_SECRET'] = 'bad'
+        { Write-EkipleLanConfig -Path $path -Config $config } | Should Throw
+        [IO.File]::Exists($path) | Should Be $false
+        $config.Remove('EXTRA_SECRET')
+        $config.INSTALLATION_NAME = "bad`nEVIL=yes"
+        { Write-EkipleLanConfig -Path $path -Config $config } | Should Throw
+        [IO.File]::Exists($path) | Should Be $false
+    }
+
+    It 'rejects a configuration whose public address disagrees with the validated LAN host' {
+        $path = Join-Path $TestDrive 'inconsistent.env'
+        $config = New-EkipleLanConfig -DataDirectory $TestDrive -HostAddress '192.168.1.9' -Image ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)) -InstallationId ([guid]::NewGuid()) -InstallationName 'Test Kafe' -Version '1.2.3'
+        $config.APP_URL = 'http://8.8.8.8:3000'
+        { Write-EkipleLanConfig -Path $path -Config $config } | Should Throw
+        [IO.File]::Exists($path) | Should Be $false
+    }
+
+    It 'round-trips apostrophes and dollar signs through Docker Compose without interpolation' -Skip:($null -eq (Get-Command docker -ErrorAction SilentlyContinue)) {
+        $path = Join-Path $TestDrive 'quoted.env'
+        $composePath = Join-Path $TestDrive 'compose-test.yaml'
+        $name = 'Ahmet''s $Cafe'
+        $config = New-EkipleLanConfig -DataDirectory $TestDrive -HostAddress '192.168.1.9' -Image ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)) -InstallationId ([guid]::NewGuid()) -InstallationName $name -Version '1.2.3'
+        Write-EkipleLanConfig -Path $path -Config $config
+        [IO.File]::WriteAllText($composePath, 'services:' + "`n" + '  test:' + "`n" + '    image: alpine:3' + "`n" + '    environment:' + "`n" + '      TEST_NAME: ${INSTALLATION_NAME}' + "`n")
+        $json = docker compose --env-file $path -f $composePath config --format json 2>$null | Out-String
+        if ($LASTEXITCODE -ne 0) { throw 'Docker Compose could not parse the generated configuration.' }
+        # Compose's normalized JSON escapes a literal dollar as $$ for re-interpolation.
+        ($json | ConvertFrom-Json).services.test.environment.TEST_NAME | Should Be 'Ahmet''s $$Cafe'
+    }
+}
