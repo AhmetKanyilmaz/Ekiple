@@ -2,6 +2,50 @@ Set-StrictMode -Version Latest
 Import-Module (Join-Path $PSScriptRoot 'Ekiple.Migrations.psm1') -ErrorAction Stop
 Import-Module (Join-Path $PSScriptRoot 'Ekiple.Secrets.psm1') -ErrorAction Stop
 
+function Start-EkipleLanBootstrap {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $InstallDirectory,
+        [Parameter(Mandatory = $true)][string] $DataDirectory,
+        [Parameter(Mandatory = $true)][string] $HostAddress,
+        [Parameter(Mandatory = $true)][string] $Image,
+        [Parameter(Mandatory = $true)][guid] $InstallationId,
+        [Parameter(Mandatory = $true)][string] $InstallationName,
+        [Parameter(Mandatory = $true)][string] $Version,
+        [ValidateRange(1,65535)][int] $WebPort = 3000,
+        [ValidateRange(1,65535)][int] $ApiPort = 8000
+    )
+    Start-EkipleLanDatabase @PSBoundParameters
+    $installRoot = [IO.Path]::GetFullPath($InstallDirectory)
+    $dataRoot = [IO.Path]::GetFullPath($DataDirectory)
+    $config = New-EkipleLanConfig -DataDirectory $dataRoot -HostAddress $HostAddress -Image $Image -InstallationId $InstallationId -InstallationName $InstallationName -Version $Version -WebPort $WebPort -ApiPort $ApiPort
+    $windowsRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+    $composeParameters = @{
+        Project = $config.EKIPLE_PROJECT_ID
+        ComposePath = Join-Path $windowsRoot 'compose.yaml'
+        TemplatePath = Join-Path $windowsRoot 'env.template'
+        ConfigPath = Join-Path $installRoot 'installation.env'
+        SecretPath = Join-Path $installRoot 'secrets.env'
+    }
+    Invoke-EkipleInstallLock -Path (Join-Path $installRoot 'install.lock') -Action {
+        Write-EkipleLanConfig -Path $composeParameters.ConfigPath -Config $config -ValidateExisting
+        Test-EkipleExistingSecrets -Path $composeParameters.SecretPath
+        Confirm-EkipleDataOwnership -DataDirectory $dataRoot -MarkerPath (Join-Path $installRoot 'data-ownership.json') -InstallationId $InstallationId
+        $databaseId = Invoke-EkipleCompose @composeParameters -Operation database-id
+        $status = Get-EkipleBootstrapDatabaseStatus -Container $databaseId
+        $setupUrl = $null
+        if ($status -ne 'complete') {
+            $tokenPath = Join-Path $installRoot 'bootstrap.json'
+            if ($status -eq 'pending' -and -not [IO.File]::Exists($tokenPath)) { throw 'Protected initial setup token is missing; refusing to replace it.' }
+            $token = New-EkipleBootstrapTokenFile -Path $tokenPath
+            Invoke-EkipleBootstrapIssue -Container $databaseId -Digest $token.Digest -ExpiresAt $token.ExpiresAt
+            $setupUrl = "$($config.APP_URL)/setup/$($token.Token)"
+        }
+        Invoke-EkipleCompose @composeParameters -Operation start-app
+        if ($null -ne $setupUrl) { return $setupUrl }
+    }
+}
+
 function Start-EkipleLanDatabase {
     [CmdletBinding()]
     param(
@@ -50,7 +94,7 @@ function Get-EkipleComposeArguments {
         [Parameter(Mandatory = $true)][string] $TemplatePath,
         [Parameter(Mandatory = $true)][string] $ConfigPath,
         [Parameter(Mandatory = $true)][string] $SecretPath,
-        [Parameter(Mandatory = $true)][ValidateSet('validate', 'pull', 'start-db', 'database-id')][string] $Operation
+        [Parameter(Mandatory = $true)][ValidateSet('validate', 'pull', 'start-db', 'start-app', 'database-id')][string] $Operation
     )
     if ($Project -cnotmatch '^[a-z0-9][a-z0-9_-]{0,62}$') { throw 'Invalid Compose project name.' }
     $arguments = @('compose', '--project-name', $Project, '--env-file', [IO.Path]::GetFullPath($TemplatePath), '--env-file', [IO.Path]::GetFullPath($ConfigPath), '--env-file', [IO.Path]::GetFullPath($SecretPath), '-f', [IO.Path]::GetFullPath($ComposePath))
@@ -58,6 +102,7 @@ function Get-EkipleComposeArguments {
         'validate' { $arguments += @('config', '--quiet') }
         'pull' { $arguments += 'pull' }
         'start-db' { $arguments += @('up', '--detach', '--wait', '--wait-timeout', '480', 'db', 'auth', 'storage') }
+        'start-app' { $arguments += @('up', '--detach', '--wait', '--wait-timeout', '480', 'web', 'worker', 'rest', 'realtime', 'storage', 'auth', 'api-gw') }
         'database-id' { $arguments += @('ps', '--quiet', 'db') }
     }
     return $arguments
@@ -80,7 +125,7 @@ function Invoke-EkipleCompose {
         [Parameter(Mandatory = $true)][string] $TemplatePath,
         [Parameter(Mandatory = $true)][string] $ConfigPath,
         [Parameter(Mandatory = $true)][string] $SecretPath,
-        [Parameter(Mandatory = $true)][ValidateSet('validate', 'pull', 'start-db', 'database-id')][string] $Operation
+        [Parameter(Mandatory = $true)][ValidateSet('validate', 'pull', 'start-db', 'start-app', 'database-id')][string] $Operation
     )
     $arguments = @(Get-EkipleComposeArguments @PSBoundParameters)
     try { $result = Invoke-EkipleDockerCommand -Arguments $arguments }
@@ -470,4 +515,4 @@ function Invoke-EkipleCheckpoint {
     }
 }
 
-Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, Assert-EkipleSsd, New-EkipleLanConfig, Write-EkipleLanConfig, Invoke-EkipleBasicPreflight, Initialize-EkipleLanFiles, Confirm-EkipleDataOwnership, Get-EkipleComposeArguments, Invoke-EkipleCompose, Start-EkipleLanDatabase
+Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, Assert-EkipleSsd, New-EkipleLanConfig, Write-EkipleLanConfig, Invoke-EkipleBasicPreflight, Initialize-EkipleLanFiles, Confirm-EkipleDataOwnership, Get-EkipleComposeArguments, Invoke-EkipleCompose, Start-EkipleLanDatabase, Start-EkipleLanBootstrap

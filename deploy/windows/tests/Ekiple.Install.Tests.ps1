@@ -459,6 +459,14 @@ Describe 'Compose appliance commands' {
         ($args -contains 'up') | Should Be $false
     }
 
+    It 'starts application services only after the database preparation stage' {
+        $args = @(Get-EkipleComposeArguments -Project 'ekipleabc123' -ComposePath 'C:\a.yml' -TemplatePath 'C:\t.env' -ConfigPath 'C:\c.env' -SecretPath 'C:\s.env' -Operation 'start-app')
+        ($args -contains 'web') | Should Be $true
+        ($args -contains 'worker') | Should Be $true
+        ($args -contains '--wait') | Should Be $true
+        ($args -contains 'down') | Should Be $false
+    }
+
     It 'reports Docker failure without exposing command output' {
         Mock Invoke-EkipleDockerCommand -ModuleName Ekiple.Install -MockWith { [pscustomobject]@{ ExitCode = 1; Output = 'secret-value' } }
         try { Invoke-EkipleCompose -Project 'ekipleabc123' -ComposePath 'C:\a.yml' -TemplatePath 'C:\t.env' -ConfigPath 'C:\c.env' -SecretPath 'C:\s.env' -Operation 'pull'; throw 'unexpected success' }
@@ -516,5 +524,55 @@ Describe 'Isolated local database preparation' {
         [IO.File]::WriteAllText((Join-Path $data 'existing-file'), 'do not touch')
         { Start-EkipleLanDatabase @parameters } | Should Throw 'not empty'
         [IO.File]::ReadAllText((Join-Path $data 'existing-file')) | Should Be 'do not touch'
+    }
+}
+
+Describe 'First owner setup orchestration' {
+    It 'reuses the protected setup token and never includes it in the state file' {
+        Mock Invoke-EkipleBasicPreflight -ModuleName Ekiple.Install -MockWith { }
+        Mock Start-EkipleLanDatabase -ModuleName Ekiple.Install -MockWith { }
+        Mock Invoke-EkipleCompose -ModuleName Ekiple.Install -MockWith {
+            param($Project, $ComposePath, $TemplatePath, $ConfigPath, $SecretPath, $Operation)
+            if ($Operation -eq 'database-id') { return ('a' * 64) }
+        }
+        $global:EkipleBootstrapMockStatus = 'new'
+        Mock Get-EkipleBootstrapDatabaseStatus -ModuleName Ekiple.Install -MockWith { $global:EkipleBootstrapMockStatus }
+        Mock Invoke-EkipleBootstrapIssue -ModuleName Ekiple.Install -MockWith { $global:EkipleBootstrapMockStatus = 'pending' }
+        $install = Join-Path $TestDrive 'setup-install'; $data = Join-Path $TestDrive 'setup-data'
+        [IO.Directory]::CreateDirectory($install) | Out-Null; [IO.Directory]::CreateDirectory($data) | Out-Null
+        $parameters = @{ InstallDirectory = $install; DataDirectory = $data; HostAddress = '192.168.1.9'; Image = ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)); InstallationId = [guid]::NewGuid(); InstallationName = 'Test Kafe'; Version = '1.2.3' }
+        Initialize-EkipleLanFiles @parameters
+        $first = Start-EkipleLanBootstrap @parameters
+        $second = Start-EkipleLanBootstrap @parameters
+        $first | Should Be $second
+        ($first -cmatch '^http://192\.168\.1\.9:3000/setup/[A-Za-z0-9_-]{43}$') | Should Be $true
+        $token = $first.Substring($first.LastIndexOf('/') + 1)
+        [IO.File]::ReadAllText((Join-Path $install 'install-state.json')).Contains($token) | Should Be $false
+    }
+
+    It 'does not create a replacement token when an existing active token file is missing' {
+        Mock Invoke-EkipleBasicPreflight -ModuleName Ekiple.Install -MockWith { }
+        Mock Start-EkipleLanDatabase -ModuleName Ekiple.Install -MockWith { }
+        Mock Invoke-EkipleCompose -ModuleName Ekiple.Install -MockWith { param($Project, $ComposePath, $TemplatePath, $ConfigPath, $SecretPath, $Operation) if ($Operation -eq 'database-id') { return ('a' * 64) } }
+        Mock Get-EkipleBootstrapDatabaseStatus -ModuleName Ekiple.Install -MockWith { 'pending' }
+        $install = Join-Path $TestDrive 'missing-token-install'; $data = Join-Path $TestDrive 'missing-token-data'
+        [IO.Directory]::CreateDirectory($install) | Out-Null; [IO.Directory]::CreateDirectory($data) | Out-Null
+        $parameters = @{ InstallDirectory = $install; DataDirectory = $data; HostAddress = '192.168.1.9'; Image = ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)); InstallationId = [guid]::NewGuid(); InstallationName = 'Test Kafe'; Version = '1.2.3' }
+        Initialize-EkipleLanFiles @parameters
+        { Start-EkipleLanBootstrap @parameters } | Should Throw 'missing'
+        [IO.File]::Exists((Join-Path $install 'bootstrap.json')) | Should Be $false
+    }
+
+    It 'starts the application without issuing a new token after setup is complete' {
+        Mock Invoke-EkipleBasicPreflight -ModuleName Ekiple.Install -MockWith { }
+        Mock Start-EkipleLanDatabase -ModuleName Ekiple.Install -MockWith { }
+        Mock Invoke-EkipleCompose -ModuleName Ekiple.Install -MockWith { param($Project, $ComposePath, $TemplatePath, $ConfigPath, $SecretPath, $Operation) if ($Operation -eq 'database-id') { return ('a' * 64) } }
+        Mock Get-EkipleBootstrapDatabaseStatus -ModuleName Ekiple.Install -MockWith { 'complete' }
+        $install = Join-Path $TestDrive 'complete-install'; $data = Join-Path $TestDrive 'complete-data'
+        [IO.Directory]::CreateDirectory($install) | Out-Null; [IO.Directory]::CreateDirectory($data) | Out-Null
+        $parameters = @{ InstallDirectory = $install; DataDirectory = $data; HostAddress = '192.168.1.9'; Image = ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)); InstallationId = [guid]::NewGuid(); InstallationName = 'Test Kafe'; Version = '1.2.3' }
+        Initialize-EkipleLanFiles @parameters
+        @(Start-EkipleLanBootstrap @parameters).Count | Should Be 0
+        [IO.File]::Exists((Join-Path $install 'bootstrap.json')) | Should Be $false
     }
 }

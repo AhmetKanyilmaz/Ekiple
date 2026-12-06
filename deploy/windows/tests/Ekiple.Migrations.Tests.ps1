@@ -67,4 +67,11 @@ Describe 'First-owner token issuance SQL' {
     It 'refuses container names that could alter the command line' {
         { Invoke-EkipleBootstrapIssue -Container 'db;bad' -Digest ('a' * 64) -ExpiresAt ([DateTimeOffset]::UtcNow.AddMinutes(30)) } | Should Throw
     }
+
+    It 'only accepts known database bootstrap states' {
+        Mock Invoke-EkipleDatabaseSql -ModuleName Ekiple.Migrations -MockWith { 'pending' }
+        Get-EkipleBootstrapDatabaseStatus -Container ('a' * 64) | Should Be 'pending'
+        Mock Invoke-EkipleDatabaseSql -ModuleName Ekiple.Migrations -MockWith { 'unexpected' }
+        { Get-EkipleBootstrapDatabaseStatus -Container ('a' * 64) } | Should Throw
+    }
 }

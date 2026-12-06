@@ -1,11 +1,11 @@
 Set-StrictMode -Version Latest
 
-function Invoke-EkipleDatabaseSql([string] $Container, [string] $Sql) {
+function Invoke-EkipleDatabaseSql([string] $Container, [string] $Sql, [switch] $CaptureOutput) {
     if ($Container -cnotmatch '^[a-f0-9]{12,64}$') { throw 'Invalid database container ID.' }
     $docker = (Get-Command docker.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
     $start = New-Object Diagnostics.ProcessStartInfo
     $start.FileName = $docker
-    $start.Arguments = "exec -i $Container psql -X -U postgres -d postgres"
+    $start.Arguments = "exec -i $Container psql -X -t -A -U postgres -d postgres"
     $start.UseShellExecute = $false
     $start.CreateNoWindow = $true
     $start.RedirectStandardInput = $true
@@ -21,11 +21,22 @@ function Invoke-EkipleDatabaseSql([string] $Container, [string] $Sql) {
         $process.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
         $process.StandardInput.Close()
         if (-not $process.WaitForExit(30000)) { $process.Kill(); throw 'Database operation timed out.' }
-        $null = $stdout.GetAwaiter().GetResult()
+        $output = $stdout.GetAwaiter().GetResult()
         $null = $stderr.GetAwaiter().GetResult()
         if ($process.ExitCode -ne 0) { throw 'Database operation failed.' }
+        if ($CaptureOutput) { return $output.Trim() }
     }
     finally { $process.Dispose() }
+}
+
+function Get-EkipleBootstrapDatabaseStatus {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $Container)
+    if ($Container -cnotmatch '^[a-f0-9]{12,64}$') { throw 'Invalid database container ID.' }
+    $sql = "\set ON_ERROR_STOP on`nSELECT CASE WHEN EXISTS (SELECT 1 FROM public.organizations) THEN 'complete' WHEN EXISTS (SELECT 1 FROM private.installation_tokens WHERE purpose = 'initial' AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at > now()) THEN 'pending' ELSE 'new' END;`n"
+    $result = Invoke-EkipleDatabaseSql -Container $Container -Sql $sql -CaptureOutput
+    if ($result -cnotin @('new', 'pending', 'complete')) { throw 'Invalid bootstrap database status.' }
+    return $result
 }
 
 function Invoke-EkipleBootstrapIssue {
@@ -178,4 +189,4 @@ function Invoke-EkipleMigrations {
     }
 }
 
-Export-ModuleMember -Function Get-EkipleMigrationFiles, Get-EkipleMigrationScript, Invoke-EkipleMigrations, Get-EkipleBootstrapIssueSql, Invoke-EkipleBootstrapIssue
+Export-ModuleMember -Function Get-EkipleMigrationFiles, Get-EkipleMigrationScript, Invoke-EkipleMigrations, Get-EkipleBootstrapIssueSql, Invoke-EkipleBootstrapIssue, Get-EkipleBootstrapDatabaseStatus
