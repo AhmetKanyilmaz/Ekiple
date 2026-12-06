@@ -633,3 +633,80 @@ Describe 'First owner setup orchestration' {
         [IO.File]::Exists((Join-Path $install 'bootstrap.json')) | Should Be $false
     }
 }
+
+Describe 'Local installer entry point' {
+    It 'checks prerequisites before creating an installation directory' {
+        Mock Invoke-EkipleBasicPreflight -ModuleName Ekiple.Install -MockWith { throw 'prerequisite failed' }
+        $install = Join-Path $TestDrive 'entry-failed'
+        { Invoke-EkipleLocalInstaller -InstallDirectory $install -HostAddress '192.168.1.9' -InstallationName 'Test Kafe' -Image ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)) -Version '1.2.3' } | Should Throw 'prerequisite failed'
+        [IO.Directory]::Exists($install) | Should Be $false
+    }
+
+    It 'creates a protected installation directory and starts a fresh LAN setup' {
+        Mock Invoke-EkipleBasicPreflight -ModuleName Ekiple.Install -MockWith { }
+        Mock Start-EkipleLanBootstrap -ModuleName Ekiple.Install -MockWith { $global:EkipleEntryStarted = $true }
+        $global:EkipleEntryStarted = $false
+        $install = Join-Path $TestDrive 'entry-new'
+        Invoke-EkipleLocalInstaller -InstallDirectory $install -HostAddress '192.168.1.9' -InstallationName 'Test Kafe' -Image ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)) -Version '1.2.3'
+        $global:EkipleEntryStarted | Should Be $true
+        (Get-Acl -LiteralPath $install).AreAccessRulesProtected | Should Be $true
+        [IO.Directory]::Exists((Join-Path $install 'data')) | Should Be $true
+    }
+
+    It 'refuses to recreate a missing data directory for an existing installation' {
+        Mock Invoke-EkipleBasicPreflight -ModuleName Ekiple.Install -MockWith { }
+        $install = Join-Path $TestDrive 'entry-missing-data'
+        New-EkipleInstallDirectory -Path $install
+        $config = New-EkipleLanConfig -DataDirectory (Join-Path $install 'data') -HostAddress '192.168.1.9' -Image ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)) -InstallationId ([guid]::NewGuid()) -InstallationName 'Test Kafe' -Version '1.2.3'
+        Write-EkipleLanConfig -Path (Join-Path $install 'installation.env') -Config $config
+        [IO.File]::WriteAllText((Join-Path $install 'install-state.json'), '{"version":1,"completed":["prerequisites"]}')
+        { Invoke-EkipleLocalInstaller -InstallDirectory $install -HostAddress '192.168.1.9' -InstallationName 'Test Kafe' -Image ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)) -Version '1.2.3' } | Should Throw 'data directory'
+        [IO.Directory]::Exists((Join-Path $install 'data')) | Should Be $false
+    }
+
+    It 'reuses the saved installation identity and rejects an unapproved image change' {
+        Mock Invoke-EkipleBasicPreflight -ModuleName Ekiple.Install -MockWith { }
+        Mock Start-EkipleLanBootstrap -ModuleName Ekiple.Install -MockWith {
+            param($InstallDirectory, $DataDirectory, $HostAddress, $Image, $InstallationId, $InstallationName, $Version, $WebPort, $ApiPort)
+            $global:EkipleEntryIdentity = $InstallationId
+        }
+        $install = Join-Path $TestDrive 'entry-resume'; New-EkipleInstallDirectory -Path $install
+        $data = Join-Path $install 'data'; [IO.Directory]::CreateDirectory($data) | Out-Null
+        $image = 'ghcr.io/example/ekiple@sha256:' + ('a' * 64)
+        $id = [guid]'eb1e7878-9625-4c36-ae48-c1d33c899e00'
+        $config = New-EkipleLanConfig -DataDirectory $data -HostAddress '192.168.1.9' -Image $image -InstallationId $id -InstallationName 'Test Kafe' -Version '1.2.3'
+        Write-EkipleLanConfig -Path (Join-Path $install 'installation.env') -Config $config
+        $global:EkipleEntryIdentity = $null
+        Invoke-EkipleLocalInstaller -InstallDirectory $install -Image $image -Version '1.2.3'
+        $global:EkipleEntryIdentity | Should Be $id
+        { Invoke-EkipleLocalInstaller -InstallDirectory $install -Image ('ghcr.io/example/ekiple@sha256:' + ('b' * 64)) -Version '1.2.3' } | Should Throw 'different release'
+    }
+
+    It 'opens the login page on the configured default port after setup is complete' {
+        Mock Invoke-EkipleBasicPreflight -ModuleName Ekiple.Install -MockWith { }
+        Mock Start-EkipleLanBootstrap -ModuleName Ekiple.Install -MockWith { }
+        Mock Start-Process -ModuleName Ekiple.Install -MockWith { param($FilePath) $global:EkipleOpenedUrl = $FilePath }
+        $global:EkipleOpenedUrl = $null
+        Invoke-EkipleLocalInstaller -InstallDirectory (Join-Path $TestDrive 'entry-browser') -HostAddress '192.168.1.9' -InstallationName 'Test Kafe' -Image ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)) -Version '1.2.3' -LaunchBrowser
+        $global:EkipleOpenedUrl | Should Be 'http://192.168.1.9:3000/login'
+    }
+}
+
+Describe 'Release metadata validation' {
+    It 'accepts a semantic version and immutable GHCR application image' {
+        $path = Join-Path $TestDrive 'release-valid.json'
+        $image = 'ghcr.io/example/ekiple@sha256:' + ('a' * 64)
+        @{ version = '1.2.3'; applicationImage = $image; images = @{} } | ConvertTo-Json -Compress | Set-Content -LiteralPath $path -Encoding UTF8
+        $info = Get-EkipleReleaseInfo -Path $path
+        $info.Version | Should Be '1.2.3'
+        $info.Image | Should Be $image
+    }
+
+    It 'rejects missing or mutable image references and invalid versions' {
+        $path = Join-Path $TestDrive 'release-invalid.json'
+        [IO.File]::WriteAllText($path, '{"version":"1.2.3","applicationImage":"ghcr.io/example/ekiple:latest"}')
+        { Get-EkipleReleaseInfo -Path $path } | Should Throw
+        [IO.File]::WriteAllText($path, '{"version":"latest","applicationImage":"invalid"}')
+        { Get-EkipleReleaseInfo -Path $path } | Should Throw
+    }
+}

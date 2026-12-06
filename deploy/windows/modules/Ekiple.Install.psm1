@@ -3,6 +3,65 @@ Import-Module (Join-Path $PSScriptRoot 'Ekiple.Migrations.psm1') -ErrorAction St
 Import-Module (Join-Path $PSScriptRoot 'Ekiple.Secrets.psm1') -ErrorAction Stop
 Import-Module (Join-Path $PSScriptRoot 'Ekiple.Health.psm1') -ErrorAction Stop
 
+function Get-EkipleReleaseInfo {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $Path)
+    try { $release = [IO.File]::ReadAllText([IO.Path]::GetFullPath($Path), [Text.Encoding]::UTF8) | ConvertFrom-Json -ErrorAction Stop }
+    catch { throw 'Release metadata is missing or invalid.' }
+    if ($null -eq $release -or $release.PSObject.Properties.Name -notcontains 'version' -or $release.PSObject.Properties.Name -notcontains 'applicationImage' -or
+        $release.version -isnot [string] -or $release.version -cnotmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$' -or
+        $release.applicationImage -isnot [string] -or $release.applicationImage -cnotmatch '^ghcr\.io/[a-z0-9]+(?:[._-][a-z0-9]+)*(?:/[a-z0-9]+(?:[._-][a-z0-9]+)*)+@sha256:[a-f0-9]{64}$') {
+        throw 'Release metadata must contain a version and an immutable GHCR image.'
+    }
+    return [pscustomobject]@{ Version = $release.version; Image = $release.applicationImage }
+}
+
+function Invoke-EkipleLocalInstaller {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $InstallDirectory,
+        [Parameter(Mandatory = $true)][string] $Image,
+        [Parameter(Mandatory = $true)][string] $Version,
+        [string] $HostAddress,
+        [string] $InstallationName,
+        [switch] $LaunchBrowser
+    )
+    $installRoot = [IO.Path]::GetFullPath($InstallDirectory)
+    $configPath = Join-Path $installRoot 'installation.env'
+    $statePath = Join-Path $installRoot 'install-state.json'
+    if ([IO.File]::Exists($configPath)) {
+        $existing = Read-EkipleLanConfig -Path $configPath
+        if ($existing.EKIPLE_IMAGE -cne $Image -or $existing.APP_VERSION -cne $Version) { throw 'Existing installation uses a different release; update is not automatic.' }
+        if (($HostAddress -and $HostAddress -cne $existing.EKIPLE_BIND_IP) -or ($InstallationName -and $InstallationName -cne $existing.INSTALLATION_NAME)) { throw 'Existing installation settings differ; refusing to overwrite them.' }
+        $dataRoot = $existing.EKIPLE_DATA_DIR
+        $parameters = @{
+            InstallDirectory = $installRoot; DataDirectory = $dataRoot; HostAddress = $existing.EKIPLE_BIND_IP
+            Image = $Image; InstallationId = [guid]$existing.INSTALLATION_ID; InstallationName = $existing.INSTALLATION_NAME
+            Version = $Version; WebPort = [int]$existing.EKIPLE_WEB_PORT; ApiPort = [int]$existing.EKIPLE_API_PORT
+        }
+    }
+    else {
+        if ([IO.File]::Exists($statePath)) { throw 'Existing installation configuration is missing; refusing to regenerate it.' }
+        if ([string]::IsNullOrWhiteSpace($HostAddress)) { $HostAddress = Read-Host 'Yerel ag IP adresi (ornegin 192.168.1.10)' }
+        if ([string]::IsNullOrWhiteSpace($InstallationName)) { $InstallationName = Read-Host 'Isletme veya kurulum adi' }
+        $dataRoot = Join-Path $installRoot 'data'
+        $parameters = @{
+            InstallDirectory = $installRoot; DataDirectory = $dataRoot; HostAddress = $HostAddress
+            Image = $Image; InstallationId = [guid]::NewGuid(); InstallationName = $InstallationName; Version = $Version; WebPort = 3000; ApiPort = 8000
+        }
+        $null = New-EkipleLanConfig -DataDirectory $dataRoot -HostAddress $HostAddress -Image $Image -InstallationId $parameters.InstallationId -InstallationName $InstallationName -Version $Version
+    }
+    if (-not [IO.Directory]::Exists($dataRoot) -and ([IO.File]::Exists($configPath) -or [IO.File]::Exists($statePath))) { throw 'Existing data directory is missing; refusing to recreate it.' }
+    Invoke-EkipleBasicPreflight -DataDirectory $dataRoot
+    New-EkipleInstallDirectory -Path $installRoot
+    if (-not [IO.Directory]::Exists($dataRoot)) { $null = [IO.Directory]::CreateDirectory($dataRoot) }
+    $setupUrl = Start-EkipleLanBootstrap @parameters
+    if ($LaunchBrowser) {
+        if ($null -ne $setupUrl) { Start-Process -FilePath $setupUrl -ErrorAction Stop }
+        else { Start-Process -FilePath "http://$($parameters.HostAddress):$($parameters.WebPort)/login" -ErrorAction Stop }
+    }
+}
+
 function New-EkipleInstallDirectory {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string] $Path)
@@ -567,4 +626,4 @@ function Invoke-EkipleCheckpoint {
     }
 }
 
-Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, Assert-EkipleSsd, New-EkipleInstallDirectory, New-EkipleLanConfig, Write-EkipleLanConfig, Read-EkipleLanConfig, Invoke-EkipleBasicPreflight, Initialize-EkipleLanFiles, Confirm-EkipleDataOwnership, Get-EkipleComposeArguments, Invoke-EkipleCompose, Start-EkipleLanDatabase, Start-EkipleLanBootstrap
+Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, Assert-EkipleSsd, New-EkipleInstallDirectory, New-EkipleLanConfig, Write-EkipleLanConfig, Read-EkipleLanConfig, Invoke-EkipleBasicPreflight, Initialize-EkipleLanFiles, Confirm-EkipleDataOwnership, Get-EkipleComposeArguments, Invoke-EkipleCompose, Start-EkipleLanDatabase, Start-EkipleLanBootstrap, Invoke-EkipleLocalInstaller, Get-EkipleReleaseInfo
