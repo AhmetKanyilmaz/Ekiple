@@ -40,7 +40,22 @@ function Invoke-EkipleBasicPreflight {
     param([Parameter(Mandatory = $true)][string] $DataDirectory)
     $facts = Get-EkipleHostFacts -DataDirectory $DataDirectory
     Assert-EkipleHostRequirements @facts
+    Assert-EkipleSsd -DataDirectory $DataDirectory
     Assert-EkipleContainerRuntime
+}
+
+function Get-EkiplePhysicalMediaType([char] $DriveLetter) {
+    @(Get-Partition -DriveLetter $DriveLetter -ErrorAction Stop | Get-Disk -ErrorAction Stop | Get-PhysicalDisk -ErrorAction Stop | ForEach-Object { [string]$_.MediaType })
+}
+
+function Assert-EkipleSsd {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $DataDirectory)
+    $root = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($DataDirectory))
+    if ($root -notmatch '^[A-Za-z]:\\$') { throw 'Data directory must be on a local SSD.' }
+    try { $mediaTypes = @(Get-EkiplePhysicalMediaType -DriveLetter $root[0]) }
+    catch { throw 'Unable to verify the data drive is an SSD.' }
+    if ($mediaTypes.Count -eq 0 -or @($mediaTypes | Where-Object { $_ -ne 'SSD' }).Count -gt 0) { throw 'The data drive must be a verified SSD.' }
 }
 
 function New-EkipleLanConfig {
@@ -315,4 +330,4 @@ function Invoke-EkipleCheckpoint {
     }
 }
 
-Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, New-EkipleLanConfig, Write-EkipleLanConfig, Invoke-EkipleBasicPreflight, Initialize-EkipleLanFiles
+Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, Assert-EkipleSsd, New-EkipleLanConfig, Write-EkipleLanConfig, Invoke-EkipleBasicPreflight, Initialize-EkipleLanFiles

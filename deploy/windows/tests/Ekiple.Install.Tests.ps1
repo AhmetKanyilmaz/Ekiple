@@ -258,8 +258,24 @@ Describe 'Installation preflight' {
 
     It 'stops when the container runtime is unavailable' {
         Mock Get-EkipleHostFacts -ModuleName Ekiple.Install -MockWith { @{ ProductType = 1; Version = '10.0.22631'; Architecture = 'AMD64'; MemoryBytes = 8GB; FreeBytes = 80GB } }
+        Mock Assert-EkipleSsd -ModuleName Ekiple.Install -MockWith { }
         Mock Assert-EkipleContainerRuntime -ModuleName Ekiple.Install -MockWith { throw 'runtime unavailable' }
         { Invoke-EkipleBasicPreflight -DataDirectory $TestDrive } | Should Throw
+    }
+}
+
+Describe 'Installation data disk type' {
+    It 'accepts SSD-backed disks and refuses HDD or unknown media' {
+        Mock Get-EkiplePhysicalMediaType -ModuleName Ekiple.Install -MockWith { 'SSD' }
+        { Assert-EkipleSsd -DataDirectory $TestDrive } | Should Not Throw
+        Mock Get-EkiplePhysicalMediaType -ModuleName Ekiple.Install -MockWith { 'HDD' }
+        { Assert-EkipleSsd -DataDirectory $TestDrive } | Should Throw
+        Mock Get-EkiplePhysicalMediaType -ModuleName Ekiple.Install -MockWith { 'Unspecified' }
+        { Assert-EkipleSsd -DataDirectory $TestDrive } | Should Throw
+        Mock Get-EkiplePhysicalMediaType -ModuleName Ekiple.Install -MockWith { 'SSD'; 'HDD' }
+        { Assert-EkipleSsd -DataDirectory $TestDrive } | Should Throw
+        Mock Get-EkiplePhysicalMediaType -ModuleName Ekiple.Install -MockWith { }
+        { Assert-EkipleSsd -DataDirectory $TestDrive } | Should Throw
     }
 }
 
