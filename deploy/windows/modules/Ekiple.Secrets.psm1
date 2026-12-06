@@ -1,5 +1,34 @@
 Set-StrictMode -Version Latest
 
+function Copy-EkipleSecrets {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $Source, [Parameter(Mandatory = $true)][string] $Destination)
+    $sourcePath = [IO.Path]::GetFullPath($Source)
+    $target = [IO.Path]::GetFullPath($Destination)
+    if (-not [IO.File]::Exists($sourcePath) -or (Get-Item -LiteralPath $sourcePath).Length -gt 65536) { throw 'Secret source file is missing or too large.' }
+    Test-EkipleExistingSecrets -Path $sourcePath
+    if ([IO.File]::Exists($target) -or -not [IO.Directory]::Exists([IO.Path]::GetDirectoryName($target))) { throw 'Secret backup target already exists or its directory is missing.' }
+    $bytes = [IO.File]::ReadAllBytes($sourcePath)
+    $access = New-Object Security.AccessControl.FileSecurity
+    $access.SetAccessRuleProtection($true, $false)
+    foreach ($sid in @([Security.Principal.WindowsIdentity]::GetCurrent().User, (New-Object Security.Principal.SecurityIdentifier('S-1-5-18')), (New-Object Security.Principal.SecurityIdentifier('S-1-5-32-544')))) {
+        $access.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($sid, 'FullControl', 'Allow')))
+    }
+    $temporary = "$target.$([guid]::NewGuid().ToString('N')).tmp"
+    $stream = $null
+    try {
+        $stream = New-Object IO.FileStream($temporary, [IO.FileMode]::CreateNew, [Security.AccessControl.FileSystemRights]::FullControl, [IO.FileShare]::None, 4096, [IO.FileOptions]::WriteThrough, $access)
+        $stream.Write($bytes, 0, $bytes.Length); $stream.Flush($true); $stream.Dispose(); $stream = $null
+        [IO.File]::Move($temporary, $target)
+        Test-EkipleExistingSecrets -Path $target
+    }
+    finally {
+        if ($stream) { $stream.Dispose() }
+        if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) }
+        [Array]::Clear($bytes, 0, $bytes.Length)
+    }
+}
+
 function ConvertTo-EkipleBase64Url([byte[]] $Bytes) {
     [Convert]::ToBase64String($Bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')
 }
@@ -202,4 +231,4 @@ function New-EkipleSecrets {
     }
 }
 
-Export-ModuleMember -Function New-EkipleSecretSet, New-EkipleSecrets, New-EkipleBootstrapToken, New-EkipleBootstrapTokenFile, Test-EkipleExistingSecrets
+Export-ModuleMember -Function New-EkipleSecretSet, New-EkipleSecrets, New-EkipleBootstrapToken, New-EkipleBootstrapTokenFile, Test-EkipleExistingSecrets, Copy-EkipleSecrets

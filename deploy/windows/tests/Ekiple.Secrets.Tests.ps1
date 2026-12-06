@@ -13,6 +13,16 @@ function Test-TokenSignature([string] $Token, [string] $Secret, [string] $Role) 
 }
 
 Describe 'Installation secret generation' {
+    It 'copies existing secrets to a protected new backup file without overwriting' {
+        $source = Join-Path $TestDrive 'source-secrets.env'
+        $destination = Join-Path $TestDrive 'backup-secrets.env'
+        New-EkipleSecrets -Path $source
+        Copy-EkipleSecrets -Source $source -Destination $destination
+        (Get-Acl -LiteralPath $destination).AreAccessRulesProtected | Should Be $true
+        [Convert]::ToBase64String([IO.File]::ReadAllBytes($destination)) | Should Be ([Convert]::ToBase64String([IO.File]::ReadAllBytes($source)))
+        { Copy-EkipleSecrets -Source $source -Destination $destination } | Should Throw
+    }
+
     It 'preserves a protected bootstrap token on resume and refuses corrupted state' {
         $path = Join-Path $TestDrive 'bootstrap.json'
         $first = New-EkipleBootstrapTokenFile -Path $path
