@@ -380,4 +380,12 @@ Describe 'Initialize local installation files' {
         [IO.File]::ReadAllText($marker) | Should Be 'keep existing data'
         @(Get-ChildItem -LiteralPath $install -Force).Count | Should Be 0
     }
+
+    It 'rejects an installation directory inside the data directory' {
+        Mock Invoke-EkipleBasicPreflight -ModuleName Ekiple.Install -MockWith { }
+        $data = Join-Path $TestDrive 'overlap-data'
+        $install = Join-Path $data 'install'
+        [IO.Directory]::CreateDirectory($install) | Out-Null
+        { Initialize-EkipleLanFiles -InstallDirectory $install -DataDirectory $data -HostAddress '192.168.1.9' -Image ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)) -InstallationId ([guid]::NewGuid()) -InstallationName 'Test Kafe' -Version '1.2.3' } | Should Throw 'overlap'
+    }
 }
