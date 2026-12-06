@@ -16,7 +16,7 @@ Describe 'Installation secret generation' {
     It 'creates an independent bootstrap token with a matching SHA-256 digest' {
         $first = New-EkipleBootstrapToken
         $second = New-EkipleBootstrapToken
-        $first.Token | Should Match '^[A-Za-z0-9_-]{43}$'
+        ($first.Token -cmatch '^[A-Za-z0-9_-]{43}$') | Should Be $true
         ($first.Token -ne $second.Token) | Should Be $true
         $encoded = $first.Token.Replace('-', '+').Replace('_', '/') + '='
         $bytes = [Convert]::FromBase64String($encoded)

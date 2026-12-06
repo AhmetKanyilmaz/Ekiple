@@ -125,3 +125,54 @@ Describe 'Installation plan execution' {
         $script:ran | Should Be $false
     }
 }
+
+Describe 'Container runtime readiness' {
+    It 'accepts an available WSL and Linux Docker engine with Compose' {
+        Mock Invoke-EkipleRuntimeProbe -ModuleName Ekiple.Install -MockWith {
+            param($Executable, $Arguments)
+            if ($Executable -eq 'wsl.exe') { return [pscustomobject]@{ ExitCode = 0; Output = '' } }
+            if ($Arguments -eq 'info --format "{{.OSType}}"') { return [pscustomobject]@{ ExitCode = 0; Output = 'linux' } }
+            return [pscustomobject]@{ ExitCode = 0; Output = '2.30.0' }
+        }
+        { Assert-EkipleContainerRuntime } | Should Not Throw
+    }
+
+    It 'stops if WSL, Compose or the Linux engine is unavailable' {
+        Mock Invoke-EkipleRuntimeProbe -ModuleName Ekiple.Install -MockWith { [pscustomobject]@{ ExitCode = 1; Output = '' } }
+        { Assert-EkipleContainerRuntime } | Should Throw
+        Mock Invoke-EkipleRuntimeProbe -ModuleName Ekiple.Install -MockWith {
+            param($Executable, $Arguments)
+            if ($Executable -eq 'wsl.exe') { return [pscustomobject]@{ ExitCode = 0; Output = '' } }
+            if ($Arguments -eq 'info --format "{{.OSType}}"') { return [pscustomobject]@{ ExitCode = 0; Output = 'windows' } }
+            return [pscustomobject]@{ ExitCode = 0; Output = '2.30.0' }
+        }
+        { Assert-EkipleContainerRuntime } | Should Throw
+        Mock Invoke-EkipleRuntimeProbe -ModuleName Ekiple.Install -MockWith {
+            param($Executable, $Arguments)
+            if ($Executable -eq 'wsl.exe') { return [pscustomobject]@{ ExitCode = 0; Output = '' } }
+            if ($Arguments -eq 'info --format "{{.OSType}}"') { return [pscustomobject]@{ ExitCode = 0; Output = 'linux' } }
+            return [pscustomobject]@{ ExitCode = 1; Output = '' }
+        }
+        { Assert-EkipleContainerRuntime } | Should Throw
+    }
+
+    It 'accepts later Compose major versions that support v2 syntax' {
+        Mock Invoke-EkipleRuntimeProbe -ModuleName Ekiple.Install -MockWith {
+            param($Executable, $Arguments)
+            if ($Executable -eq 'wsl.exe') { return [pscustomobject]@{ ExitCode = 0; Output = '' } }
+            if ($Arguments -eq 'info --format "{{.OSType}}"') { return [pscustomobject]@{ ExitCode = 0; Output = 'linux' } }
+            return [pscustomobject]@{ ExitCode = 0; Output = '5.5.1' }
+        }
+        { Assert-EkipleContainerRuntime } | Should Not Throw
+    }
+
+    It 'rejects Compose versions too old for the appliance configuration' {
+        Mock Invoke-EkipleRuntimeProbe -ModuleName Ekiple.Install -MockWith {
+            param($Executable, $Arguments)
+            if ($Executable -eq 'wsl.exe') { return [pscustomobject]@{ ExitCode = 0; Output = '' } }
+            if ($Arguments -eq 'info --format "{{.OSType}}"') { return [pscustomobject]@{ ExitCode = 0; Output = 'linux' } }
+            return [pscustomobject]@{ ExitCode = 0; Output = '2.23.0' }
+        }
+        { Assert-EkipleContainerRuntime } | Should Throw
+    }
+}

@@ -1,5 +1,45 @@
 Set-StrictMode -Version Latest
 
+function Invoke-EkipleRuntimeProbe {
+    param([string] $Executable, [string] $Arguments)
+    $command = Get-Command $Executable -CommandType Application -ErrorAction Stop | Select-Object -First 1
+    $start = New-Object Diagnostics.ProcessStartInfo
+    $start.FileName = $command.Source
+    $start.Arguments = $Arguments
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $process = New-Object Diagnostics.Process
+    $process.StartInfo = $start
+    try {
+        if (-not $process.Start()) { throw 'Runtime check could not start.' }
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        if (-not $process.WaitForExit(30000)) { $process.Kill(); throw 'Runtime check timed out.' }
+        $output = $stdout.GetAwaiter().GetResult()
+        $null = $stderr.GetAwaiter().GetResult()
+        return [pscustomobject]@{ ExitCode = $process.ExitCode; Output = $output.Trim() }
+    }
+    finally { $process.Dispose() }
+}
+
+function Assert-EkipleContainerRuntime {
+    [CmdletBinding()]
+    param()
+    try { $wsl = Invoke-EkipleRuntimeProbe -Executable 'wsl.exe' -Arguments '--status' }
+    catch { throw 'WSL is unavailable. Install and initialize WSL before continuing.' }
+    if ($wsl.ExitCode -ne 0) { throw 'WSL is unavailable. Install and initialize WSL before continuing.' }
+    try { $engine = Invoke-EkipleRuntimeProbe -Executable 'docker.exe' -Arguments 'info --format "{{.OSType}}"' }
+    catch { throw 'Docker Desktop is unavailable or not running.' }
+    if ($engine.ExitCode -ne 0 -or $engine.Output.Trim() -cne 'linux') { throw 'A running Linux Docker engine is required.' }
+    try { $compose = Invoke-EkipleRuntimeProbe -Executable 'docker.exe' -Arguments 'compose version --short' }
+    catch { throw 'Docker Compose is unavailable.' }
+    if ($compose.ExitCode -ne 0 -or $compose.Output.Trim() -notmatch '^v?(\d+)\.(\d+)\.(\d+)(?:[-+][A-Za-z0-9.-]+)?$') { throw 'A compatible Docker Compose version is required.' }
+    $version = [version]::new([int]$Matches[1], [int]$Matches[2], [int]$Matches[3])
+    if ($version -lt [version]'2.24.4') { throw 'Docker Compose 2.24.4 or later is required.' }
+}
+
 function Get-EkipleHostFacts {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string] $DataDirectory)
@@ -123,4 +163,4 @@ function Invoke-EkipleCheckpoint {
     }
 }
 
-Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts
+Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime
