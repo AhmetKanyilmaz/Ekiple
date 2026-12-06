@@ -181,12 +181,20 @@ export async function buildWindowsZip({
   outputDirectory,
   version,
   imageDigest,
+  imageRepository,
 }) {
   const semver = versionValue(version);
   if (!/^sha256:[a-f0-9]{64}$/i.test(imageDigest ?? "")) {
     throw new Error(
       "An immutable SHA-256 application image digest is required.",
     );
+  }
+  if (
+    !/^ghcr\.io\/[a-z0-9]+(?:[._-][a-z0-9]+)*(?:\/[a-z0-9]+(?:[._-][a-z0-9]+)*)+$/.test(
+      imageRepository ?? "",
+    )
+  ) {
+    throw new Error("A valid GHCR application image repository is required.");
   }
   const files = [
     ...FIXED_RELEASE_FILES,
@@ -226,7 +234,7 @@ export async function buildWindowsZip({
     throw new Error("deploy/windows/versions.json must contain valid JSON.");
   }
   const release = Buffer.from(
-    `${JSON.stringify({ ...versions, version: semver, applicationImage: imageDigest }, null, 2)}\n`,
+    `${JSON.stringify({ ...versions, version: semver, applicationImage: `${imageRepository}@${imageDigest.toLowerCase()}` }, null, 2)}\n`,
   );
   entries.push({ name: "Ekiple/release.json", data: release });
   entries.sort((left, right) => compareText(left.name, right.name));
@@ -273,10 +281,15 @@ if (
   const version =
     versionIndex >= 0 ? process.argv[versionIndex + 1] : undefined;
   const imageDigest = process.env.EKIPLE_IMAGE_DIGEST;
+  const imageRepository = process.env.EKIPLE_IMAGE_REPOSITORY;
   if (!version)
     throw new Error(
       "Usage: node scripts/release/build-windows-zip.mjs --version vX.Y.Z",
     );
-  const result = await buildWindowsZip({ version, imageDigest });
+  const result = await buildWindowsZip({
+    version,
+    imageDigest,
+    imageRepository,
+  });
   process.stdout.write(`${result.path}\nSHA-256 ${result.sha256}\n`);
 }

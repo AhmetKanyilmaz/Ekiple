@@ -5,12 +5,15 @@ import path from "node:path";
 import test from "node:test";
 
 import {
-  buildWindowsZip,
+  buildWindowsZip as buildWindowsZipRaw,
   FIXED_RELEASE_FILES,
   readZipEntries,
 } from "./build-windows-zip.mjs";
 
 const imageDigest = `sha256:${"a1".repeat(32)}`;
+const imageRepository = "ghcr.io/example/ekiple";
+const buildWindowsZip = (options) =>
+  buildWindowsZipRaw({ imageRepository, ...options });
 
 async function fixture() {
   const root = await mkdtemp(path.join(os.tmpdir(), "ekiple-release-fixture-"));
@@ -61,8 +64,37 @@ test("Windows ZIP is deterministic, sorted, rooted at Ekiple, and injects releas
     assert.deepEqual(JSON.parse(release.data.toString("utf8")), {
       version: "1.2.3",
       supabase: "self-hosted/v0.8.0",
-      applicationImage: imageDigest,
+      applicationImage: `${imageRepository}@${imageDigest}`,
     });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await rm(output, { recursive: true, force: true });
+  }
+});
+
+test("ZIP builder rejects missing or unsafe image repository names", async () => {
+  const root = await fixture();
+  const output = await mkdtemp(path.join(os.tmpdir(), "ekiple-release-out-"));
+  try {
+    for (const repository of [
+      undefined,
+      "ghcr.io/name/app:latest",
+      "ghcr.io/name/app\n",
+      "ghcr.io/name/app\nEVIL=1",
+      "https://example.com/app",
+    ]) {
+      await assert.rejects(
+        () =>
+          buildWindowsZipRaw({
+            root,
+            outputDirectory: output,
+            version: "v1.2.3",
+            imageDigest,
+            imageRepository: repository,
+          }),
+        /repository/i,
+      );
+    }
   } finally {
     await rm(root, { recursive: true, force: true });
     await rm(output, { recursive: true, force: true });
