@@ -11,6 +11,16 @@ function New-EkipleRandomValue([int] $ByteCount = 32) {
     ConvertTo-EkipleBase64Url $bytes
 }
 
+function New-EkipleBootstrapToken {
+    $bytes = New-Object byte[] 32
+    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $digest = ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '').ToLowerInvariant() }
+    finally { $sha.Dispose() }
+    [pscustomobject]@{ Token = ConvertTo-EkipleBase64Url $bytes; Digest = $digest }
+}
+
 function New-EkipleJwt([string] $Role, [string] $Secret) {
     $encoding = [Text.Encoding]::UTF8
     $header = ConvertTo-EkipleBase64Url ($encoding.GetBytes('{"alg":"HS256","typ":"JWT"}'))
@@ -136,4 +146,4 @@ function New-EkipleSecrets {
     }
 }
 
-Export-ModuleMember -Function New-EkipleSecretSet, New-EkipleSecrets
+Export-ModuleMember -Function New-EkipleSecretSet, New-EkipleSecrets, New-EkipleBootstrapToken

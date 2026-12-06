@@ -13,6 +13,20 @@ function Test-TokenSignature([string] $Token, [string] $Secret, [string] $Role) 
 }
 
 Describe 'Installation secret generation' {
+    It 'creates an independent bootstrap token with a matching SHA-256 digest' {
+        $first = New-EkipleBootstrapToken
+        $second = New-EkipleBootstrapToken
+        $first.Token | Should Match '^[A-Za-z0-9_-]{43}$'
+        ($first.Token -ne $second.Token) | Should Be $true
+        $encoded = $first.Token.Replace('-', '+').Replace('_', '/') + '='
+        $bytes = [Convert]::FromBase64String($encoded)
+        $bytes.Length | Should Be 32
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try { $digest = ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '').ToLowerInvariant() }
+        finally { $sha.Dispose() }
+        $first.Digest | Should Be $digest
+    }
+
     It 'creates independent secrets and valid role-specific signed tokens' {
         $secrets = New-EkipleSecretSet
         $secrets.PostgresPassword.Length | Should BeGreaterThan 30
