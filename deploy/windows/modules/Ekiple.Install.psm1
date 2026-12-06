@@ -1,5 +1,27 @@
 Set-StrictMode -Version Latest
 
+function Get-EkipleHostFacts {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $DataDirectory)
+    $target = [IO.Path]::GetFullPath($DataDirectory)
+    $root = [IO.Path]::GetPathRoot($target)
+    if ($root -notmatch '^[A-Za-z]:\\$') { throw 'Data directory must be on a local drive.' }
+    $disk = [IO.DriveInfo]::new($root)
+    if (-not $disk.IsReady -or $disk.DriveType -ne [IO.DriveType]::Fixed) { throw 'Data drive must be a ready fixed drive.' }
+    $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
+    $computer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+    $processors = @(Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop)
+    if ($processors.Count -eq 0) { throw 'Unable to determine processor architecture.' }
+    $architecture = if (@($processors | Where-Object { $_.Architecture -ne 9 }).Count -eq 0) { 'AMD64' } else { 'UNSUPPORTED' }
+    return @{
+        ProductType = [int]$os.ProductType
+        Version = [string]$os.Version
+        Architecture = $architecture
+        MemoryBytes = [long]$computer.TotalPhysicalMemory
+        FreeBytes = [long]$disk.AvailableFreeSpace
+    }
+}
+
 function Invoke-EkipleInstallLock {
     [CmdletBinding()]
     param(
@@ -71,4 +93,4 @@ function Invoke-EkipleCheckpoint {
     }
 }
 
-Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Assert-EkipleHostRequirements
+Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Assert-EkipleHostRequirements, Get-EkipleHostFacts

@@ -69,3 +69,25 @@ Describe 'Single installer lock' {
         $script:retryRan | Should Be $true
     }
 }
+
+Describe 'Windows host discovery' {
+    It 'collects Windows version, native CPU architecture, memory and target disk free space' {
+        Mock Get-CimInstance -ModuleName Ekiple.Install -ParameterFilter { $ClassName -eq 'Win32_OperatingSystem' } -MockWith { [pscustomobject]@{ ProductType = 1; Version = '10.0.22631' } }
+        Mock Get-CimInstance -ModuleName Ekiple.Install -ParameterFilter { $ClassName -eq 'Win32_ComputerSystem' } -MockWith { [pscustomobject]@{ TotalPhysicalMemory = 8589934592 } }
+        Mock Get-CimInstance -ModuleName Ekiple.Install -ParameterFilter { $ClassName -eq 'Win32_Processor' } -MockWith { [pscustomobject]@{ Architecture = 9 } }
+        $facts = Get-EkipleHostFacts -DataDirectory ([IO.Path]::GetTempPath())
+        $facts.ProductType | Should Be 1
+        $facts.Version | Should Be '10.0.22631'
+        $facts.Architecture | Should Be 'AMD64'
+        $facts.MemoryBytes | Should Be 8589934592
+        ($facts.FreeBytes -ge 0) | Should Be $true
+    }
+
+    It 'does not treat ARM64 processors as x64' {
+        Mock Get-CimInstance -ModuleName Ekiple.Install -ParameterFilter { $ClassName -eq 'Win32_OperatingSystem' } -MockWith { [pscustomobject]@{ ProductType = 1; Version = '10.0.22631' } }
+        Mock Get-CimInstance -ModuleName Ekiple.Install -ParameterFilter { $ClassName -eq 'Win32_ComputerSystem' } -MockWith { [pscustomobject]@{ TotalPhysicalMemory = 8589934592 } }
+        Mock Get-CimInstance -ModuleName Ekiple.Install -ParameterFilter { $ClassName -eq 'Win32_Processor' } -MockWith { [pscustomobject]@{ Architecture = 12 } }
+        $facts = Get-EkipleHostFacts -DataDirectory ([IO.Path]::GetTempPath())
+        { Assert-EkipleHostRequirements @facts } | Should Throw
+    }
+}
