@@ -92,6 +92,34 @@ Describe 'Windows host discovery' {
     }
 }
 
+Describe 'Protected installation directory' {
+    It 'creates an isolated directory and reuses it without broad inherited permissions' {
+        $path = Join-Path $TestDrive 'protected-install'
+        New-EkipleInstallDirectory -Path $path
+        [IO.Directory]::Exists($path) | Should Be $true
+        (Get-Acl -LiteralPath $path).AreAccessRulesProtected | Should Be $true
+        { New-EkipleInstallDirectory -Path $path } | Should Not Throw
+    }
+
+    It 'refuses an existing unprotected directory without changing its permissions' {
+        $path = Join-Path $TestDrive 'unprotected-install'
+        [IO.Directory]::CreateDirectory($path) | Out-Null
+        $before = (Get-Acl -LiteralPath $path).Sddl
+        { New-EkipleInstallDirectory -Path $path } | Should Throw
+        (Get-Acl -LiteralPath $path).Sddl | Should Be $before
+    }
+
+    It 'refuses an existing protected directory that grants access to everyone' {
+        $path = Join-Path $TestDrive 'exposed-install'
+        New-EkipleInstallDirectory -Path $path
+        $acl = Get-Acl -LiteralPath $path
+        $everyone = New-Object Security.Principal.SecurityIdentifier('S-1-1-0')
+        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($everyone, 'Read', 'Allow')))
+        [IO.Directory]::SetAccessControl($path, $acl)
+        { New-EkipleInstallDirectory -Path $path } | Should Throw
+    }
+}
+
 Describe 'Installation plan execution' {
     It 'executes steps in order and resumes from the failed step' {
         $state = Join-Path $TestDrive 'plan.json'

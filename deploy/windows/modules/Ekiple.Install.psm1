@@ -3,6 +3,34 @@ Import-Module (Join-Path $PSScriptRoot 'Ekiple.Migrations.psm1') -ErrorAction St
 Import-Module (Join-Path $PSScriptRoot 'Ekiple.Secrets.psm1') -ErrorAction Stop
 Import-Module (Join-Path $PSScriptRoot 'Ekiple.Health.psm1') -ErrorAction Stop
 
+function New-EkipleInstallDirectory {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $Path)
+    $target = [IO.Path]::GetFullPath($Path).TrimEnd([char]'\')
+    $root = [IO.Path]::GetPathRoot($target).TrimEnd([char]'\')
+    if ($target -eq $root -or -not [IO.Directory]::Exists([IO.Path]::GetDirectoryName($target))) { throw 'An existing parent and non-root installation path are required.' }
+    $current = [Security.Principal.WindowsIdentity]::GetCurrent().User
+    $allowed = @($current.Value, 'S-1-5-18', 'S-1-5-32-544')
+    if (-not [IO.Directory]::Exists($target)) {
+        $security = New-Object Security.AccessControl.DirectorySecurity
+        $security.SetAccessRuleProtection($true, $false)
+        $inherit = [Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [Security.AccessControl.InheritanceFlags]::ObjectInherit
+        foreach ($sid in @($current, (New-Object Security.Principal.SecurityIdentifier('S-1-5-18')), (New-Object Security.Principal.SecurityIdentifier('S-1-5-32-544')))) {
+            $rule = New-Object Security.AccessControl.FileSystemAccessRule($sid, 'FullControl', $inherit, 'None', 'Allow')
+            $security.AddAccessRule($rule)
+        }
+        $null = [IO.Directory]::CreateDirectory($target, $security)
+    }
+    if (([IO.File]::GetAttributes($target) -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Installation directory cannot be a symbolic link or junction.' }
+    $acl = Get-Acl -LiteralPath $target -ErrorAction Stop
+    if (-not $acl.AreAccessRulesProtected) { throw 'Existing installation directory has inherited permissions.' }
+    $owner = $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value
+    if ($owner -notin $allowed) { throw 'Existing installation directory has an unexpected owner.' }
+    foreach ($rule in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+        if ($rule.AccessControlType -eq 'Allow' -and $rule.IdentityReference.Value -notin $allowed) { throw 'Existing installation directory grants access to an unexpected account.' }
+    }
+}
+
 function Start-EkipleLanBootstrap {
     [CmdletBinding()]
     param(
@@ -539,4 +567,4 @@ function Invoke-EkipleCheckpoint {
     }
 }
 
-Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, Assert-EkipleSsd, New-EkipleLanConfig, Write-EkipleLanConfig, Read-EkipleLanConfig, Invoke-EkipleBasicPreflight, Initialize-EkipleLanFiles, Confirm-EkipleDataOwnership, Get-EkipleComposeArguments, Invoke-EkipleCompose, Start-EkipleLanDatabase, Start-EkipleLanBootstrap
+Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, Assert-EkipleSsd, New-EkipleInstallDirectory, New-EkipleLanConfig, Write-EkipleLanConfig, Read-EkipleLanConfig, Invoke-EkipleBasicPreflight, Initialize-EkipleLanFiles, Confirm-EkipleDataOwnership, Get-EkipleComposeArguments, Invoke-EkipleCompose, Start-EkipleLanDatabase, Start-EkipleLanBootstrap
