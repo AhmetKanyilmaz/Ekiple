@@ -467,6 +467,11 @@ Describe 'Compose appliance commands' {
         ($args -contains 'down') | Should Be $false
     }
 
+    It 'queries all Compose services for structured health status' {
+        $args = @(Get-EkipleComposeArguments -Project 'ekipleabc123' -ComposePath 'C:\a.yml' -TemplatePath 'C:\t.env' -ConfigPath 'C:\c.env' -SecretPath 'C:\s.env' -Operation 'status')
+        ($args[-4..-1] -join ',') | Should Be 'ps,--all,--format,json'
+    }
+
     It 'reports Docker failure without exposing command output' {
         Mock Invoke-EkipleDockerCommand -ModuleName Ekiple.Install -MockWith { [pscustomobject]@{ ExitCode = 1; Output = 'secret-value' } }
         try { Invoke-EkipleCompose -Project 'ekipleabc123' -ComposePath 'C:\a.yml' -TemplatePath 'C:\t.env' -ConfigPath 'C:\c.env' -SecretPath 'C:\s.env' -Operation 'pull'; throw 'unexpected success' }
@@ -534,10 +539,13 @@ Describe 'First owner setup orchestration' {
         Mock Invoke-EkipleCompose -ModuleName Ekiple.Install -MockWith {
             param($Project, $ComposePath, $TemplatePath, $ConfigPath, $SecretPath, $Operation)
             if ($Operation -eq 'database-id') { return ('a' * 64) }
+            if ($Operation -eq 'status') { return '{}' }
         }
         $global:EkipleBootstrapMockStatus = 'new'
         Mock Get-EkipleBootstrapDatabaseStatus -ModuleName Ekiple.Install -MockWith { $global:EkipleBootstrapMockStatus }
         Mock Invoke-EkipleBootstrapIssue -ModuleName Ekiple.Install -MockWith { $global:EkipleBootstrapMockStatus = 'pending' }
+        $global:EkipleHealthWasChecked = $false
+        Mock Assert-EkipleComposeHealth -ModuleName Ekiple.Install -MockWith { $global:EkipleHealthWasChecked = $true }
         $install = Join-Path $TestDrive 'setup-install'; $data = Join-Path $TestDrive 'setup-data'
         [IO.Directory]::CreateDirectory($install) | Out-Null; [IO.Directory]::CreateDirectory($data) | Out-Null
         $parameters = @{ InstallDirectory = $install; DataDirectory = $data; HostAddress = '192.168.1.9'; Image = ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)); InstallationId = [guid]::NewGuid(); InstallationName = 'Test Kafe'; Version = '1.2.3' }
@@ -545,6 +553,7 @@ Describe 'First owner setup orchestration' {
         $first = Start-EkipleLanBootstrap @parameters
         $second = Start-EkipleLanBootstrap @parameters
         $first | Should Be $second
+        $global:EkipleHealthWasChecked | Should Be $true
         ($first -cmatch '^http://192\.168\.1\.9:3000/setup/[A-Za-z0-9_-]{43}$') | Should Be $true
         $token = $first.Substring($first.LastIndexOf('/') + 1)
         [IO.File]::ReadAllText((Join-Path $install 'install-state.json')).Contains($token) | Should Be $false
@@ -553,7 +562,7 @@ Describe 'First owner setup orchestration' {
     It 'does not create a replacement token when an existing active token file is missing' {
         Mock Invoke-EkipleBasicPreflight -ModuleName Ekiple.Install -MockWith { }
         Mock Start-EkipleLanDatabase -ModuleName Ekiple.Install -MockWith { }
-        Mock Invoke-EkipleCompose -ModuleName Ekiple.Install -MockWith { param($Project, $ComposePath, $TemplatePath, $ConfigPath, $SecretPath, $Operation) if ($Operation -eq 'database-id') { return ('a' * 64) } }
+        Mock Invoke-EkipleCompose -ModuleName Ekiple.Install -MockWith { param($Project, $ComposePath, $TemplatePath, $ConfigPath, $SecretPath, $Operation) if ($Operation -eq 'database-id') { return ('a' * 64) }; if ($Operation -eq 'status') { return '{}' } }
         Mock Get-EkipleBootstrapDatabaseStatus -ModuleName Ekiple.Install -MockWith { 'pending' }
         $install = Join-Path $TestDrive 'missing-token-install'; $data = Join-Path $TestDrive 'missing-token-data'
         [IO.Directory]::CreateDirectory($install) | Out-Null; [IO.Directory]::CreateDirectory($data) | Out-Null
@@ -566,8 +575,9 @@ Describe 'First owner setup orchestration' {
     It 'starts the application without issuing a new token after setup is complete' {
         Mock Invoke-EkipleBasicPreflight -ModuleName Ekiple.Install -MockWith { }
         Mock Start-EkipleLanDatabase -ModuleName Ekiple.Install -MockWith { }
-        Mock Invoke-EkipleCompose -ModuleName Ekiple.Install -MockWith { param($Project, $ComposePath, $TemplatePath, $ConfigPath, $SecretPath, $Operation) if ($Operation -eq 'database-id') { return ('a' * 64) } }
+        Mock Invoke-EkipleCompose -ModuleName Ekiple.Install -MockWith { param($Project, $ComposePath, $TemplatePath, $ConfigPath, $SecretPath, $Operation) if ($Operation -eq 'database-id') { return ('a' * 64) }; if ($Operation -eq 'status') { return '{}' } }
         Mock Get-EkipleBootstrapDatabaseStatus -ModuleName Ekiple.Install -MockWith { 'complete' }
+        Mock Assert-EkipleComposeHealth -ModuleName Ekiple.Install -MockWith { }
         $install = Join-Path $TestDrive 'complete-install'; $data = Join-Path $TestDrive 'complete-data'
         [IO.Directory]::CreateDirectory($install) | Out-Null; [IO.Directory]::CreateDirectory($data) | Out-Null
         $parameters = @{ InstallDirectory = $install; DataDirectory = $data; HostAddress = '192.168.1.9'; Image = ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)); InstallationId = [guid]::NewGuid(); InstallationName = 'Test Kafe'; Version = '1.2.3' }

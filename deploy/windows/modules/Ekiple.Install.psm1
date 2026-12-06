@@ -1,6 +1,7 @@
 Set-StrictMode -Version Latest
 Import-Module (Join-Path $PSScriptRoot 'Ekiple.Migrations.psm1') -ErrorAction Stop
 Import-Module (Join-Path $PSScriptRoot 'Ekiple.Secrets.psm1') -ErrorAction Stop
+Import-Module (Join-Path $PSScriptRoot 'Ekiple.Health.psm1') -ErrorAction Stop
 
 function Start-EkipleLanBootstrap {
     [CmdletBinding()]
@@ -42,6 +43,8 @@ function Start-EkipleLanBootstrap {
             $setupUrl = "$($config.APP_URL)/setup/$($token.Token)"
         }
         Invoke-EkipleCompose @composeParameters -Operation start-app
+        $serviceStatus = Invoke-EkipleCompose @composeParameters -Operation status
+        Assert-EkipleComposeHealth -JsonLines $serviceStatus
         if ($null -ne $setupUrl) { return $setupUrl }
     }
 }
@@ -94,7 +97,7 @@ function Get-EkipleComposeArguments {
         [Parameter(Mandatory = $true)][string] $TemplatePath,
         [Parameter(Mandatory = $true)][string] $ConfigPath,
         [Parameter(Mandatory = $true)][string] $SecretPath,
-        [Parameter(Mandatory = $true)][ValidateSet('validate', 'pull', 'start-db', 'start-app', 'database-id')][string] $Operation
+        [Parameter(Mandatory = $true)][ValidateSet('validate', 'pull', 'start-db', 'start-app', 'database-id', 'status')][string] $Operation
     )
     if ($Project -cnotmatch '^[a-z0-9][a-z0-9_-]{0,62}$') { throw 'Invalid Compose project name.' }
     $arguments = @('compose', '--project-name', $Project, '--env-file', [IO.Path]::GetFullPath($TemplatePath), '--env-file', [IO.Path]::GetFullPath($ConfigPath), '--env-file', [IO.Path]::GetFullPath($SecretPath), '-f', [IO.Path]::GetFullPath($ComposePath))
@@ -104,6 +107,7 @@ function Get-EkipleComposeArguments {
         'start-db' { $arguments += @('up', '--detach', '--wait', '--wait-timeout', '480', 'db', 'auth', 'storage') }
         'start-app' { $arguments += @('up', '--detach', '--wait', '--wait-timeout', '480', 'web', 'worker', 'rest', 'realtime', 'storage', 'auth', 'api-gw') }
         'database-id' { $arguments += @('ps', '--quiet', 'db') }
+        'status' { $arguments += @('ps', '--all', '--format', 'json') }
     }
     return $arguments
 }
@@ -125,7 +129,7 @@ function Invoke-EkipleCompose {
         [Parameter(Mandatory = $true)][string] $TemplatePath,
         [Parameter(Mandatory = $true)][string] $ConfigPath,
         [Parameter(Mandatory = $true)][string] $SecretPath,
-        [Parameter(Mandatory = $true)][ValidateSet('validate', 'pull', 'start-db', 'start-app', 'database-id')][string] $Operation
+        [Parameter(Mandatory = $true)][ValidateSet('validate', 'pull', 'start-db', 'start-app', 'database-id', 'status')][string] $Operation
     )
     $arguments = @(Get-EkipleComposeArguments @PSBoundParameters)
     try { $result = Invoke-EkipleDockerCommand -Arguments $arguments }
@@ -135,6 +139,7 @@ function Invoke-EkipleCompose {
         if ($result.Output -cnotmatch '^[a-f0-9]{12,64}$') { throw 'Docker Compose returned an invalid database container ID.' }
         return $result.Output
     }
+    if ($Operation -eq 'status') { return $result.Output }
 }
 
 function Confirm-EkipleDataOwnership {
