@@ -1,5 +1,53 @@
 Set-StrictMode -Version Latest
 
+function New-EkipleLanConfig {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $DataDirectory,
+        [Parameter(Mandatory = $true)][string] $HostAddress,
+        [Parameter(Mandatory = $true)][string] $Image,
+        [Parameter(Mandatory = $true)][guid] $InstallationId,
+        [Parameter(Mandatory = $true)][string] $InstallationName,
+        [Parameter(Mandatory = $true)][string] $Version,
+        [ValidateRange(1,65535)][int] $WebPort = 3000,
+        [ValidateRange(1,65535)][int] $ApiPort = 8000
+    )
+    $ip = $null
+    if (-not [Net.IPAddress]::TryParse($HostAddress, [ref]$ip) -or
+        $ip.AddressFamily -ne [Net.Sockets.AddressFamily]::InterNetwork -or $ip.ToString() -cne $HostAddress) {
+        throw 'A canonical private IPv4 address is required.'
+    }
+    $octets = $ip.GetAddressBytes()
+    if (-not ($octets[0] -eq 10 -or ($octets[0] -eq 172 -and $octets[1] -ge 16 -and $octets[1] -le 31) -or ($octets[0] -eq 192 -and $octets[1] -eq 168))) {
+        throw 'A private LAN IPv4 address is required.'
+    }
+    if ($WebPort -eq $ApiPort) { throw 'Web and API ports must differ.' }
+    if ($Image -cnotmatch '^ghcr\.io/[a-z0-9]+(?:[._-][a-z0-9]+)*(?:/[a-z0-9]+(?:[._-][a-z0-9]+)*)+@sha256:[a-f0-9]{64}$') { throw 'A digest-pinned GHCR image is required.' }
+    if ($InstallationId -eq [guid]::Empty) { throw 'Installation ID cannot be empty.' }
+    if ($InstallationName.Trim().Length -lt 2 -or $InstallationName.Length -gt 80 -or $InstallationName -match '[\x00-\x1f\x7f]') { throw 'Invalid installation name.' }
+    if ($Version -cnotmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') { throw 'Invalid application version.' }
+    $directory = [IO.Path]::GetFullPath($DataDirectory)
+    if ($directory -eq [IO.Path]::GetPathRoot($directory)) { throw 'Data directory cannot be a drive root.' }
+    $appUrl = "http://${HostAddress}:$WebPort"
+    $apiUrl = "http://${HostAddress}:$ApiPort"
+    return [ordered]@{
+        EKIPLE_DATA_DIR = $directory
+        EKIPLE_IMAGE = $Image
+        EKIPLE_BIND_IP = $HostAddress
+        EKIPLE_WEB_PORT = [string]$WebPort
+        EKIPLE_API_PORT = [string]$ApiPort
+        EKIPLE_PROJECT_ID = 'ekiple' + $InstallationId.ToString('N')
+        APP_URL = $appUrl
+        SUPABASE_PUBLIC_URL = $apiUrl
+        SITE_URL = $appUrl
+        API_EXTERNAL_URL = "$apiUrl/auth/v1"
+        ADDITIONAL_REDIRECT_URLS = "$appUrl/**"
+        INSTALLATION_ID = $InstallationId.ToString()
+        INSTALLATION_NAME = $InstallationName.Trim()
+        APP_VERSION = $Version
+    }
+}
+
 function Invoke-EkipleRuntimeProbe {
     param([string] $Executable, [string] $Arguments)
     $command = Get-Command $Executable -CommandType Application -ErrorAction Stop | Select-Object -First 1
@@ -163,4 +211,4 @@ function Invoke-EkipleCheckpoint {
     }
 }
 
-Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime
+Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, New-EkipleLanConfig

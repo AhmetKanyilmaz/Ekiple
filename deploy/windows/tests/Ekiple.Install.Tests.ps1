@@ -176,3 +176,26 @@ Describe 'Container runtime readiness' {
         { Assert-EkipleContainerRuntime } | Should Throw
     }
 }
+
+Describe 'Local installation configuration' {
+    It 'generates private LAN addresses and retains the pinned image and installation identity' {
+        $id = [guid]'eb1e7878-9625-4c36-ae48-c1d33c899e00'
+        $image = 'ghcr.io/example/ekiple@sha256:' + ('a' * 64)
+        $config = New-EkipleLanConfig -DataDirectory $TestDrive -HostAddress '192.168.1.9' -Image $image -InstallationId $id -InstallationName 'Test Kafe' -Version '1.2.3'
+        $config.APP_URL | Should Be 'http://192.168.1.9:3000'
+        $config.SUPABASE_PUBLIC_URL | Should Be 'http://192.168.1.9:8000'
+        $config.EKIPLE_IMAGE | Should Be $image
+        $config.INSTALLATION_ID | Should Be $id.ToString()
+        $config.EKIPLE_DATA_DIR | Should Be ([IO.Path]::GetFullPath($TestDrive))
+        $config.Keys -contains 'JWT_SECRET' | Should Be $false
+    }
+
+    It 'rejects public addresses, tag-only images, port collisions and unsafe names' {
+        $base = @{ DataDirectory = $TestDrive; HostAddress = '192.168.1.9'; Image = ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)); InstallationId = [guid]::NewGuid(); InstallationName = 'Test Kafe'; Version = '1.2.3' }
+        $case = $base.Clone(); $case.HostAddress = '8.8.8.8'; { New-EkipleLanConfig @case } | Should Throw
+        $case = $base.Clone(); $case.HostAddress = '127.0.0.1'; { New-EkipleLanConfig @case } | Should Throw
+        $case = $base.Clone(); $case.Image = 'ghcr.io/example/ekiple:latest'; { New-EkipleLanConfig @case } | Should Throw
+        $case = $base.Clone(); $case.WebPort = 3000; $case.ApiPort = 3000; { New-EkipleLanConfig @case } | Should Throw
+        $case = $base.Clone(); $case.InstallationName = "bad`nname"; { New-EkipleLanConfig @case } | Should Throw
+    }
+}
