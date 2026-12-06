@@ -1,5 +1,55 @@
 Set-StrictMode -Version Latest
 
+function Get-EkipleComposeArguments {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $Project,
+        [Parameter(Mandatory = $true)][string] $ComposePath,
+        [Parameter(Mandatory = $true)][string] $TemplatePath,
+        [Parameter(Mandatory = $true)][string] $ConfigPath,
+        [Parameter(Mandatory = $true)][string] $SecretPath,
+        [Parameter(Mandatory = $true)][ValidateSet('validate', 'pull', 'start-db', 'database-id')][string] $Operation
+    )
+    if ($Project -cnotmatch '^[a-z0-9][a-z0-9_-]{0,62}$') { throw 'Invalid Compose project name.' }
+    $arguments = @('compose', '--project-name', $Project, '--env-file', [IO.Path]::GetFullPath($TemplatePath), '--env-file', [IO.Path]::GetFullPath($ConfigPath), '--env-file', [IO.Path]::GetFullPath($SecretPath), '-f', [IO.Path]::GetFullPath($ComposePath))
+    switch ($Operation) {
+        'validate' { $arguments += @('config', '--quiet') }
+        'pull' { $arguments += 'pull' }
+        'start-db' { $arguments += @('up', '--detach', '--wait', '--wait-timeout', '480', 'db') }
+        'database-id' { $arguments += @('ps', '--quiet', 'db') }
+    }
+    return $arguments
+}
+
+function Invoke-EkipleDockerCommand([string[]] $Arguments) {
+    $docker = (Get-Command docker.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    # Windows PowerShell treats native stderr as an error record even when Docker exits successfully.
+    $ErrorActionPreference = 'Continue'
+    try { $output = @(& $docker @Arguments 2>$null); $code = $LASTEXITCODE }
+    catch { return [pscustomobject]@{ ExitCode = 1; Output = '' } }
+    return [pscustomobject]@{ ExitCode = $code; Output = ($output -join "`n").Trim() }
+}
+
+function Invoke-EkipleCompose {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $Project,
+        [Parameter(Mandatory = $true)][string] $ComposePath,
+        [Parameter(Mandatory = $true)][string] $TemplatePath,
+        [Parameter(Mandatory = $true)][string] $ConfigPath,
+        [Parameter(Mandatory = $true)][string] $SecretPath,
+        [Parameter(Mandatory = $true)][ValidateSet('validate', 'pull', 'start-db', 'database-id')][string] $Operation
+    )
+    $arguments = @(Get-EkipleComposeArguments @PSBoundParameters)
+    try { $result = Invoke-EkipleDockerCommand -Arguments $arguments }
+    catch { throw "Docker Compose $Operation failed." }
+    if ($result.ExitCode -ne 0) { throw "Docker Compose $Operation failed." }
+    if ($Operation -eq 'database-id') {
+        if ($result.Output -cnotmatch '^[a-f0-9]{12,64}$') { throw 'Docker Compose returned an invalid database container ID.' }
+        return $result.Output
+    }
+}
+
 function Confirm-EkipleDataOwnership {
     [CmdletBinding()]
     param(
@@ -378,4 +428,4 @@ function Invoke-EkipleCheckpoint {
     }
 }
 
-Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, Assert-EkipleSsd, New-EkipleLanConfig, Write-EkipleLanConfig, Invoke-EkipleBasicPreflight, Initialize-EkipleLanFiles, Confirm-EkipleDataOwnership
+Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, Assert-EkipleSsd, New-EkipleLanConfig, Write-EkipleLanConfig, Invoke-EkipleBasicPreflight, Initialize-EkipleLanFiles, Confirm-EkipleDataOwnership, Get-EkipleComposeArguments, Invoke-EkipleCompose

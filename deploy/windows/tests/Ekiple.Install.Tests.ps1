@@ -430,3 +430,56 @@ Describe 'Installation data ownership' {
         { Confirm-EkipleDataOwnership -DataDirectory $data -MarkerPath (Join-Path $data 'marker.json') -InstallationId ([guid]::NewGuid()) } | Should Throw
     }
 }
+
+Describe 'Compose appliance commands' {
+    It 'passes configuration files with spaces as individual arguments when starting only the database' {
+        $compose = Join-Path $TestDrive 'compose file.yaml'
+        $template = Join-Path $TestDrive 'defaults file.env'
+        $config = Join-Path $TestDrive 'install file.env'
+        $secret = Join-Path $TestDrive 'secret file.env'
+        $args = @(Get-EkipleComposeArguments -Project 'ekipleabc123' -ComposePath $compose -TemplatePath $template -ConfigPath $config -SecretPath $secret -Operation 'start-db')
+        ($args -contains $compose) | Should Be $true
+        ($args -contains $template) | Should Be $true
+        ($args -contains $config) | Should Be $true
+        ($args -contains $secret) | Should Be $true
+        ($args[-1]) | Should Be 'db'
+        ($args -contains '--wait') | Should Be $true
+        ($args -contains 'down') | Should Be $false
+    }
+
+    It 'rejects unsafe project names before running Docker' {
+        { Get-EkipleComposeArguments -Project 'bad;project' -ComposePath 'C:\a.yml' -TemplatePath 'C:\t.env' -ConfigPath 'C:\c.env' -SecretPath 'C:\s.env' -Operation 'pull' } | Should Throw
+    }
+
+    It 'validates Compose configuration without starting services' {
+        $args = @(Get-EkipleComposeArguments -Project 'ekipleabc123' -ComposePath 'C:\a.yml' -TemplatePath 'C:\t.env' -ConfigPath 'C:\c.env' -SecretPath 'C:\s.env' -Operation 'validate')
+        ($args[-2]) | Should Be 'config'
+        ($args[-1]) | Should Be '--quiet'
+        ($args -contains 'up') | Should Be $false
+    }
+
+    It 'reports Docker failure without exposing command output' {
+        Mock Invoke-EkipleDockerCommand -ModuleName Ekiple.Install -MockWith { [pscustomobject]@{ ExitCode = 1; Output = 'secret-value' } }
+        try { Invoke-EkipleCompose -Project 'ekipleabc123' -ComposePath 'C:\a.yml' -TemplatePath 'C:\t.env' -ConfigPath 'C:\c.env' -SecretPath 'C:\s.env' -Operation 'pull'; throw 'unexpected success' }
+        catch { $_.Exception.Message | Should Match 'failed'; $_.Exception.Message | Should Not Match 'secret-value' }
+    }
+}
+
+Describe 'Compose command integration' {
+    It 'accepts successful commands that emit warnings and handles paths with spaces' -Skip:($null -eq (Get-Command docker -ErrorAction SilentlyContinue)) {
+        $directory = Join-Path $TestDrive 'compose path with spaces'
+        [IO.Directory]::CreateDirectory($directory) | Out-Null
+        $compose = Join-Path $directory 'compose.yaml'
+        $template = Join-Path $directory 'defaults.env'
+        $config = Join-Path $directory 'installation.env'
+        $secret = Join-Path $directory 'secrets.env'
+        [IO.File]::WriteAllText($compose, 'services:' + "`n" + '  db:' + "`n" + '    image: alpine:3' + "`n" + '    environment:' + "`n" + '      TEST_UNSET: ${EKIPLE_TEST_UNSET_OPTIONAL}' + "`n")
+        foreach ($file in @($template, $config, $secret)) { [IO.File]::WriteAllText($file, '# test only') }
+        $previous = $global:ErrorActionPreference
+        try {
+            $global:ErrorActionPreference = 'Stop'
+            Invoke-EkipleCompose -Project 'ekipletest' -ComposePath $compose -TemplatePath $template -ConfigPath $config -SecretPath $secret -Operation 'validate'
+        }
+        finally { $global:ErrorActionPreference = $previous }
+    }
+}
