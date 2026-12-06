@@ -21,6 +21,56 @@ function New-EkipleBootstrapToken {
     [pscustomobject]@{ Token = ConvertTo-EkipleBase64Url $bytes; Digest = $digest }
 }
 
+function New-EkipleBootstrapTokenFile {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $Path, [ValidateRange(5,1440)][int] $LifetimeMinutes = 60)
+    $target = [IO.Path]::GetFullPath($Path)
+    if (-not [IO.Directory]::Exists([IO.Path]::GetDirectoryName($target))) { throw 'Protected token directory does not exist.' }
+    if (-not [IO.File]::Exists($target)) {
+        $token = New-EkipleBootstrapToken
+        $content = @{ version = 1; token = $token.Token; expiresAt = [DateTimeOffset]::UtcNow.AddMinutes($LifetimeMinutes).ToString('o') } | ConvertTo-Json -Compress
+        $access = New-Object System.Security.AccessControl.FileSecurity
+        $access.SetAccessRuleProtection($true, $false)
+        foreach ($sid in @([Security.Principal.WindowsIdentity]::GetCurrent().User, (New-Object Security.Principal.SecurityIdentifier('S-1-5-18')), (New-Object Security.Principal.SecurityIdentifier('S-1-5-32-544')))) {
+            $access.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($sid, 'FullControl', 'Allow')))
+        }
+        $temporary = "$target.$([guid]::NewGuid().ToString('N')).tmp"
+        $stream = $null
+        try {
+            $stream = New-Object IO.FileStream($temporary, [IO.FileMode]::CreateNew, [Security.AccessControl.FileSystemRights]::FullControl, [IO.FileShare]::None, 4096, [IO.FileOptions]::WriteThrough, $access)
+            $bytes = [Text.UTF8Encoding]::new($false).GetBytes($content)
+            $stream.Write($bytes, 0, $bytes.Length)
+            $stream.Flush($true)
+            $stream.Dispose(); $stream = $null
+            [IO.File]::Move($temporary, $target)
+        }
+        finally {
+            if ($stream) { $stream.Dispose() }
+            if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) }
+        }
+    }
+    $acl = Get-Acl -LiteralPath $target
+    if (-not $acl.AreAccessRulesProtected) { throw 'Existing bootstrap token file has inherited permissions.' }
+    $allowedSids = @([Security.Principal.WindowsIdentity]::GetCurrent().User.Value, 'S-1-5-18', 'S-1-5-32-544')
+    foreach ($rule in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+        if ($rule.AccessControlType -eq 'Allow' -and $rule.IdentityReference.Value -notin $allowedSids) { throw 'Existing bootstrap token file grants access to an unexpected account.' }
+    }
+    try { $saved = [IO.File]::ReadAllText($target) | ConvertFrom-Json -ErrorAction Stop }
+    catch { throw 'Existing bootstrap token file cannot be read.' }
+    if ($null -eq $saved -or $saved.version -ne 1 -or $saved.token -isnot [string] -or $saved.token -cnotmatch '^[A-Za-z0-9_-]{43}$' -or
+        @($saved.PSObject.Properties.Name | Where-Object { $_ -notin @('version', 'token', 'expiresAt') }).Count -gt 0) { throw 'Invalid bootstrap token file.' }
+    try { $expires = [DateTimeOffset]::Parse([string]$saved.expiresAt, [Globalization.CultureInfo]::InvariantCulture) }
+    catch { throw 'Invalid bootstrap token expiration.' }
+    if ($expires -le [DateTimeOffset]::UtcNow -or $expires -gt [DateTimeOffset]::UtcNow.AddHours(24)) { throw 'Bootstrap token expired or has an invalid expiration.' }
+    $encoded = $saved.token.Replace('-', '+').Replace('_', '/') + '='
+    try { $raw = [Convert]::FromBase64String($encoded) } catch { throw 'Invalid bootstrap token.' }
+    if ($raw.Length -ne 32 -or (ConvertTo-EkipleBase64Url $raw) -cne $saved.token) { throw 'Invalid bootstrap token.' }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $digest = ([BitConverter]::ToString($sha.ComputeHash($raw))).Replace('-', '').ToLowerInvariant() }
+    finally { $sha.Dispose() }
+    return [pscustomobject]@{ Token = $saved.token; Digest = $digest; ExpiresAt = $expires }
+}
+
 function New-EkipleJwt([string] $Role, [string] $Secret) {
     $encoding = [Text.Encoding]::UTF8
     $header = ConvertTo-EkipleBase64Url ($encoding.GetBytes('{"alg":"HS256","typ":"JWT"}'))
@@ -151,4 +201,4 @@ function New-EkipleSecrets {
     }
 }
 
-Export-ModuleMember -Function New-EkipleSecretSet, New-EkipleSecrets, New-EkipleBootstrapToken, Test-EkipleExistingSecrets
+Export-ModuleMember -Function New-EkipleSecretSet, New-EkipleSecrets, New-EkipleBootstrapToken, New-EkipleBootstrapTokenFile, Test-EkipleExistingSecrets

@@ -13,6 +13,37 @@ function Test-TokenSignature([string] $Token, [string] $Secret, [string] $Role) 
 }
 
 Describe 'Installation secret generation' {
+    It 'preserves a protected bootstrap token on resume and refuses corrupted state' {
+        $path = Join-Path $TestDrive 'bootstrap.json'
+        $first = New-EkipleBootstrapTokenFile -Path $path
+        $second = New-EkipleBootstrapTokenFile -Path $path
+        $first.Token | Should Be $second.Token
+        $first.Digest | Should Be $second.Digest
+        (Get-Acl -LiteralPath $path).AreAccessRulesProtected | Should Be $true
+        [IO.File]::WriteAllText($path, '{}')
+        { New-EkipleBootstrapTokenFile -Path $path } | Should Throw
+    }
+
+    It 'refuses an expired saved bootstrap token without silently replacing it' {
+        $path = Join-Path $TestDrive 'expired-bootstrap.json'
+        $first = New-EkipleBootstrapTokenFile -Path $path
+        $contents = [IO.File]::ReadAllText($path) | ConvertFrom-Json
+        $contents.expiresAt = '2000-01-01T00:00:00.0000000+00:00'
+        [IO.File]::WriteAllText($path, ($contents | ConvertTo-Json -Compress))
+        { New-EkipleBootstrapTokenFile -Path $path } | Should Throw
+        ([IO.File]::ReadAllText($path) | ConvertFrom-Json).token | Should Be $first.Token
+    }
+
+    It 'refuses a bootstrap token file readable by everyone' {
+        $path = Join-Path $TestDrive 'exposed-bootstrap.json'
+        $null = New-EkipleBootstrapTokenFile -Path $path
+        $acl = Get-Acl -LiteralPath $path
+        $everyone = New-Object Security.Principal.SecurityIdentifier('S-1-1-0')
+        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($everyone, 'Read', 'Allow')))
+        [IO.File]::SetAccessControl($path, $acl)
+        { New-EkipleBootstrapTokenFile -Path $path } | Should Throw
+    }
+
     It 'never creates a missing secret file when validating an existing installation' {
         $secretPath = Join-Path $TestDrive 'missing-existing.env'
         Get-Command Test-EkipleExistingSecrets -ErrorAction Stop | Should Not BeNullOrEmpty
