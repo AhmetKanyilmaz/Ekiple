@@ -41,3 +41,30 @@ Describe 'Migration scripts' {
         { Invoke-EkipleMigrations -Directory $TestDrive -Container 'db;malicious' } | Should Throw
     }
 }
+
+Describe 'First-owner token issuance SQL' {
+    It 'rejects malformed digests and tokens that are expired or too long-lived' {
+        { Get-EkipleBootstrapIssueSql -Digest 'not-a-digest' -ExpiresAt ([DateTimeOffset]::UtcNow.AddMinutes(30)) } | Should Throw
+        { Get-EkipleBootstrapIssueSql -Digest ('a' * 64) -ExpiresAt ([DateTimeOffset]::UtcNow.AddMinutes(-1)) } | Should Throw
+        { Get-EkipleBootstrapIssueSql -Digest ('a' * 64) -ExpiresAt ([DateTimeOffset]::UtcNow.AddHours(25)) } | Should Throw
+    }
+
+    It 'builds a locked idempotent issue operation containing only the token digest' {
+        $digest = 'a' * 64
+        $sql = Get-EkipleBootstrapIssueSql -Digest $digest -ExpiresAt ([DateTimeOffset]::UtcNow.AddMinutes(30))
+        $sql | Should Match 'pg_advisory_xact_lock'
+        $sql | Should Match $digest
+        $sql | Should Match 'private.issue_installation_token'
+        $sql | Should Match 'COMMIT;'
+    }
+
+    It 'suppresses database command output during token issuance' {
+        Mock Invoke-EkipleDatabaseSql -ModuleName Ekiple.Migrations -MockWith { 'sensitive output should not escape' }
+        $result = @(Invoke-EkipleBootstrapIssue -Container ('a' * 64) -Digest ('b' * 64) -ExpiresAt ([DateTimeOffset]::UtcNow.AddMinutes(30)))
+        $result.Count | Should Be 0
+    }
+
+    It 'refuses container names that could alter the command line' {
+        { Invoke-EkipleBootstrapIssue -Container 'db;bad' -Digest ('a' * 64) -ExpiresAt ([DateTimeOffset]::UtcNow.AddMinutes(30)) } | Should Throw
+    }
+}

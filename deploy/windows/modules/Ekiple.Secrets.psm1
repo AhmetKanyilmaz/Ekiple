@@ -28,7 +28,8 @@ function New-EkipleBootstrapTokenFile {
     if (-not [IO.Directory]::Exists([IO.Path]::GetDirectoryName($target))) { throw 'Protected token directory does not exist.' }
     if (-not [IO.File]::Exists($target)) {
         $token = New-EkipleBootstrapToken
-        $content = @{ version = 1; token = $token.Token; expiresAt = [DateTimeOffset]::UtcNow.AddMinutes($LifetimeMinutes).ToString('o') } | ConvertTo-Json -Compress
+        $expiry = [DateTimeOffset]::FromUnixTimeSeconds([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + ($LifetimeMinutes * 60))
+        $content = @{ version = 1; token = $token.Token; expiresAt = $expiry.ToString('o') } | ConvertTo-Json -Compress
         $access = New-Object System.Security.AccessControl.FileSecurity
         $access.SetAccessRuleProtection($true, $false)
         foreach ($sid in @([Security.Principal.WindowsIdentity]::GetCurrent().User, (New-Object Security.Principal.SecurityIdentifier('S-1-5-18')), (New-Object Security.Principal.SecurityIdentifier('S-1-5-32-544')))) {

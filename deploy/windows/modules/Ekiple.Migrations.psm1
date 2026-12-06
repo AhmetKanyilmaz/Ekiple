@@ -1,5 +1,72 @@
 Set-StrictMode -Version Latest
 
+function Invoke-EkipleDatabaseSql([string] $Container, [string] $Sql) {
+    if ($Container -cnotmatch '^[a-f0-9]{12,64}$') { throw 'Invalid database container ID.' }
+    $docker = (Get-Command docker.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    $start = New-Object Diagnostics.ProcessStartInfo
+    $start.FileName = $docker
+    $start.Arguments = "exec -i $Container psql -X -U postgres -d postgres"
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardInput = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $process = New-Object Diagnostics.Process
+    $process.StartInfo = $start
+    try {
+        if (-not $process.Start()) { throw 'Database operation failed.' }
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        $bytes = [Text.UTF8Encoding]::new($false).GetBytes($Sql)
+        $process.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+        $process.StandardInput.Close()
+        if (-not $process.WaitForExit(30000)) { $process.Kill(); throw 'Database operation timed out.' }
+        $null = $stdout.GetAwaiter().GetResult()
+        $null = $stderr.GetAwaiter().GetResult()
+        if ($process.ExitCode -ne 0) { throw 'Database operation failed.' }
+    }
+    finally { $process.Dispose() }
+}
+
+function Invoke-EkipleBootstrapIssue {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $Container, [Parameter(Mandatory = $true)][string] $Digest, [Parameter(Mandatory = $true)][DateTimeOffset] $ExpiresAt)
+    if ($Container -cnotmatch '^[a-f0-9]{12,64}$') { throw 'Invalid database container ID.' }
+    $sql = Get-EkipleBootstrapIssueSql -Digest $Digest -ExpiresAt $ExpiresAt
+    $null = Invoke-EkipleDatabaseSql -Container $Container -Sql $sql
+}
+
+function Get-EkipleBootstrapIssueSql {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $Digest, [Parameter(Mandatory = $true)][DateTimeOffset] $ExpiresAt)
+    if ($Digest -cnotmatch '^[a-f0-9]{64}$') { throw 'Invalid bootstrap token digest.' }
+    $now = [DateTimeOffset]::UtcNow
+    if ($ExpiresAt -le $now -or $ExpiresAt -gt $now.AddHours(24)) { throw 'Invalid bootstrap token expiry.' }
+    $expiry = $ExpiresAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'", [Globalization.CultureInfo]::InvariantCulture)
+    $template = @'
+\set ON_ERROR_STOP on
+BEGIN;
+SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ekiple.installation.bootstrap', 0));
+DO $bootstrap$
+DECLARE token_hash bytea := pg_catalog.decode('__DIGEST__', 'hex'); token_expiry timestamptz := '__EXPIRY__'::timestamptz;
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.organizations) THEN
+    RAISE EXCEPTION 'Initial installation already completed';
+  END IF;
+  IF EXISTS (SELECT 1 FROM private.installation_tokens WHERE token_digest = token_hash) THEN
+    IF NOT EXISTS (SELECT 1 FROM private.installation_tokens WHERE token_digest = token_hash AND purpose = 'initial' AND expires_at = token_expiry AND expires_at > now() AND consumed_at IS NULL AND revoked_at IS NULL) THEN
+      RAISE EXCEPTION 'Existing initial installation token is not usable';
+    END IF;
+  ELSE
+    PERFORM private.issue_installation_token(token_hash, 'initial', token_expiry);
+  END IF;
+END
+$bootstrap$;
+COMMIT;
+'@
+    return $template.Replace('__DIGEST__', $Digest).Replace('__EXPIRY__', $expiry)
+}
+
 function Get-EkipleMigrationFiles {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string] $Directory)
@@ -111,4 +178,4 @@ function Invoke-EkipleMigrations {
     }
 }
 
-Export-ModuleMember -Function Get-EkipleMigrationFiles, Get-EkipleMigrationScript, Invoke-EkipleMigrations
+Export-ModuleMember -Function Get-EkipleMigrationFiles, Get-EkipleMigrationScript, Invoke-EkipleMigrations, Get-EkipleBootstrapIssueSql, Invoke-EkipleBootstrapIssue
