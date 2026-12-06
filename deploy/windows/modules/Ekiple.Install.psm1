@@ -174,7 +174,8 @@ function Invoke-EkipleInstallPlan {
     param(
         [Parameter(Mandatory = $true)][string] $StatePath,
         [Parameter(Mandatory = $true)][string] $LockPath,
-        [Parameter(Mandatory = $true)][System.Collections.Specialized.OrderedDictionary] $Actions
+        [Parameter(Mandatory = $true)][System.Collections.Specialized.OrderedDictionary] $Actions,
+        [System.Collections.IDictionary] $RequiredFiles = @{}
     )
     $order = @('prerequisites', 'configuration', 'secrets', 'images', 'database', 'migrations', 'bootstrap', 'services', 'health', 'startup')
     if ($Actions.Count -eq 0 -or $Actions.Count -gt $order.Count) { throw 'Invalid installation plan.' }
@@ -182,6 +183,9 @@ function Invoke-EkipleInstallPlan {
     foreach ($key in $Actions.Keys) {
         if ($key -cne $order[$index] -or $Actions[$key] -isnot [scriptblock]) { throw 'Installation plan has missing, unordered or invalid steps.' }
         $index++
+    }
+    foreach ($key in $RequiredFiles.Keys) {
+        if (-not $Actions.Contains($key) -or $RequiredFiles[$key] -isnot [string] -or [string]::IsNullOrWhiteSpace($RequiredFiles[$key])) { throw 'Invalid required installation file.' }
     }
     Invoke-EkipleInstallLock -Path $LockPath -Action {
         $stateFile = [IO.Path]::GetFullPath($StatePath)
@@ -193,9 +197,21 @@ function Invoke-EkipleInstallPlan {
                 $state.completed.Count -gt $Actions.Count) { throw 'Invalid installation state.' }
             for ($i = 0; $i -lt $state.completed.Count; $i++) {
                 if ($state.completed[$i] -cne $order[$i]) { throw 'Installation state has skipped or unordered checkpoints.' }
+                $completedStep = $state.completed[$i]
+                if ($RequiredFiles.Contains($completedStep) -and -not [IO.File]::Exists([IO.Path]::GetFullPath($RequiredFiles[$completedStep]))) {
+                    throw "Required file for checkpoint $completedStep is missing; refusing to resume."
+                }
             }
         }
-        foreach ($key in $Actions.Keys) { Invoke-EkipleCheckpoint -StatePath $StatePath -Step $key -Action $Actions[$key] }
+        foreach ($key in $Actions.Keys) {
+            $stepAction = $Actions[$key]
+            Invoke-EkipleCheckpoint -StatePath $StatePath -Step $key -Action {
+                $null = & $stepAction
+                if ($RequiredFiles.Contains($key) -and -not [IO.File]::Exists([IO.Path]::GetFullPath($RequiredFiles[$key]))) {
+                    throw "Required file for checkpoint $key was not created."
+                }
+            }
+        }
     }
 }
 

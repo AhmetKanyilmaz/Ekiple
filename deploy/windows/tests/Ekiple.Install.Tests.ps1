@@ -124,6 +124,42 @@ Describe 'Installation plan execution' {
         { Invoke-EkipleInstallPlan -StatePath $state -LockPath (Join-Path $TestDrive 'skipped.lock') -Actions $actions } | Should Throw
         $script:ran | Should Be $false
     }
+
+    It 'refuses to resume when a completed step has lost a required file' {
+        $state = Join-Path $TestDrive 'missing-artifact.json'
+        $config = Join-Path $TestDrive 'missing-installation.env'
+        [IO.File]::WriteAllText($state, '{"version":1,"completed":["prerequisites","configuration"]}')
+        $script:ran = $false
+        $actions = [ordered]@{ prerequisites = { $script:ran = $true }; configuration = { $script:ran = $true }; secrets = { $script:ran = $true } }
+        { Invoke-EkipleInstallPlan -StatePath $state -LockPath (Join-Path $TestDrive 'missing.lock') -Actions $actions -RequiredFiles @{ configuration = $config } } | Should Throw
+        $script:ran | Should Be $false
+        [IO.File]::Exists($config) | Should Be $false
+    }
+
+    It 'does not record a step as complete when its required file was not created' {
+        $state = Join-Path $TestDrive 'no-artifact.json'
+        $config = Join-Path $TestDrive 'not-created.env'
+        $actions = [ordered]@{ prerequisites = { }; configuration = { }; secrets = { } }
+        { Invoke-EkipleInstallPlan -StatePath $state -LockPath (Join-Path $TestDrive 'no-artifact.lock') -Actions $actions -RequiredFiles @{ configuration = $config } } | Should Throw
+        $completed = @(([IO.File]::ReadAllText($state) | ConvertFrom-Json).completed)
+        ($completed -contains 'configuration') | Should Be $false
+    }
+
+    It 'resumes without recreating a required file that is still present' {
+        $state = Join-Path $TestDrive 'present-artifact.json'
+        $config = Join-Path $TestDrive 'present.env'
+        $script:configPath = $config
+        $script:count = 0
+        $actions = [ordered]@{
+            prerequisites = { }
+            configuration = { $script:count++; [IO.File]::WriteAllText($script:configPath, 'original') }
+        }
+        $lock = Join-Path $TestDrive 'present.lock'
+        Invoke-EkipleInstallPlan -StatePath $state -LockPath $lock -Actions $actions -RequiredFiles @{ configuration = $config }
+        Invoke-EkipleInstallPlan -StatePath $state -LockPath $lock -Actions $actions -RequiredFiles @{ configuration = $config }
+        $script:count | Should Be 1
+        [IO.File]::ReadAllText($config) | Should Be 'original'
+    }
 }
 
 Describe 'Container runtime readiness' {
