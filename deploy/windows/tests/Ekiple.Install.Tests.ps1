@@ -36,3 +36,17 @@ Describe 'Resumable installation checkpoints' {
         ($completed -contains 'database') | Should Be $true
     }
 }
+
+Describe 'Windows installation requirements' {
+    It 'accepts Windows desktop x64 with minimum memory and disk space' {
+        { Assert-EkipleHostRequirements -ProductType 1 -Version '10.0.19045' -Architecture 'AMD64' -MemoryBytes 4GB -FreeBytes 40GB } | Should Not Throw
+    }
+
+    It 'rejects unsupported operating systems and low resources' {
+        { Assert-EkipleHostRequirements -ProductType 3 -Version '10.0.20348' -Architecture 'AMD64' -MemoryBytes 8GB -FreeBytes 80GB } | Should Throw
+        { Assert-EkipleHostRequirements -ProductType 1 -Version '6.3.9600' -Architecture 'AMD64' -MemoryBytes 8GB -FreeBytes 80GB } | Should Throw
+        { Assert-EkipleHostRequirements -ProductType 1 -Version '10.0.22631' -Architecture 'ARM64' -MemoryBytes 8GB -FreeBytes 80GB } | Should Throw
+        { Assert-EkipleHostRequirements -ProductType 1 -Version '10.0.22631' -Architecture 'AMD64' -MemoryBytes (4GB - 1) -FreeBytes 80GB } | Should Throw
+        { Assert-EkipleHostRequirements -ProductType 1 -Version '10.0.22631' -Architecture 'AMD64' -MemoryBytes 8GB -FreeBytes (40GB - 1) } | Should Throw
+    }
+}

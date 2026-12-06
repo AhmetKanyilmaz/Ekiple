@@ -1,5 +1,21 @@
 Set-StrictMode -Version Latest
 
+function Assert-EkipleHostRequirements {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][int] $ProductType,
+        [Parameter(Mandatory = $true)][version] $Version,
+        [Parameter(Mandatory = $true)][string] $Architecture,
+        [Parameter(Mandatory = $true)][long] $MemoryBytes,
+        [Parameter(Mandatory = $true)][long] $FreeBytes
+    )
+    if ($ProductType -ne 1 -or $Version.Major -ne 10 -or $Version.Minor -ne 0 -or $Architecture -ine 'AMD64') {
+        throw 'Ekiple requires Windows 10 or 11 on x64.'
+    }
+    if ($MemoryBytes -lt 4GB) { throw 'Ekiple requires at least 4 GiB of memory.' }
+    if ($FreeBytes -lt 40GB) { throw 'Ekiple requires at least 40 GiB of free disk space.' }
+}
+
 function Invoke-EkipleCheckpoint {
     [CmdletBinding()]
     param(
@@ -41,4 +57,4 @@ function Invoke-EkipleCheckpoint {
     }
 }
 
-Export-ModuleMember -Function Invoke-EkipleCheckpoint
+Export-ModuleMember -Function Invoke-EkipleCheckpoint, Assert-EkipleHostRequirements
