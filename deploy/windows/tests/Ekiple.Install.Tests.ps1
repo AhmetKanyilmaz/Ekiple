@@ -398,3 +398,35 @@ Describe 'Initialize local installation files' {
         { Initialize-EkipleLanFiles -InstallDirectory $install -DataDirectory $data -HostAddress '192.168.1.9' -Image ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)) -InstallationId ([guid]::NewGuid()) -InstallationName 'Test Kafe' -Version '1.2.3' } | Should Throw 'overlap'
     }
 }
+
+Describe 'Installation data ownership' {
+    It 'claims an empty data directory and resumes with the same identity after data appears' {
+        $data = Join-Path $TestDrive 'claim-data'
+        $marker = Join-Path $TestDrive 'claim.json'
+        [IO.Directory]::CreateDirectory($data) | Out-Null
+        $id = [guid]::NewGuid()
+        Confirm-EkipleDataOwnership -DataDirectory $data -MarkerPath $marker -InstallationId $id
+        [IO.File]::Exists($marker) | Should Be $true
+        [IO.File]::WriteAllText((Join-Path $data 'database-file'), 'existing')
+        { Confirm-EkipleDataOwnership -DataDirectory $data -MarkerPath $marker -InstallationId $id } | Should Not Throw
+    }
+
+    It 'refuses unclaimed nonempty data and never changes its contents' {
+        $data = Join-Path $TestDrive 'unclaimed-data'
+        $marker = Join-Path $TestDrive 'unclaimed.json'
+        [IO.Directory]::CreateDirectory($data) | Out-Null
+        [IO.File]::WriteAllText((Join-Path $data 'existing'), 'keep')
+        { Confirm-EkipleDataOwnership -DataDirectory $data -MarkerPath $marker -InstallationId ([guid]::NewGuid()) } | Should Throw
+        [IO.File]::Exists($marker) | Should Be $false
+        [IO.File]::ReadAllText((Join-Path $data 'existing')) | Should Be 'keep'
+    }
+
+    It 'refuses a marker from another installation or a marker inside the data directory' {
+        $data = Join-Path $TestDrive 'wrong-owner-data'
+        $marker = Join-Path $TestDrive 'wrong-owner.json'
+        [IO.Directory]::CreateDirectory($data) | Out-Null
+        Confirm-EkipleDataOwnership -DataDirectory $data -MarkerPath $marker -InstallationId ([guid]::NewGuid())
+        { Confirm-EkipleDataOwnership -DataDirectory $data -MarkerPath $marker -InstallationId ([guid]::NewGuid()) } | Should Throw
+        { Confirm-EkipleDataOwnership -DataDirectory $data -MarkerPath (Join-Path $data 'marker.json') -InstallationId ([guid]::NewGuid()) } | Should Throw
+    }
+}

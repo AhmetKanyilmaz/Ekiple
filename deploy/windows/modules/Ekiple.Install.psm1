@@ -1,5 +1,43 @@
 Set-StrictMode -Version Latest
 
+function Confirm-EkipleDataOwnership {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $DataDirectory,
+        [Parameter(Mandatory = $true)][string] $MarkerPath,
+        [Parameter(Mandatory = $true)][guid] $InstallationId
+    )
+    $dataRoot = [IO.Path]::GetFullPath($DataDirectory).TrimEnd([char]'\')
+    $marker = [IO.Path]::GetFullPath($MarkerPath)
+    if ($InstallationId -eq [guid]::Empty -or -not [IO.Directory]::Exists($dataRoot) -or
+        $dataRoot -eq [IO.Path]::GetPathRoot($dataRoot).TrimEnd([char]'\') -or
+        -not [IO.Directory]::Exists([IO.Path]::GetDirectoryName($marker))) { throw 'Invalid installation ownership target.' }
+    if (([IO.File]::GetAttributes($dataRoot) -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Data directory must not be a symbolic link or junction.' }
+    if ($marker.StartsWith($dataRoot + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Ownership marker must be outside the data directory.' }
+    if ([IO.File]::Exists($marker)) {
+        try { $existing = [IO.File]::ReadAllText($marker) | ConvertFrom-Json -ErrorAction Stop }
+        catch { throw 'Installation data marker cannot be read.' }
+        if ($null -eq $existing -or $existing.version -ne 1 -or $existing.installationId -cne $InstallationId.ToString() -or
+            -not ([string]$existing.dataDirectory).Equals($dataRoot, [StringComparison]::OrdinalIgnoreCase) -or
+            @($existing.PSObject.Properties.Name | Where-Object { $_ -notin @('version', 'installationId', 'dataDirectory') }).Count -gt 0) {
+            throw 'Installation data marker does not match this installation.'
+        }
+        return
+    }
+    $entries = [IO.Directory]::EnumerateFileSystemEntries($dataRoot).GetEnumerator()
+    try { if ($entries.MoveNext()) { throw 'Data directory is not empty and has no ownership marker.' } }
+    finally { $entries.Dispose() }
+    $content = @{ version = 1; installationId = $InstallationId.ToString(); dataDirectory = $dataRoot } | ConvertTo-Json -Compress
+    $temporary = "$marker.$([guid]::NewGuid().ToString('N')).tmp"
+    try {
+        $stream = [IO.File]::Open($temporary, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+        try { $bytes = [Text.UTF8Encoding]::new($false).GetBytes($content); $stream.Write($bytes, 0, $bytes.Length); $stream.Flush($true) }
+        finally { $stream.Dispose() }
+        [IO.File]::Move($temporary, $marker)
+    }
+    finally { if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) } }
+}
+
 function Initialize-EkipleLanFiles {
     [CmdletBinding()]
     param(
@@ -340,4 +378,4 @@ function Invoke-EkipleCheckpoint {
     }
 }
 
-Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, Assert-EkipleSsd, New-EkipleLanConfig, Write-EkipleLanConfig, Invoke-EkipleBasicPreflight, Initialize-EkipleLanFiles
+Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, Assert-EkipleSsd, New-EkipleLanConfig, Write-EkipleLanConfig, Invoke-EkipleBasicPreflight, Initialize-EkipleLanFiles, Confirm-EkipleDataOwnership
