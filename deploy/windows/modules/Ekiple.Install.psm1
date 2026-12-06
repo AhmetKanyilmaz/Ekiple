@@ -335,6 +335,25 @@ function Write-EkipleLanConfig {
     finally { if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) } }
 }
 
+function Read-EkipleLanConfig {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $Path)
+    $target = [IO.Path]::GetFullPath($Path)
+    if (-not [IO.File]::Exists($target)) { throw 'Existing installation configuration is missing.' }
+    $contents = [IO.File]::ReadAllText($target, [Text.Encoding]::UTF8)
+    $config = [ordered]@{}
+    foreach ($line in ($contents -split "`n")) {
+        if ($line -ceq '') { continue }
+        $match = [regex]::Match($line, '^(?<key>[A-Z_]+)=''(?<value>.*)''$')
+        if (-not $match.Success) { throw 'Invalid installation configuration format.' }
+        $key = $match.Groups['key'].Value
+        if ($config.Contains($key)) { throw 'Duplicate installation configuration key.' }
+        $config[$key] = $match.Groups['value'].Value.Replace("\'", "'")
+    }
+    Write-EkipleLanConfig -Path $target -Config $config -ValidateExisting
+    return $config
+}
+
 function Invoke-EkipleRuntimeProbe {
     param([string] $Executable, [string] $Arguments)
     $command = Get-Command $Executable -CommandType Application -ErrorAction Stop | Select-Object -First 1
@@ -520,4 +539,4 @@ function Invoke-EkipleCheckpoint {
     }
 }
 
-Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, Assert-EkipleSsd, New-EkipleLanConfig, Write-EkipleLanConfig, Invoke-EkipleBasicPreflight, Initialize-EkipleLanFiles, Confirm-EkipleDataOwnership, Get-EkipleComposeArguments, Invoke-EkipleCompose, Start-EkipleLanDatabase, Start-EkipleLanBootstrap
+Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, Assert-EkipleSsd, New-EkipleLanConfig, Write-EkipleLanConfig, Read-EkipleLanConfig, Invoke-EkipleBasicPreflight, Initialize-EkipleLanFiles, Confirm-EkipleDataOwnership, Get-EkipleComposeArguments, Invoke-EkipleCompose, Start-EkipleLanDatabase, Start-EkipleLanBootstrap

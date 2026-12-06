@@ -341,6 +341,25 @@ Describe 'Installation configuration persistence' {
         # Compose's normalized JSON escapes a literal dollar as $$ for re-interpolation.
         ($json | ConvertFrom-Json).services.test.environment.TEST_NAME | Should Be 'Ahmet''s $$Cafe'
     }
+
+    It 'loads the existing LAN configuration exactly, including special characters' {
+        $path = Join-Path $TestDrive 'read-existing.env'
+        $name = 'Ahmet''s $Cafe'
+        $config = New-EkipleLanConfig -DataDirectory $TestDrive -HostAddress '192.168.1.9' -Image ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)) -InstallationId ([guid]'eb1e7878-9625-4c36-ae48-c1d33c899e00') -InstallationName $name -Version '1.2.3'
+        Write-EkipleLanConfig -Path $path -Config $config
+        $read = Read-EkipleLanConfig -Path $path
+        $read.INSTALLATION_NAME | Should Be $name
+        $read.INSTALLATION_ID | Should Be 'eb1e7878-9625-4c36-ae48-c1d33c899e00'
+        $read.APP_URL | Should Be 'http://192.168.1.9:3000'
+    }
+
+    It 'rejects extra, duplicate or altered settings rather than executing their contents' {
+        $path = Join-Path $TestDrive 'tampered-config.env'
+        $config = New-EkipleLanConfig -DataDirectory $TestDrive -HostAddress '192.168.1.9' -Image ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)) -InstallationId ([guid]::NewGuid()) -InstallationName 'Test Kafe' -Version '1.2.3'
+        Write-EkipleLanConfig -Path $path -Config $config
+        [IO.File]::AppendAllText($path, "EXTRA='unsafe'`n")
+        { Read-EkipleLanConfig -Path $path } | Should Throw
+    }
 }
 
 Describe 'Initialize local installation files' {
