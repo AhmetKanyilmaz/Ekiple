@@ -237,6 +237,13 @@ export async function buildWindowsZip({
     `${JSON.stringify({ ...versions, version: semver, applicationImage: `${imageRepository}@${imageDigest.toLowerCase()}` }, null, 2)}\n`,
   );
   entries.push({ name: "Ekiple/release.json", data: release });
+  entries.push({
+    name: "Ekiple/Kurulumu Baslat.bat",
+    data: Buffer.from(
+      '@echo off\r\ncall "%~dp0deploy\\windows\\Kurulumu Baslat.bat"\r\n',
+      "utf8",
+    ),
+  });
   entries.sort((left, right) => compareText(left.name, right.name));
 
   const archiveData = makeZip(entries);

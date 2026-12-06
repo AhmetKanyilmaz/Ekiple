@@ -114,6 +114,14 @@ test("Windows text files use CRLF and archives exclude source, secrets, and gene
     const entries = await readZipEntries(archive);
     const paths = entries.map(({ name }) => name);
     assert(paths.includes("Ekiple/LICENSE"));
+    const launcher = entries.find(
+      ({ name }) => name === "Ekiple/Kurulumu Baslat.bat",
+    );
+    assert(launcher, "The extracted ZIP must expose a root launcher");
+    assert.match(
+      launcher.data.toString("utf8"),
+      /call "%~dp0deploy\\windows\\Kurulumu Baslat\.bat"/i,
+    );
     assert(paths.includes("Ekiple/deploy/windows/compose.yaml"));
     assert(
       paths.includes("Ekiple/supabase/migrations/20260101000000_fixture.sql"),
