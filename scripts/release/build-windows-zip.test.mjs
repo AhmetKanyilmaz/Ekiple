@@ -101,6 +101,27 @@ test("ZIP builder rejects missing or unsafe image repository names", async () =>
   }
 });
 
+test("ZIP builder refuses archives with no database migrations", async () => {
+  const root = await fixture();
+  const output = await mkdtemp(path.join(os.tmpdir(), "ekiple-release-out-"));
+  try {
+    await rm(path.join(root, "supabase/migrations/20260101000000_fixture.sql"));
+    await assert.rejects(
+      () =>
+        buildWindowsZip({
+          root,
+          outputDirectory: output,
+          version: "v1.2.3",
+          imageDigest,
+        }),
+      /migration/i,
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await rm(output, { recursive: true, force: true });
+  }
+});
+
 test("Windows text files use CRLF and archives exclude source, secrets, and generated state", async () => {
   const root = await fixture();
   const output = await mkdtemp(path.join(os.tmpdir(), "ekiple-release-out-"));

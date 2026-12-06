@@ -62,10 +62,13 @@ function versionValue(version) {
 async function migrationFiles(root) {
   const directory = path.join(root, "supabase", "migrations");
   const files = await readdir(directory, { withFileTypes: true });
-  return files
+  const migrations = files
     .filter((entry) => entry.isFile() && entry.name.endsWith(".sql"))
     .map((entry) => path.posix.join("supabase/migrations", entry.name))
     .sort();
+  if (migrations.length === 0)
+    throw new Error("At least one database migration is required.");
+  return migrations;
 }
 
 function makeZip(entries) {
