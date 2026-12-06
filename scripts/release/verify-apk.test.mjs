@@ -36,9 +36,13 @@ test("Expo config pins package id, release version, camera, scheme, and EAS iden
   assert.doesNotMatch(JSON.stringify(config), /SUPABASE|API_URL|service_role/i);
 });
 
-test("release config rejects non-SemVer and missing EAS identity", async () => {
+test("release config accepts local builds without EAS and rejects invalid identities", async () => {
   await assert.rejects(() => loadExpoConfig({ RELEASE_VERSION: "v1.2" }));
-  await assert.rejects(() => loadExpoConfig({ RELEASE_VERSION: "1.2.3" }));
+  const local = await loadExpoConfig({ RELEASE_VERSION: "1.2.3" });
+  assert.equal(local.expo.version, "1.2.3");
+  await assert.rejects(() =>
+    loadExpoConfig({ RELEASE_VERSION: "1.2.3", EXPO_OWNER: "ekiple" }),
+  );
 });
 
 test("production APK profile produces a signed installable APK", async () => {

@@ -45,10 +45,6 @@ export default function configureExpo() {
   ) {
     throw new Error("EXPO_PROJECT_ID must be a UUID.");
   }
-  if (releaseVersion && (!owner || !projectId)) {
-    throw new Error("Release builds require EXPO_OWNER and EXPO_PROJECT_ID.");
-  }
-
   return {
     expo: {
       ...fallbackConfig,
