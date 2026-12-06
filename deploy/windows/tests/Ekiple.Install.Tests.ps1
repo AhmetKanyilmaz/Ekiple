@@ -432,7 +432,7 @@ Describe 'Installation data ownership' {
 }
 
 Describe 'Compose appliance commands' {
-    It 'passes configuration files with spaces as individual arguments when starting only the database' {
+    It 'starts database plus Auth and Storage schema prerequisites, without web services' {
         $compose = Join-Path $TestDrive 'compose file.yaml'
         $template = Join-Path $TestDrive 'defaults file.env'
         $config = Join-Path $TestDrive 'install file.env'
@@ -442,8 +442,9 @@ Describe 'Compose appliance commands' {
         ($args -contains $template) | Should Be $true
         ($args -contains $config) | Should Be $true
         ($args -contains $secret) | Should Be $true
-        ($args[-1]) | Should Be 'db'
+        ($args[-3..-1] -join ',') | Should Be 'db,auth,storage'
         ($args -contains '--wait') | Should Be $true
+        ($args -contains 'web') | Should Be $false
         ($args -contains 'down') | Should Be $false
     }
 
@@ -481,5 +482,39 @@ Describe 'Compose command integration' {
             Invoke-EkipleCompose -Project 'ekipletest' -ComposePath $compose -TemplatePath $template -ConfigPath $config -SecretPath $secret -Operation 'validate'
         }
         finally { $global:ErrorActionPreference = $previous }
+    }
+}
+
+Describe 'Isolated local database preparation' {
+    It 'validates settings, starts only the claimed database and runs migrations on resume' {
+        Mock Invoke-EkipleBasicPreflight -ModuleName Ekiple.Install -MockWith { }
+        Mock Invoke-EkipleCompose -ModuleName Ekiple.Install -MockWith {
+            param($Project, $ComposePath, $TemplatePath, $ConfigPath, $SecretPath, $Operation)
+            $global:EkipleTestDbActions += $Operation
+            if ($Operation -eq 'database-id') { return ('a' * 64) }
+        }
+        Mock Invoke-EkipleMigrations -ModuleName Ekiple.Install -MockWith { $global:EkipleTestDbActions += 'migrate' }
+        $install = Join-Path $TestDrive 'db-prep-install'; $data = Join-Path $TestDrive 'db-prep-data'
+        [IO.Directory]::CreateDirectory($install) | Out-Null; [IO.Directory]::CreateDirectory($data) | Out-Null
+        $parameters = @{ InstallDirectory = $install; DataDirectory = $data; HostAddress = '192.168.1.9'; Image = ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)); InstallationId = [guid]::NewGuid(); InstallationName = 'Test Kafe'; Version = '1.2.3' }
+        $global:EkipleTestDbActions = @()
+        Start-EkipleLanDatabase @parameters
+        ($global:EkipleTestDbActions -join ',') | Should Be 'validate,pull,start-db,database-id,migrate'
+        [IO.File]::Exists((Join-Path $install 'data-ownership.json')) | Should Be $true
+        $global:EkipleTestDbActions = @()
+        Start-EkipleLanDatabase @parameters
+        ($global:EkipleTestDbActions -join ',') | Should Be 'validate,pull,start-db,database-id,migrate'
+    }
+
+    It 'does not invoke Docker for unclaimed data created after initial setup' {
+        Mock Invoke-EkipleBasicPreflight -ModuleName Ekiple.Install -MockWith { }
+        Mock Invoke-EkipleCompose -ModuleName Ekiple.Install -MockWith { throw 'Docker must not run' }
+        $install = Join-Path $TestDrive 'unclaimed-install'; $data = Join-Path $TestDrive 'unclaimed-after-init'
+        [IO.Directory]::CreateDirectory($install) | Out-Null; [IO.Directory]::CreateDirectory($data) | Out-Null
+        $parameters = @{ InstallDirectory = $install; DataDirectory = $data; HostAddress = '192.168.1.9'; Image = ('ghcr.io/example/ekiple@sha256:' + ('a' * 64)); InstallationId = [guid]::NewGuid(); InstallationName = 'Test Kafe'; Version = '1.2.3' }
+        Initialize-EkipleLanFiles @parameters
+        [IO.File]::WriteAllText((Join-Path $data 'existing-file'), 'do not touch')
+        { Start-EkipleLanDatabase @parameters } | Should Throw 'not empty'
+        [IO.File]::ReadAllText((Join-Path $data 'existing-file')) | Should Be 'do not touch'
     }
 }

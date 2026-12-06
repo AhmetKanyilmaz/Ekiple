@@ -1,4 +1,46 @@
 Set-StrictMode -Version Latest
+Import-Module (Join-Path $PSScriptRoot 'Ekiple.Migrations.psm1') -ErrorAction Stop
+Import-Module (Join-Path $PSScriptRoot 'Ekiple.Secrets.psm1') -ErrorAction Stop
+
+function Start-EkipleLanDatabase {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $InstallDirectory,
+        [Parameter(Mandatory = $true)][string] $DataDirectory,
+        [Parameter(Mandatory = $true)][string] $HostAddress,
+        [Parameter(Mandatory = $true)][string] $Image,
+        [Parameter(Mandatory = $true)][guid] $InstallationId,
+        [Parameter(Mandatory = $true)][string] $InstallationName,
+        [Parameter(Mandatory = $true)][string] $Version,
+        [ValidateRange(1,65535)][int] $WebPort = 3000,
+        [ValidateRange(1,65535)][int] $ApiPort = 8000
+    )
+    Initialize-EkipleLanFiles @PSBoundParameters
+    $installRoot = [IO.Path]::GetFullPath($InstallDirectory)
+    $dataRoot = [IO.Path]::GetFullPath($DataDirectory)
+    $config = New-EkipleLanConfig -DataDirectory $dataRoot -HostAddress $HostAddress -Image $Image -InstallationId $InstallationId -InstallationName $InstallationName -Version $Version -WebPort $WebPort -ApiPort $ApiPort
+    $windowsRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+    $releaseRoot = [IO.Path]::GetFullPath((Join-Path $windowsRoot '..\..'))
+    $migrations = Join-Path $releaseRoot 'supabase\migrations'
+    $null = @(Get-EkipleMigrationFiles -Directory $migrations | ForEach-Object { Get-EkipleMigrationScript -Path $_.FullName })
+    $composeParameters = @{
+        Project = $config.EKIPLE_PROJECT_ID
+        ComposePath = Join-Path $windowsRoot 'compose.yaml'
+        TemplatePath = Join-Path $windowsRoot 'env.template'
+        ConfigPath = Join-Path $installRoot 'installation.env'
+        SecretPath = Join-Path $installRoot 'secrets.env'
+    }
+    Invoke-EkipleInstallLock -Path (Join-Path $installRoot 'install.lock') -Action {
+        Write-EkipleLanConfig -Path $composeParameters.ConfigPath -Config $config -ValidateExisting
+        Test-EkipleExistingSecrets -Path $composeParameters.SecretPath
+        Confirm-EkipleDataOwnership -DataDirectory $dataRoot -MarkerPath (Join-Path $installRoot 'data-ownership.json') -InstallationId $InstallationId
+        Invoke-EkipleCompose @composeParameters -Operation validate
+        Invoke-EkipleCompose @composeParameters -Operation pull
+        Invoke-EkipleCompose @composeParameters -Operation start-db
+        $databaseId = Invoke-EkipleCompose @composeParameters -Operation database-id
+        Invoke-EkipleMigrations -Directory $migrations -Container $databaseId
+    }
+}
 
 function Get-EkipleComposeArguments {
     [CmdletBinding()]
@@ -15,7 +57,7 @@ function Get-EkipleComposeArguments {
     switch ($Operation) {
         'validate' { $arguments += @('config', '--quiet') }
         'pull' { $arguments += 'pull' }
-        'start-db' { $arguments += @('up', '--detach', '--wait', '--wait-timeout', '480', 'db') }
+        'start-db' { $arguments += @('up', '--detach', '--wait', '--wait-timeout', '480', 'db', 'auth', 'storage') }
         'database-id' { $arguments += @('ps', '--quiet', 'db') }
     }
     return $arguments
@@ -428,4 +470,4 @@ function Invoke-EkipleCheckpoint {
     }
 }
 
-Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, Assert-EkipleSsd, New-EkipleLanConfig, Write-EkipleLanConfig, Invoke-EkipleBasicPreflight, Initialize-EkipleLanFiles, Confirm-EkipleDataOwnership, Get-EkipleComposeArguments, Invoke-EkipleCompose
+Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, Assert-EkipleSsd, New-EkipleLanConfig, Write-EkipleLanConfig, Invoke-EkipleBasicPreflight, Initialize-EkipleLanFiles, Confirm-EkipleDataOwnership, Get-EkipleComposeArguments, Invoke-EkipleCompose, Start-EkipleLanDatabase
