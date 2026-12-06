@@ -334,6 +334,9 @@ Describe 'Initialize local installation files' {
         $first = [Convert]::ToBase64String([IO.File]::ReadAllBytes($secret))
         Initialize-EkipleLanFiles @parameters
         [Convert]::ToBase64String([IO.File]::ReadAllBytes($secret)) | Should Be $first
+        $changed = $parameters.Clone(); $changed.InstallationName = 'Other Kafe'
+        { Initialize-EkipleLanFiles @changed } | Should Throw
+        [Convert]::ToBase64String([IO.File]::ReadAllBytes($secret)) | Should Be $first
         [IO.File]::Delete($secret)
         { Initialize-EkipleLanFiles @parameters } | Should Throw
         [IO.File]::Exists($secret) | Should Be $false
