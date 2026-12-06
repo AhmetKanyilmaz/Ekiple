@@ -36,6 +36,36 @@ function Invoke-EkipleInstallLock {
     finally { $lock.Dispose() }
 }
 
+function Invoke-EkipleInstallPlan {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string] $StatePath,
+        [Parameter(Mandatory = $true)][string] $LockPath,
+        [Parameter(Mandatory = $true)][System.Collections.Specialized.OrderedDictionary] $Actions
+    )
+    $order = @('prerequisites', 'configuration', 'secrets', 'images', 'database', 'migrations', 'bootstrap', 'services', 'health', 'startup')
+    if ($Actions.Count -eq 0 -or $Actions.Count -gt $order.Count) { throw 'Invalid installation plan.' }
+    $index = 0
+    foreach ($key in $Actions.Keys) {
+        if ($key -cne $order[$index] -or $Actions[$key] -isnot [scriptblock]) { throw 'Installation plan has missing, unordered or invalid steps.' }
+        $index++
+    }
+    Invoke-EkipleInstallLock -Path $LockPath -Action {
+        $stateFile = [IO.Path]::GetFullPath($StatePath)
+        if ([IO.File]::Exists($stateFile)) {
+            try { $state = [IO.File]::ReadAllText($stateFile) | ConvertFrom-Json -ErrorAction Stop }
+            catch { throw 'Installation state cannot be read.' }
+            if ($null -eq $state -or $state.version -ne 1 -or $state.completed -isnot [array] -or
+                @($state.PSObject.Properties.Name | Where-Object { $_ -notin @('version', 'completed') }).Count -gt 0 -or
+                $state.completed.Count -gt $Actions.Count) { throw 'Invalid installation state.' }
+            for ($i = 0; $i -lt $state.completed.Count; $i++) {
+                if ($state.completed[$i] -cne $order[$i]) { throw 'Installation state has skipped or unordered checkpoints.' }
+            }
+        }
+        foreach ($key in $Actions.Keys) { Invoke-EkipleCheckpoint -StatePath $StatePath -Step $key -Action $Actions[$key] }
+    }
+}
+
 function Assert-EkipleHostRequirements {
     [CmdletBinding()]
     param(
@@ -93,4 +123,4 @@ function Invoke-EkipleCheckpoint {
     }
 }
 
-Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Assert-EkipleHostRequirements, Get-EkipleHostFacts
+Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts

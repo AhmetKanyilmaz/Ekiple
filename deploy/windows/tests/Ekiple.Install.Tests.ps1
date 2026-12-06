@@ -91,3 +91,37 @@ Describe 'Windows host discovery' {
         { Assert-EkipleHostRequirements @facts } | Should Throw
     }
 }
+
+Describe 'Installation plan execution' {
+    It 'executes steps in order and resumes from the failed step' {
+        $state = Join-Path $TestDrive 'plan.json'
+        $lock = Join-Path $TestDrive 'plan.lock'
+        $script:ran = @()
+        $actions = [ordered]@{
+            prerequisites = { $script:ran += 'prerequisites' }
+            configuration = { $script:ran += 'configuration'; throw 'interrupted' }
+            secrets = { $script:ran += 'secrets' }
+        }
+        { Invoke-EkipleInstallPlan -StatePath $state -LockPath $lock -Actions $actions } | Should Throw
+        ($script:ran -join ',') | Should Be 'prerequisites,configuration'
+        $actions.configuration = { $script:ran += 'configuration-retry' }
+        Invoke-EkipleInstallPlan -StatePath $state -LockPath $lock -Actions $actions
+        ($script:ran -join ',') | Should Be 'prerequisites,configuration,configuration-retry,secrets'
+    }
+
+    It 'rejects duplicate or out-of-order steps before any action runs' {
+        $script:ran = $false
+        $actions = [ordered]@{ secrets = { $script:ran = $true }; prerequisites = { $script:ran = $true } }
+        { Invoke-EkipleInstallPlan -StatePath (Join-Path $TestDrive 'bad.json') -LockPath (Join-Path $TestDrive 'bad.lock') -Actions $actions } | Should Throw
+        $script:ran | Should Be $false
+    }
+
+    It 'refuses a state file that skips required earlier steps' {
+        $state = Join-Path $TestDrive 'skipped.json'
+        [IO.File]::WriteAllText($state, '{"version":1,"completed":["secrets"]}')
+        $script:ran = $false
+        $actions = [ordered]@{ prerequisites = { $script:ran = $true }; configuration = { }; secrets = { } }
+        { Invoke-EkipleInstallPlan -StatePath $state -LockPath (Join-Path $TestDrive 'skipped.lock') -Actions $actions } | Should Throw
+        $script:ran | Should Be $false
+    }
+}
