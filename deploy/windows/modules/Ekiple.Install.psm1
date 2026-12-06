@@ -1,5 +1,13 @@
 Set-StrictMode -Version Latest
 
+function Invoke-EkipleBasicPreflight {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $DataDirectory)
+    $facts = Get-EkipleHostFacts -DataDirectory $DataDirectory
+    Assert-EkipleHostRequirements @facts
+    Assert-EkipleContainerRuntime
+}
+
 function New-EkipleLanConfig {
     [CmdletBinding()]
     param(
@@ -211,4 +219,4 @@ function Invoke-EkipleCheckpoint {
     }
 }
 
-Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, New-EkipleLanConfig
+Export-ModuleMember -Function Invoke-EkipleCheckpoint, Invoke-EkipleInstallLock, Invoke-EkipleInstallPlan, Assert-EkipleHostRequirements, Get-EkipleHostFacts, Assert-EkipleContainerRuntime, New-EkipleLanConfig, Invoke-EkipleBasicPreflight

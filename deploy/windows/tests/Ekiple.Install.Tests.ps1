@@ -199,3 +199,18 @@ Describe 'Local installation configuration' {
         $case = $base.Clone(); $case.InstallationName = "bad`nname"; { New-EkipleLanConfig @case } | Should Throw
     }
 }
+
+Describe 'Installation preflight' {
+    It 'checks host resources before attempting the container runtime' {
+        Mock Get-EkipleHostFacts -ModuleName Ekiple.Install -MockWith { @{ ProductType = 1; Version = '10.0.22631'; Architecture = 'AMD64'; MemoryBytes = 2GB; FreeBytes = 80GB } }
+        Mock Assert-EkipleContainerRuntime -ModuleName Ekiple.Install -MockWith { throw 'runtime check should not run' }
+        try { Invoke-EkipleBasicPreflight -DataDirectory $TestDrive; throw 'preflight unexpectedly succeeded' }
+        catch { $_.Exception.Message | Should Match 'memory' }
+    }
+
+    It 'stops when the container runtime is unavailable' {
+        Mock Get-EkipleHostFacts -ModuleName Ekiple.Install -MockWith { @{ ProductType = 1; Version = '10.0.22631'; Architecture = 'AMD64'; MemoryBytes = 8GB; FreeBytes = 80GB } }
+        Mock Assert-EkipleContainerRuntime -ModuleName Ekiple.Install -MockWith { throw 'runtime unavailable' }
+        { Invoke-EkipleBasicPreflight -DataDirectory $TestDrive } | Should Throw
+    }
+}
