@@ -30,9 +30,11 @@ Demo işletimi için [ayrı operasyon kılavuzu](docs/demo-operations.md) bulunu
 
 ## Windows ZIP ve Android APK
 
-Bu bölüm gelecekteki GitHub Release indirmeleri için ayrılmıştır; Windows paketi
-ve APK henüz yayımlanmış veya kabul testinden geçmiş ürünler olarak sunulmaz.
-Planlanan varlık adları ve **çalışan indirme bağlantısı olmayan** URL şablonları:
+[Android APK ön izlemesini indir](https://github.com/AhmetKanyilmaz/Ekiple/releases/download/v1.0.0-android-preview/Ekiple-Android-v1.0.0.apk).
+APK imzası doğrulandı ve emülatörde açıldı; tüm cihaz ve iş akışı testleri henüz
+tamamlanmadı. Windows kurulum ZIP'i henüz yayınlanmadı.
+
+Planlanan tam sürüm için **henüz çalışmayan** URL şablonları:
 
 ```text
 https://github.com/<OWNER>/<REPO>/releases/download/vX.Y.Z/Ekiple-Windows-x64-vX.Y.Z.zip
