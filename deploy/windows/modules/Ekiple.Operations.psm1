@@ -2,6 +2,38 @@ Set-StrictMode -Version Latest
 Import-Module (Join-Path $PSScriptRoot 'Ekiple.Install.psm1') -ErrorAction Stop
 Import-Module (Join-Path $PSScriptRoot 'Ekiple.Secrets.psm1') -ErrorAction Stop
 
+function Export-EkipleStorageArchive {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $Source, [Parameter(Mandatory = $true)][string] $Destination)
+    $root = [IO.Path]::GetFullPath($Source).TrimEnd([IO.Path]::DirectorySeparatorChar)
+    $target = [IO.Path]::GetFullPath($Destination)
+    if (-not [IO.Directory]::Exists($root)) { throw 'Storage directory does not exist.' }
+    if ($target.StartsWith($root + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Backup destination overlaps storage.' }
+    $parent = Assert-EkipleBackupDirectory ([IO.Path]::GetDirectoryName($target))
+    if ([IO.File]::Exists($target) -or [IO.Directory]::Exists($target)) { throw 'Backup file already exists.' }
+    $pending = New-Object 'System.Collections.Generic.Stack[string]'
+    $pending.Push($root)
+    while ($pending.Count -gt 0) {
+        $current = $pending.Pop()
+        if (([IO.File]::GetAttributes($current) -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Storage links are not supported.' }
+        foreach ($item in [IO.Directory]::EnumerateFileSystemEntries($current)) {
+            $attributes = [IO.File]::GetAttributes($item)
+            if (($attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Storage links are not supported.' }
+            if (($attributes -band [IO.FileAttributes]::Directory) -ne 0) { $pending.Push($item) }
+        }
+    }
+    $temporary = Join-Path $parent ('.storage-' + [guid]::NewGuid().ToString('N') + '.tmp')
+    $file = [IO.File]::Open($temporary, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+    $file.Dispose()
+    $previousPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        $null = & tar.exe -cf $temporary -C $root . 2>&1
+        if ($LASTEXITCODE -ne 0) { throw 'Storage archive creation failed.' }
+        [IO.File]::Move($temporary, $target)
+    } finally { $ErrorActionPreference = $previousPreference }
+}
+
 function Assert-EkipleBackupDirectory([string] $Directory) {
     $root = [IO.Path]::GetFullPath($Directory)
     if (-not [IO.Directory]::Exists($root)) { throw 'Backup directory does not exist.' }
@@ -75,4 +107,4 @@ function Test-EkipleBackupManifest {
     }
 }
 
-Export-ModuleMember -Function New-EkipleBackupManifest, Test-EkipleBackupManifest
+Export-ModuleMember -Function New-EkipleBackupManifest, Test-EkipleBackupManifest, Export-EkipleStorageArchive

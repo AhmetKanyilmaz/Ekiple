@@ -56,3 +56,28 @@ Describe 'Protected backup integrity manifest' {
         { New-EkipleBackupManifest -Directory $other } | Should Throw
     }
 }
+
+Describe 'Storage backup archive' {
+    It 'archives nested files and preserves an existing archive on retry' {
+        $source = Join-Path $TestDrive 'storage-source'
+        $backup = Join-Path $TestDrive 'storage-backup'
+        [IO.Directory]::CreateDirectory((Join-Path $source 'nested')) | Out-Null
+        [IO.File]::WriteAllText((Join-Path $source 'nested\example.txt'), 'test-data')
+        New-EkipleInstallDirectory -Path $backup
+        $target = Join-Path $backup 'storage.tar'
+        Export-EkipleStorageArchive -Source $source -Destination $target
+        [IO.File]::Exists($target) | Should Be $true
+        $before = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash
+        { Export-EkipleStorageArchive -Source $source -Destination $target } | Should Throw
+        (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash | Should Be $before
+        $listed = & tar.exe -tf $target
+        ($listed -join "`n") | Should Match 'nested/example.txt'
+        $content = & tar.exe -xOf $target './nested/example.txt'
+        $content | Should Be 'test-data'
+    }
+    It 'rejects destinations inside the source directory' {
+        $source = Join-Path $TestDrive 'storage-overlap'
+        New-EkipleInstallDirectory -Path $source
+        { Export-EkipleStorageArchive -Source $source -Destination (Join-Path $source 'storage.tar') } | Should Throw
+    }
+}
