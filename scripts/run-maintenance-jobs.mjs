@@ -7,6 +7,16 @@ export const DEFAULT_JOB_PATHS = [
   "/api/internal/jobs/push-delivery",
 ];
 
+export function parseMaintenanceTimeout(value) {
+  if (value === undefined) return 10_000;
+  if (!/^\d+$/.test(value)) throw new Error("Invalid maintenance timeout.");
+  const timeout = Number(value);
+  if (!Number.isSafeInteger(timeout) || timeout < 1 || timeout > 120_000) {
+    throw new Error("Invalid maintenance timeout.");
+  }
+  return timeout;
+}
+
 export async function runMaintenanceJobs({
   baseUrl,
   secret,
@@ -46,6 +56,7 @@ async function main() {
   const results = await runMaintenanceJobs({
     baseUrl: process.env.INTERNAL_JOB_BASE_URL,
     secret: process.env.INTERNAL_JOB_SECRET,
+    timeoutMs: parseMaintenanceTimeout(process.env.INTERNAL_JOB_TIMEOUT_MS),
   });
   process.stdout.write(`${JSON.stringify({ jobs: results })}\n`);
 }

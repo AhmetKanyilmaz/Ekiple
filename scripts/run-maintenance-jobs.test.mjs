@@ -3,8 +3,17 @@ import test from "node:test";
 
 import {
   DEFAULT_JOB_PATHS,
+  parseMaintenanceTimeout,
   runMaintenanceJobs,
 } from "./run-maintenance-jobs.mjs";
+
+test("accepts a bounded timeout for a sleeping demo server", () => {
+  assert.equal(parseMaintenanceTimeout(undefined), 10_000);
+  assert.equal(parseMaintenanceTimeout("90000"), 90_000);
+  for (const value of ["0", "120001", "2.5", "invalid", "-1"]) {
+    assert.throws(() => parseMaintenanceTimeout(value), /timeout/i);
+  }
+});
 
 test("runs every implemented maintenance endpoint", () => {
   assert.deepEqual(DEFAULT_JOB_PATHS, [

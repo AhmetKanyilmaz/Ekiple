@@ -1,0 +1,29 @@
+# Demo-only blueprint; configure a separate Supabase project before deploying.
+services:
+  - type: web
+    name: ekiple-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    envVars:
+      - key: DEMO_MODE
+        value: "true"
+      - key: DEMO_OWNER_USER_ID
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: SUPABASE_PUBLIC_URL
+        sync: false
+      - key: SUPABASE_INTERNAL_URL
+        sync: false
+      - key: SUPABASE_SERVER_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: QR_SIGNING_SECRET
+        sync: false
+      - key: INTERNAL_JOB_SECRET
+        sync: false

@@ -1,0 +1,37 @@
+name: Public demo maintenance
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-demo-reset
+  cancel-in-progress: false
+
+jobs:
+  maintenance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: public-demo
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version-file: .node-version
+      - name: Validate demo origin before loading the job secret
+        env:
+          DEMO_APP_URL: ${{ vars.DEMO_APP_URL }}
+        run: |
+          node -e 'const u = new URL(process.env.DEMO_APP_URL); if (u.protocol !== "https:" || !/^[a-z0-9-]+\.onrender\.com$/.test(u.hostname) || u.port || u.username || u.password || u.pathname !== "/" || u.search || u.hash) process.exit(1)'
+      - name: Run demo maintenance
+        env:
+          INTERNAL_JOB_BASE_URL: ${{ vars.DEMO_APP_URL }}
+          INTERNAL_JOB_SECRET: ${{ secrets.DEMO_INTERNAL_JOB_SECRET }}
+          INTERNAL_JOB_TIMEOUT_MS: "90000"
+        run: node scripts/run-maintenance-jobs.mjs

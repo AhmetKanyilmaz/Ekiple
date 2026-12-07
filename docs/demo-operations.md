@@ -8,6 +8,20 @@ database transaction. The app can show a temporary maintenance/retry screen.
 
 ## Provisioning and protection
 
+For a free Render deployment, `deploy/demo/render.yaml` defines the web service
+using the repository's Dockerfile. Select that custom Blueprint path and provide
+the values in Render's environment settings; `sync: false` deliberately keeps
+credentials and environment-specific origins out of the repository. Render does
+not run the separate maintenance worker on its free plan. The demo maintenance
+workflow is scheduled every five minutes and shares the reset concurrency group.
+Set the protected environment variable `DEMO_APP_URL` to the exact trusted Render
+HTTPS origin and secret `DEMO_INTERNAL_JOB_SECRET` to the same value as Render's
+`INTERNAL_JOB_SECRET`; never use a production target. Verify it after deployment.
+GitHub may delay or skip runs, and frequent requests can keep Render awake, consuming
+the shared free instance hours. A sleeping service gets up to 90 seconds to respond.
+The free web instance can sleep and the free Supabase project may be paused.
+Neither the Blueprint nor the gateway resolves the direct-origin Auth risk below.
+
 1. Create an empty, demo-only Supabase project and record its project reference in
    the approved secret store. Independently compare the reference and database
    connection target with production. Inventory existing Auth users: unmanaged
@@ -93,10 +107,11 @@ Application route guards cannot prevent a visitor with the public Supabase URL,
 public key and shared OWNER session from calling the provider's Auth endpoint
 directly. Direct-origin credential changes can temporarily lock out other visitors
 until reset restores the account. Provider-side signup disabling closes new signup
-but does not by itself block all authenticated account updates. Record operator
-acceptance of this shared-account availability risk before launch; periodic resets,
-short token lifetime and synthetic-only data limit impact. The application cannot
-claim an absolute provider-level credential lock. Revoke compromised sessions
+but does not by itself block all authenticated account updates. The demo owner
+accepted this availability risk on 2026-12-07. Periodic resets, short token lifetime
+and synthetic-only data limit impact but do not prevent account takeover. The
+application cannot claim a provider-level credential lock based on the gateway
+alone. Revoke compromised sessions
 through the provider as needed; restoring a password is not proof every old access
 token is immediately invalid.
 
