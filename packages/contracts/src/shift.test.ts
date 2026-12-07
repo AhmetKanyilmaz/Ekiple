@@ -4,9 +4,31 @@ import {
   bulkShiftAssignmentSchema,
   createShiftAssignmentSchema,
   createShiftTemplateSchema,
+  shiftPlanSnapshotSchema,
 } from "./shift";
 
 describe("shift contracts", () => {
+  it("reads older shift snapshots without a rule version as version one", () => {
+    const snapshot = {
+      name: "Vardiya",
+      startTime: "22:00",
+      endTime: "06:00",
+      isOvernight: true,
+      expectedBreakMinutes: 0,
+      lateToleranceMinutes: 0,
+      earlyDepartureToleranceMinutes: 0,
+      timezone: "Europe/Istanbul",
+    };
+    expect(shiftPlanSnapshotSchema.parse(snapshot).ruleVersion).toBe(1);
+    expect(
+      shiftPlanSnapshotSchema.parse({ ...snapshot, ruleVersion: 2 })
+        .ruleVersion,
+    ).toBe(2);
+    expect(
+      shiftPlanSnapshotSchema.safeParse({ ...snapshot, ruleVersion: null })
+        .success,
+    ).toBe(false);
+  });
   it("accepts an overnight template", () => {
     expect(
       createShiftTemplateSchema.parse({

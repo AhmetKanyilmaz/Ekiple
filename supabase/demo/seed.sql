@@ -169,7 +169,7 @@ begin
     snapshot := jsonb_build_object('name', case when i in (9, 10) then 'Canlı demo vardiyası' when i = 12 then 'Gece hazırlık' else 'Gündüz' end,
       'startTime', (start_at at time zone 'Europe/Istanbul')::time, 'endTime', (end_at at time zone 'Europe/Istanbul')::time,
       'isOvernight', (end_at at time zone 'Europe/Istanbul')::date > (start_at at time zone 'Europe/Istanbul')::date,
-      'expectedBreakMinutes', 60, 'lateToleranceMinutes', 5, 'earlyDepartureToleranceMinutes', 5, 'timezone', 'Europe/Istanbul');
+      'expectedBreakMinutes', 60, 'lateToleranceMinutes', 5, 'earlyDepartureToleranceMinutes', 5, 'timezone', 'Europe/Istanbul', 'ruleVersion', 1);
     -- Pre-create the exact notification deduplication key so the normal trigger
     -- remains enabled without giving fixture notifications wall-clock dates.
     insert into public.notifications (id, organization_id, recipient_user_id, notification_type, title, body, payload, deduplication_key, read_at, created_at)

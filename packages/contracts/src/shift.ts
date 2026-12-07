@@ -14,7 +14,7 @@ export const shiftPlanSnapshotSchema = z.object({
   lateToleranceMinutes: z.number().int(),
   earlyDepartureToleranceMinutes: z.number().int(),
   timezone: z.literal("Europe/Istanbul"),
-  ruleVersion: z.number().int(),
+  ruleVersion: z.number().int().default(1),
 });
 
 export const shiftTemplateSchema = z.object({

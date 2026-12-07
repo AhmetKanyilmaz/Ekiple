@@ -29,7 +29,8 @@ test.describe("demo mode", () => {
       name: "Paylaşılan demo bilgisi",
     });
     await expect(notice).toContainText("Gerçek kişisel veri girmeyin");
-    await expect(notice.locator("time")).toBeVisible();
+    await expect(notice).toContainText("otomatik olarak sıfırlanmaz");
+    await expect(notice.locator("time")).toHaveCount(0);
     const registration = await page.goto("/register");
     expect(registration?.status()).toBe(404);
     await expect(
