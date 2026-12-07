@@ -519,6 +519,15 @@ Describe 'Compose appliance commands' {
         ($args[-4..-1] -join ',') | Should Be 'ps,--all,--format,json'
     }
 
+    It 'stops data-writing services for backup without stopping the database' {
+        $args = @(Get-EkipleComposeArguments -Project 'ekipleabc123' -ComposePath 'C:\a.yml' -TemplatePath 'C:\t.env' -ConfigPath 'C:\c.env' -SecretPath 'C:\s.env' -Operation 'stop-writers')
+        ($args -contains 'stop') | Should Be $true
+        ($args -contains 'web') | Should Be $true
+        ($args -contains 'storage') | Should Be $true
+        ($args -contains 'db') | Should Be $false
+        ($args -contains 'down') | Should Be $false
+    }
+
     It 'reports Docker failure without exposing command output' {
         Mock Invoke-EkipleDockerCommand -ModuleName Ekiple.Install -MockWith { [pscustomobject]@{ ExitCode = 1; Output = 'secret-value' } }
         try { Invoke-EkipleCompose -Project 'ekipleabc123' -ComposePath 'C:\a.yml' -TemplatePath 'C:\t.env' -ConfigPath 'C:\c.env' -SecretPath 'C:\s.env' -Operation 'pull'; throw 'unexpected success' }

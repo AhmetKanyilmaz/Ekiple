@@ -206,7 +206,7 @@ function Get-EkipleComposeArguments {
         [Parameter(Mandatory = $true)][string] $TemplatePath,
         [Parameter(Mandatory = $true)][string] $ConfigPath,
         [Parameter(Mandatory = $true)][string] $SecretPath,
-        [Parameter(Mandatory = $true)][ValidateSet('validate', 'pull', 'start-db', 'start-app', 'database-id', 'status')][string] $Operation
+        [Parameter(Mandatory = $true)][ValidateSet('validate', 'pull', 'start-db', 'start-app', 'stop-writers', 'database-id', 'status')][string] $Operation
     )
     if ($Project -cnotmatch '^[a-z0-9][a-z0-9_-]{0,62}$') { throw 'Invalid Compose project name.' }
     $arguments = @('compose', '--project-name', $Project, '--env-file', [IO.Path]::GetFullPath($TemplatePath), '--env-file', [IO.Path]::GetFullPath($ConfigPath), '--env-file', [IO.Path]::GetFullPath($SecretPath), '-f', [IO.Path]::GetFullPath($ComposePath))
@@ -215,6 +215,7 @@ function Get-EkipleComposeArguments {
         'pull' { $arguments += 'pull' }
         'start-db' { $arguments += @('up', '--detach', '--wait', '--wait-timeout', '480', 'db', 'auth', 'storage') }
         'start-app' { $arguments += @('up', '--detach', '--wait', '--wait-timeout', '480', 'web', 'worker', 'rest', 'realtime', 'storage', 'auth', 'api-gw') }
+        'stop-writers' { $arguments += @('stop', '--timeout', '60', 'web', 'worker', 'api-gw', 'auth', 'rest', 'storage', 'realtime') }
         'database-id' { $arguments += @('ps', '--quiet', 'db') }
         'status' { $arguments += @('ps', '--all', '--format', 'json') }
     }
@@ -238,7 +239,7 @@ function Invoke-EkipleCompose {
         [Parameter(Mandatory = $true)][string] $TemplatePath,
         [Parameter(Mandatory = $true)][string] $ConfigPath,
         [Parameter(Mandatory = $true)][string] $SecretPath,
-        [Parameter(Mandatory = $true)][ValidateSet('validate', 'pull', 'start-db', 'start-app', 'database-id', 'status')][string] $Operation
+        [Parameter(Mandatory = $true)][ValidateSet('validate', 'pull', 'start-db', 'start-app', 'stop-writers', 'database-id', 'status')][string] $Operation
     )
     $arguments = @(Get-EkipleComposeArguments @PSBoundParameters)
     try { $result = Invoke-EkipleDockerCommand -Arguments $arguments }
