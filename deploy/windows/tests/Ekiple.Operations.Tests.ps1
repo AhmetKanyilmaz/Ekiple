@@ -81,3 +81,27 @@ Describe 'Storage backup archive' {
         { Export-EkipleStorageArchive -Source $source -Destination (Join-Path $source 'storage.tar') } | Should Throw
     }
 }
+
+Describe 'Database backup archive' {
+    It 'preserves binary output and refuses to overwrite an existing backup' {
+        $directory = Join-Path $TestDrive 'database-backup'
+        New-EkipleInstallDirectory -Path $directory
+        $target = Join-Path $directory 'database.dump'
+        Mock Invoke-EkiplePgDumpProcess -ModuleName Ekiple.Operations -MockWith {
+            param($Container, $OutputStream)
+            $bytes = [byte[]](0, 10, 13, 255, 42)
+            $OutputStream.Write($bytes, 0, $bytes.Length)
+        }
+        Export-EkipleDatabaseArchive -Container 'abcdef123456' -Destination $target
+        ([Convert]::ToBase64String([IO.File]::ReadAllBytes($target))) | Should Be 'AAoN/yo='
+        { Export-EkipleDatabaseArchive -Container 'abcdef123456' -Destination $target } | Should Throw
+        ([Convert]::ToBase64String([IO.File]::ReadAllBytes($target))) | Should Be 'AAoN/yo='
+    }
+    It 'rejects an unsafe container identifier before creating a file' {
+        $directory = Join-Path $TestDrive 'database-invalid'
+        New-EkipleInstallDirectory -Path $directory
+        $target = Join-Path $directory 'database.dump'
+        { Export-EkipleDatabaseArchive -Container 'db;bad' -Destination $target } | Should Throw
+        [IO.File]::Exists($target) | Should Be $false
+    }
+}

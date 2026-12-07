@@ -2,6 +2,41 @@ Set-StrictMode -Version Latest
 Import-Module (Join-Path $PSScriptRoot 'Ekiple.Install.psm1') -ErrorAction Stop
 Import-Module (Join-Path $PSScriptRoot 'Ekiple.Secrets.psm1') -ErrorAction Stop
 
+function Invoke-EkiplePgDumpProcess {
+    param([string] $Container, [IO.Stream] $OutputStream)
+    $start = New-Object Diagnostics.ProcessStartInfo
+    $start.FileName = 'docker.exe'
+    $start.Arguments = "exec -i $Container pg_dump -U postgres -d postgres -Fc"
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $process = New-Object Diagnostics.Process
+    $process.StartInfo = $start
+    try {
+        if (-not $process.Start()) { throw 'Database backup could not start.' }
+        $stderr = $process.StandardError.ReadToEndAsync()
+        $copy = $process.StandardOutput.BaseStream.CopyToAsync($OutputStream)
+        if (-not $process.WaitForExit(300000)) { $process.Kill(); throw 'Database backup timed out.' }
+        $null = $copy.GetAwaiter().GetResult()
+        $null = $stderr.GetAwaiter().GetResult()
+        if ($process.ExitCode -ne 0) { throw 'Database backup failed.' }
+    } finally { $process.Dispose() }
+}
+
+function Export-EkipleDatabaseArchive {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $Container, [Parameter(Mandatory = $true)][string] $Destination)
+    if ($Container -cnotmatch '^[0-9a-f]{12,64}$') { throw 'Invalid database container identifier.' }
+    $target = [IO.Path]::GetFullPath($Destination)
+    $null = Assert-EkipleBackupDirectory ([IO.Path]::GetDirectoryName($target))
+    $output = [IO.File]::Open($target, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+    try {
+        Invoke-EkiplePgDumpProcess -Container $Container -OutputStream $output
+        $output.Flush($true)
+    } finally { $output.Dispose() }
+}
+
 function Export-EkipleStorageArchive {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string] $Source, [Parameter(Mandatory = $true)][string] $Destination)
@@ -107,4 +142,4 @@ function Test-EkipleBackupManifest {
     }
 }
 
-Export-ModuleMember -Function New-EkipleBackupManifest, Test-EkipleBackupManifest, Export-EkipleStorageArchive
+Export-ModuleMember -Function New-EkipleBackupManifest, Test-EkipleBackupManifest, Export-EkipleStorageArchive, Export-EkipleDatabaseArchive
