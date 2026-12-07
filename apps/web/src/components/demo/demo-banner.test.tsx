@@ -9,7 +9,7 @@ import GlobalError from "@/app/global-error";
 import AppError from "@/app/error";
 import { renderToStaticMarkup } from "react-dom/server";
 
-const ready = { enabled: true, shared: true, resetsAt: "2026-12-04T12:00:00Z" };
+const ready = { enabled: true, shared: true, resetsAt: null };
 let container: HTMLDivElement;
 let root: Root;
 
@@ -117,17 +117,15 @@ describe("shared demo notice", () => {
     expect(container.textContent).toBe("Çalışanlar");
   });
 
-  it("explains shared synthetic temporary data and renders the next Istanbul reset", async () => {
+  it("explains that changes are shared and not automatically reset", async () => {
     vi.stubGlobal("fetch", () => Promise.resolve(Response.json(ready)));
     await show();
     const notice = container.querySelector('[role="status"]');
     expect(notice?.textContent).toMatch(/paylaşılan/i);
     expect(notice?.textContent).toMatch(/sentetik/i);
-    expect(notice?.textContent).toMatch(/geçici/i);
+    expect(notice?.textContent).toMatch(/otomatik olarak sıfırlanmaz/i);
     expect(notice?.textContent).toContain("Gerçek kişisel veri girmeyin");
-    expect(notice?.textContent).toContain("15:00");
-    expect(notice?.textContent).toContain("İstanbul");
-    expect(notice?.querySelector("time")?.dateTime).toBe(ready.resetsAt);
+    expect(notice?.querySelector("time")).toBeNull();
     expect(container.querySelector("main")?.textContent).toBe("Çalışanlar");
   });
 

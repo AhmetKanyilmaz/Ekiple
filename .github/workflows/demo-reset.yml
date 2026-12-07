@@ -1,8 +1,6 @@
 name: Public demo reset
 
 on:
-  schedule:
-    - cron: "7 * * * *"
   workflow_dispatch:
 
 permissions:

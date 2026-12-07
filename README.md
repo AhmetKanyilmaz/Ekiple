@@ -18,7 +18,7 @@ Demo, `Demo Kafe Zinciri` adlı sentetik işletmede paylaşılan `OWNER` hesabı
 `owner@workforce-demo.invalid` adresidir; yayımlanmış bir giriş parolası henüz
 yoktur. Normal kurulum için bu hesabı kullanmayın.
 
-Demo verisi saatlik olarak sıfırlanır; değişiklikler kalıcı değildir. Başka
+Demo verisi otomatik olarak sıfırlanmaz; değişiklikler ortak olarak görünür. Başka
 ziyaretçiler aynı hesabı ve verileri eşzamanlı kullanabilir. **Gerçek veri girmeyin**;
 kişisel bilgi veya gerçek belge yüklemeyin. Reset sırasında kısa süreli bakım ve
 yeniden giriş gerekebilir. Demoda yeni şirket kaydı ve gerçek e-posta/SMS/push

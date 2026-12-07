@@ -35,10 +35,7 @@ async function fetchDemoStatus(
     !("shared" in value) ||
     value.shared !== value.enabled ||
     !("resetsAt" in value) ||
-    (value.enabled
-      ? typeof value.resetsAt !== "string" ||
-        !Number.isFinite(Date.parse(value.resetsAt))
-      : value.resetsAt !== null) ||
+    value.resetsAt !== null ||
     (enabled === true && !value.enabled)
   ) {
     throw new Error("Unavailable");
@@ -88,7 +85,7 @@ export function useDemoStatus(enabled?: boolean) {
   return { status, unavailable, refresh };
 }
 
-export function DemoBanner({ resetsAt }: { resetsAt: string | null }) {
+export function DemoBanner() {
   return (
     <section
       aria-label="Paylaşılan demo bilgisi"
@@ -100,28 +97,10 @@ export function DemoBanner({ resetsAt }: { resetsAt: string | null }) {
           <p className="font-semibold">Paylaşılan demo</p>
           <p>
             Bu hesabı başkaları da kullanır. Veriler sentetiktir; değişiklikler
-            geçicidir ve saatte bir sıfırlanır. Gerçek kişisel veri girmeyin.
+            herkes tarafından görülür ve otomatik olarak sıfırlanmaz. Gerçek
+            kişisel veri girmeyin.
           </p>
         </div>
-        <p className="shrink-0 lg:border-l lg:border-line lg:pl-6">
-          <span className="block text-xs text-muted">
-            Sonraki sıfırlama · İstanbul saati
-          </span>
-          {resetsAt ? (
-            <time className="font-semibold tabular-nums" dateTime={resetsAt}>
-              {new Intl.DateTimeFormat("tr-TR", {
-                timeZone: "Europe/Istanbul",
-                day: "numeric",
-                month: "long",
-                hour: "2-digit",
-                minute: "2-digit",
-                hourCycle: "h23",
-              }).format(new Date(resetsAt))}
-            </time>
-          ) : (
-            <span>Sıfırlama zamanı kontrol ediliyor…</span>
-          )}
-        </p>
       </div>
     </section>
   );
@@ -134,7 +113,7 @@ export function DemoExperience({
   enabled: boolean;
   children: ReactNode;
 }) {
-  const { status, unavailable, refresh } = useDemoStatus(enabled);
+  const { unavailable, refresh } = useDemoStatus(enabled);
   const [actionUnavailable, setActionUnavailable] = useState(false);
 
   useEffect(() => {
@@ -184,11 +163,7 @@ export function DemoExperience({
   const maintenance = unavailable || actionUnavailable;
   return (
     <DemoModeContext value={enabled}>
-      {enabled ? (
-        <DemoBanner
-          resetsAt={maintenance ? null : (status?.resetsAt ?? null)}
-        />
-      ) : null}
+      {enabled ? <DemoBanner /> : null}
       {enabled && maintenance ? (
         <DemoUnavailable
           retry={() => {

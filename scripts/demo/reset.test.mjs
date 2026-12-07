@@ -25,7 +25,7 @@ test("README separates the pending shared demo from clean Windows ZIP and APK do
   assert.ok(demo, "README must expose a Canlı Demo entry point");
   assert.match(demo, /<DEMO_WEB_URL>/);
   assert.match(demo, /owner@workforce-demo\.invalid/);
-  assert.match(demo, /saatlik|saatte bir/i);
+  assert.match(demo, /otomatik olarak sıfırlanmaz/i);
   assert.match(demo, /paylaşılan/i);
   assert.match(demo, /sentetik/i);
   assert.match(demo, /gerçek veri girmeyin/i);
@@ -142,13 +142,9 @@ async function workflow(name) {
   );
 }
 
-test("remote reset is scheduled, serialized, protected, and verified with least privilege", async () => {
+test("remote reset is manual, serialized, protected, and verified with least privilege", async () => {
   const reset = await workflow("demo-reset.yml");
-  assert.deepEqual(Object.keys(reset.on).sort(), [
-    "schedule",
-    "workflow_dispatch",
-  ]);
-  assert.deepEqual(reset.on.schedule, [{ cron: "7 * * * *" }]);
+  assert.deepEqual(Object.keys(reset.on), ["workflow_dispatch"]);
   assert.deepEqual(reset.permissions, { contents: "read" });
   assert.deepEqual(reset.concurrency, {
     group: "public-demo-reset",

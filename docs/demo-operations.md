@@ -34,8 +34,8 @@ Neither the Blueprint nor the gateway resolves the direct-origin Auth risk below
 3. Create GitHub Environment `public-demo`. Restrict deployments to the protected
    default branch; require review for workflow/code changes and limit who may
    dispatch runs or edit environment settings. Required environment reviewers
-   also pause scheduled jobs; choose and document that approval policy before
-   promising unattended hourly operation. Do not duplicate these credentials as
+   also pause scheduled jobs; choose and document that approval policy for demo
+   maintenance. Do not duplicate these credentials as
    repository or organization secrets. GitHub secret lookup can fall back to those
    scopes, so audit them explicitly. Restrict Actions log access and set repository
    log retention (recommended: 7 days).
@@ -78,10 +78,8 @@ local format/contracts checks before receiving credentials in the final step.
 `pnpm demo:verify`, independently repeats read-only SQL and Storage download
 verification. A failed reset prevents that next command from running.
 
-The scheduler requests a run at minute 7 of every hour in UTC (`7 * * * *`). GitHub
-may delay or skip scheduled execution, and inactive repositories may have
-schedules disabled. Treat the UI's next-reset time as an estimate; check the last
-successful Actions run. Concurrency group `public-demo-reset` permits one running
+Automatic demo resets are disabled. Only an explicitly dispatched manual workflow
+can reset the demo. Concurrency group `public-demo-reset` permits one running
 reset, with `cancel-in-progress: false`. Pending runs may be replaced by newer
 pending runs; it is not a durable queue. Never run a separate workstation reset
 concurrently: the GitHub lock cannot serialize commands outside this workflow.
@@ -142,7 +140,7 @@ run ID, commit and timing in incident notes.
 
 ## Disable, rollback and rotation
 
-Disable **Public demo reset** in Actions to stop new scheduled/manual execution,
+Disable **Public demo reset** in Actions to stop new manual execution,
 then let a running job finish where possible. If an unsafe target is suspected,
 stop that run immediately and revoke its credentials; assume partial state until
 checked. Remove public traffic or unpublish the demo during investigation.
