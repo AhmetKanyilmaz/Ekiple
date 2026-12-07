@@ -1,6 +1,70 @@
 Set-StrictMode -Version Latest
 Import-Module (Join-Path $PSScriptRoot 'Ekiple.Install.psm1') -ErrorAction Stop
 Import-Module (Join-Path $PSScriptRoot 'Ekiple.Secrets.psm1') -ErrorAction Stop
+Import-Module (Join-Path $PSScriptRoot 'Ekiple.Migrations.psm1') -ErrorAction Stop
+Import-Module (Join-Path $PSScriptRoot 'Ekiple.Health.psm1') -ErrorAction Stop
+
+function Backup-Ekiple {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $InstallDirectory, [Parameter(Mandatory = $true)][string] $ReleasePath, [Parameter(Mandatory = $true)][string] $Destination)
+    $install = [IO.Path]::GetFullPath($InstallDirectory)
+    if (-not [IO.Directory]::Exists($install)) { throw 'Installation directory does not exist.' }
+    New-EkipleInstallDirectory -Path $install
+    $configPath = Join-Path $install 'installation.env'
+    $secretPath = Join-Path $install 'secrets.env'
+    $config = Read-EkipleLanConfig -Path $configPath
+    $release = Get-EkipleReleaseInfo -Path $ReleasePath
+    if ($config.APP_VERSION -cne $release.Version -or $config.EKIPLE_IMAGE -cne $release.Image) { throw 'Installation and release metadata differ.' }
+    $data = [IO.Path]::GetFullPath($config.EKIPLE_DATA_DIR)
+    $storage = Join-Path $data 'storage'
+    $marker = Join-Path $install 'data-ownership.json'
+    if (-not [IO.File]::Exists($marker) -or -not [IO.Directory]::Exists($storage)) { throw 'Installed data ownership or storage is missing.' }
+    Assert-EkipleNewBackupDestination -Destination $Destination -InstallDirectory $install -DataDirectory $data
+    $destinationPath = [IO.Path]::GetFullPath($Destination)
+    $windowsRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+    $compose = @{ Project = $config.EKIPLE_PROJECT_ID; ComposePath = (Join-Path $windowsRoot 'compose.yaml'); TemplatePath = (Join-Path $windowsRoot 'env.template'); ConfigPath = $configPath; SecretPath = $secretPath }
+    Invoke-EkipleInstallLock -Path (Join-Path $install 'install.lock') -Action {
+        Test-EkipleExistingSecrets -Path $secretPath
+        Confirm-EkipleDataOwnership -DataDirectory $data -MarkerPath $marker -InstallationId ([guid]$config.INSTALLATION_ID)
+        Assert-EkipleComposeHealth -JsonLines (Invoke-EkipleCompose @compose -Operation status)
+        $database = Invoke-EkipleCompose @compose -Operation database-id
+        if ((Get-EkipleBootstrapDatabaseStatus -Container $database) -ne 'complete') { throw 'Complete initial setup before backup.' }
+        Assert-EkipleNewBackupDestination -Destination $destinationPath -InstallDirectory $install -DataDirectory $data
+        New-EkipleInstallDirectory -Path $destinationPath
+        Invoke-EkipleQuiescedBackup -Stop { Invoke-EkipleCompose @compose -Operation stop-writers } -Backup {
+            Export-EkipleDatabaseArchive -Container $database -Destination (Join-Path $destinationPath 'database.dump')
+            Export-EkipleStorageArchive -Source $storage -Destination (Join-Path $destinationPath 'storage.tar')
+            [IO.File]::Copy($configPath, (Join-Path $destinationPath 'installation.env'), $false)
+            Copy-EkipleSecrets -Source $secretPath -Destination (Join-Path $destinationPath 'secrets.env')
+            [IO.File]::Copy([IO.Path]::GetFullPath($ReleasePath), (Join-Path $destinationPath 'release.json'), $false)
+            New-EkipleBackupManifest -Directory $destinationPath
+            Test-EkipleBackupManifest -Directory $destinationPath
+        } -Start {
+            Invoke-EkipleCompose @compose -Operation start-app
+            Assert-EkipleComposeHealth -JsonLines (Invoke-EkipleCompose @compose -Operation status)
+        }
+    }
+}
+
+function Test-EkiplePathInside([string] $Path, [string] $Parent) {
+    $child = [IO.Path]::GetFullPath($Path).TrimEnd([char]'\')
+    $root = [IO.Path]::GetFullPath($Parent).TrimEnd([char]'\')
+    return $child.Equals($root, [StringComparison]::OrdinalIgnoreCase) -or $child.StartsWith($root + '\', [StringComparison]::OrdinalIgnoreCase)
+}
+
+function Assert-EkipleNewBackupDestination {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string] $Destination, [Parameter(Mandatory = $true)][string] $InstallDirectory, [Parameter(Mandatory = $true)][string] $DataDirectory)
+    $target = [IO.Path]::GetFullPath($Destination)
+    if ([IO.Directory]::Exists($target) -or [IO.File]::Exists($target)) { throw 'Backup destination already exists.' }
+    if ((Test-EkiplePathInside $target $DataDirectory) -or (Test-EkiplePathInside $DataDirectory $target) -or (Test-EkiplePathInside $InstallDirectory $target)) { throw 'Backup destination overlaps installation data.' }
+    $parent = [IO.DirectoryInfo]::new([IO.Path]::GetDirectoryName($target))
+    if (-not $parent.Exists) { throw 'Backup parent directory does not exist.' }
+    while ($null -ne $parent) {
+        if (($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Backup path cannot contain links.' }
+        $parent = $parent.Parent
+    }
+}
 
 function Invoke-EkipleQuiescedBackup {
     [CmdletBinding()]
@@ -149,4 +213,4 @@ function Test-EkipleBackupManifest {
     }
 }
 
-Export-ModuleMember -Function New-EkipleBackupManifest, Test-EkipleBackupManifest, Export-EkipleStorageArchive, Export-EkipleDatabaseArchive, Invoke-EkipleQuiescedBackup
+Export-ModuleMember -Function New-EkipleBackupManifest, Test-EkipleBackupManifest, Export-EkipleStorageArchive, Export-EkipleDatabaseArchive, Invoke-EkipleQuiescedBackup, Assert-EkipleNewBackupDestination, Backup-Ekiple
