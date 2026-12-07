@@ -2,6 +2,13 @@ Set-StrictMode -Version Latest
 Import-Module (Join-Path $PSScriptRoot 'Ekiple.Install.psm1') -ErrorAction Stop
 Import-Module (Join-Path $PSScriptRoot 'Ekiple.Secrets.psm1') -ErrorAction Stop
 
+function Invoke-EkipleQuiescedBackup {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][scriptblock] $Stop, [Parameter(Mandatory = $true)][scriptblock] $Backup, [Parameter(Mandatory = $true)][scriptblock] $Start)
+    try { & $Stop; & $Backup }
+    finally { & $Start }
+}
+
 function Invoke-EkiplePgDumpProcess {
     param([string] $Container, [IO.Stream] $OutputStream)
     $start = New-Object Diagnostics.ProcessStartInfo
@@ -142,4 +149,4 @@ function Test-EkipleBackupManifest {
     }
 }
 
-Export-ModuleMember -Function New-EkipleBackupManifest, Test-EkipleBackupManifest, Export-EkipleStorageArchive, Export-EkipleDatabaseArchive
+Export-ModuleMember -Function New-EkipleBackupManifest, Test-EkipleBackupManifest, Export-EkipleStorageArchive, Export-EkipleDatabaseArchive, Invoke-EkipleQuiescedBackup

@@ -105,3 +105,18 @@ Describe 'Database backup archive' {
         [IO.File]::Exists($target) | Should Be $false
     }
 }
+
+Describe 'Quiesced backup' {
+    It 'restarts writers after successful backup' {
+        $events = New-Object 'System.Collections.Generic.List[string]'
+        Invoke-EkipleQuiescedBackup -Stop { $events.Add('stop') } -Backup { $events.Add('backup') } -Start { $events.Add('start') }
+        ($events -join ',') | Should Be 'stop,backup,start'
+    }
+    It 'restarts writers after a partial stop or backup failure' {
+        foreach ($failed in @('stop', 'backup')) {
+            $events = New-Object 'System.Collections.Generic.List[string]'
+            { Invoke-EkipleQuiescedBackup -Stop { $events.Add('stop'); if ($failed -eq 'stop') { throw 'stop failure' } } -Backup { $events.Add('backup'); if ($failed -eq 'backup') { throw 'backup failure' } } -Start { $events.Add('start') } } | Should Throw
+            $events[$events.Count - 1] | Should Be 'start'
+        }
+    }
+}
