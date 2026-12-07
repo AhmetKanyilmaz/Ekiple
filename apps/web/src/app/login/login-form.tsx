@@ -7,19 +7,26 @@ import { useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { PasswordInput } from "@/components/ui/password-input";
 
-export function LoginForm() {
+export function LoginForm({
+  demoCredentials,
+}: {
+  demoCredentials?: { email: string; password: string };
+}) {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setIsSubmitting(true);
-    setErrorMessage(null);
-
     const formData = new FormData(event.currentTarget);
     const email = String(formData.get("email") ?? "").trim();
     const password = String(formData.get("password") ?? "");
+    await signIn(email, password);
+  }
+
+  async function signIn(email: string, password: string) {
+    setIsSubmitting(true);
+    setErrorMessage(null);
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithPassword({
       email,
@@ -110,6 +117,19 @@ export function LoginForm() {
       >
         {isSubmitting ? "Giriş yapılıyor…" : "Giriş yap"}
       </button>
+
+      {demoCredentials ? (
+        <button
+          type="button"
+          className="secondary-button w-full"
+          disabled={isSubmitting}
+          onClick={() =>
+            void signIn(demoCredentials.email, demoCredentials.password)
+          }
+        >
+          Demo verilerle giriş yap
+        </button>
+      ) : null}
 
       <p className="text-center text-sm text-slate-600">
         Yeni bir işletme misiniz?{" "}
