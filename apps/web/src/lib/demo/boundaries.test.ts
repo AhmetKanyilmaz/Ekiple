@@ -126,10 +126,16 @@ describe("demo server boundaries", () => {
     );
   });
 
-  it("rejects real email addresses in demo activation before Auth user creation", async () => {
+  it("allows QR activation for a demo employee with a regular email without sending an invite", async () => {
     const response = await activation(body(), context);
-    expect(response.status).toBe(403);
-    expect(adminAuth.createUser).not.toHaveBeenCalled();
+    expect(response.status).toBe(201);
+    expect(adminAuth.createUser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        email: "person@example.com",
+        email_confirm: false,
+      }),
+    );
+    expect(adminAuth.inviteUserByEmail).not.toHaveBeenCalled();
   });
 
   it("keeps synthetic QR activation usable and marks its Auth account for reset", async () => {

@@ -54,9 +54,6 @@ export async function POST(request: Request, { params }: RouteContext) {
     }
 
     const demo = getDemoPolicy();
-    if (demo.enabled && !employee.email.toLowerCase().endsWith(".invalid")) {
-      throw new ApiProblem("FORBIDDEN", 403);
-    }
     const admin = createAdminClient();
 
     if (!employee.membership) {
