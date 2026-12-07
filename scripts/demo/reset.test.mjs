@@ -23,13 +23,13 @@ test("README separates the pending shared demo from clean Windows ZIP and APK do
   );
   const demo = readme.split(/^## Canlı Demo\r?$/m)[1]?.split(/^## /m)[0];
   assert.ok(demo, "README must expose a Canlı Demo entry point");
-  assert.match(demo, /<DEMO_WEB_URL>/);
+  assert.match(demo, /https:\/\/ekiple-demo\.onrender\.com/);
   assert.match(demo, /owner@workforce-demo\.invalid/);
   assert.match(demo, /otomatik olarak sıfırlanmaz/i);
   assert.match(demo, /paylaşılan/i);
   assert.match(demo, /sentetik/i);
   assert.match(demo, /gerçek veri girmeyin/i);
-  assert.match(demo, /Task 8/);
+  assert.match(demo, /Demo verilerle giriş yap/);
   assert.match(demo, /\[Windows ZIP\]\(#windows-zip-ve-android-apk\)/);
   assert.match(demo, /\[Android APK\]\(#windows-zip-ve-android-apk\)/);
   assert.match(readme, /^## Windows ZIP ve Android APK$/m);

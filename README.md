@@ -9,14 +9,13 @@ Expo/React Native, veri ve kimlik katmanı Supabase PostgreSQL/Auth ile çalış
 
 ## Canlı Demo
 
-Canlı demo henüz yayımlanmadı. Bağlantı şablonu: `<DEMO_WEB_URL>`.
-Task 8 kabul kontrolleri ve ayrı demo ortamı için dış hesap/dağıtım yetkisi
-tamamlanınca doğrulanmış HTTPS adresi ve giriş yönergesi burada yayımlanacak.
+[Canlı demoyu aç](https://ekiple-demo.onrender.com) ve **Demo verilerle giriş yap**
+düğmesine basarak yönetici panelini inceleyin. Ücretsiz sunucu ilk açılışta
+bir süre bekletebilir.
 
 Demo, `Demo Kafe Zinciri` adlı sentetik işletmede paylaşılan `OWNER` hesabıyla
 ürünü denemek içindir. Sabit sentetik owner e-postası
-`owner@workforce-demo.invalid` adresidir; yayımlanmış bir giriş parolası henüz
-yoktur. Normal kurulum için bu hesabı kullanmayın.
+`owner@workforce-demo.invalid` adresidir. Normal kurulum için bu hesabı kullanmayın.
 
 Demo verisi otomatik olarak sıfırlanmaz; değişiklikler ortak olarak görünür. Başka
 ziyaretçiler aynı hesabı ve verileri eşzamanlı kullanabilir. **Gerçek veri girmeyin**;
