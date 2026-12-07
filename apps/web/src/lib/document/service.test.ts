@@ -101,7 +101,11 @@ describe("employee document service", () => {
 
   it("authorizes immediately before creating a 60-second signed URL", async () => {
     const maybeSingle = vi.fn().mockResolvedValue({
-      data: { storage_path: "private/path", display_name: "Belge.pdf" },
+      data: {
+        storage_path: "private/path",
+        display_name: "Belge",
+        mime_type: "application/pdf",
+      },
       error: null,
     });
     const eq = vi.fn(() => ({ maybeSingle }));
@@ -122,6 +126,34 @@ describe("employee document service", () => {
     expect(storage.createSignedUrl).toHaveBeenCalledWith("private/path", 60, {
       download: "Belge.pdf",
     });
+  });
+
+  it("creates an inline URL without forcing a download", async () => {
+    const maybeSingle = vi
+      .fn()
+      .mockResolvedValue({
+        data: {
+          storage_path: "private/path",
+          display_name: "Belge",
+          mime_type: "application/pdf",
+        },
+        error: null,
+      });
+    const from = vi.fn(() => ({
+      select: () => ({ eq: () => ({ maybeSingle }) }),
+    }));
+    const storage = storageDouble();
+    await createDocumentDownload(
+      { from } as unknown as SupabaseClient<Database>,
+      storage.client,
+      documentId,
+      true,
+    );
+    expect(storage.createSignedUrl).toHaveBeenCalledWith(
+      "private/path",
+      60,
+      undefined,
+    );
   });
 
   it("replaces with the next version path and cleans up when the transaction fails", async () => {

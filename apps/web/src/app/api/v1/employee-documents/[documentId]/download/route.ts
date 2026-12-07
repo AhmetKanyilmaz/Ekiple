@@ -21,6 +21,7 @@ export async function GET(
       supabase,
       createAdminClient(),
       parsed.data,
+      new URL(request.url).searchParams.get("view") === "1",
     );
     return successResponse(
       { ...download, url: publicStorageUrl(download.url) },

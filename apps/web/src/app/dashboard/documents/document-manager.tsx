@@ -188,10 +188,10 @@ export function DocumentManager({
     await loadDocumentTypes();
   }
 
-  async function downloadDocument(document: EmployeeDocument) {
+  async function downloadDocument(document: EmployeeDocument, view = false) {
     setError(null);
     const response = await fetch(
-      `/api/v1/employee-documents/${document.id}/download`,
+      `/api/v1/employee-documents/${document.id}/download${view ? "?view=1" : ""}`,
     );
     const body = (await response.json()) as
       ApiSuccess<{ url: string; fileName: string }> | ApiFailure;
@@ -356,6 +356,13 @@ export function DocumentManager({
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  <button
+                    className="action-button"
+                    onClick={() => void downloadDocument(document, true)}
+                    type="button"
+                  >
+                    Görüntüle
+                  </button>
                   <button
                     className="action-button"
                     onClick={() => void downloadDocument(document)}

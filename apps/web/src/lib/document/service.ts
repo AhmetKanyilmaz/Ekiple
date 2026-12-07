@@ -17,7 +17,7 @@ type DocumentStorage = {
       createSignedUrl(
         path: string,
         expiresIn: number,
-        options: { download: string },
+        options?: { download: string },
       ): PromiseLike<{
         data: { signedUrl: string } | null;
         error: unknown | null;
@@ -85,24 +85,38 @@ export async function createDocumentDownload(
   supabase: SupabaseClient<Database>,
   storage: DocumentStorage,
   documentId: string,
+  inline = false,
 ) {
   const result = await supabase
     .from("employee_documents")
-    .select("storage_path, display_name")
+    .select("storage_path, display_name, mime_type")
     .eq("id", documentId)
     .maybeSingle();
   if (result.error) throw new ApiProblem("INTERNAL_ERROR", 500);
   if (!result.data) throw new ApiProblem("NOT_FOUND", 404);
 
+  const extension =
+    { "application/pdf": ".pdf", "image/jpeg": ".jpg", "image/png": ".png" }[
+      result.data.mime_type
+    ] ?? "";
+  const fileName = result.data.display_name.toLowerCase().endsWith(extension)
+    ? result.data.display_name
+    : result.data.display_name + extension;
   const signed = await storage.storage
     .from("employee-documents")
-    .createSignedUrl(result.data.storage_path, 60, {
-      download: result.data.display_name,
-    });
+    .createSignedUrl(
+      result.data.storage_path,
+      60,
+      inline
+        ? undefined
+        : {
+            download: fileName,
+          },
+    );
   if (signed.error || !signed.data) {
     throw new ApiProblem("INTERNAL_ERROR", 500);
   }
-  return { url: signed.data.signedUrl, fileName: result.data.display_name };
+  return { url: signed.data.signedUrl, fileName };
 }
 
 export async function replaceEmployeeDocument({
